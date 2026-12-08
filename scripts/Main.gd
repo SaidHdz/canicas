@@ -4,7 +4,7 @@ class_name Main
 enum GameState { AIMING, MOVING, RESOLVE_TURN, GAME_OVER }
 
 const MARBLE_SCENE := preload("res://scenes/Marble.tscn")
-const MENU_SCENE_PATH := "res://scenes/MainMenu.tscn"
+const MENU_SCENE_PATH := "res://scenes/menu/Menu.tscn"
 
 @export var max_pull: float = 210.0
 @export var deadzone: float = 25.0

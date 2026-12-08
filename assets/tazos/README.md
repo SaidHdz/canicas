@@ -8,7 +8,8 @@
    - **Rectángulo azul** = letrero con el nombre (opcional, va dibujado en el mismo PNG).
 3. Guárdalo en `personajes/<id>.png`. El `<id>` es el del Tazo en `scripts/TazoDB.gd`
    (por ejemplo `bombocha.png`, `rayo.png`, `iman.png`).
-4. Listo: `Tazo3D` lo carga solo. Si no hay PNG, se dibuja un emblema provisional.
+4. Listo: `Tazo3D` lo carga solo. Si no hay PNG para ese Tazo, usa `personajes/mascota.png`
+   (la mascota de BotoanaZ); si tampoco existe, dibuja un emblema provisional.
 
 Para variantes del mismo Tazo (otro personaje), usa otro nombre de archivo y pásalo como
 `character_id` en `Tazo3D.setup(tazo_id, material_id, character_id)`.

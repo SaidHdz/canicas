@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bgr1vh78x1umh"
-path="res://.godot/imported/bombocha.png-5f87a93839455a55aca627bbd44e8687.ctex"
+uid="uid://qym15sjp5ge3"
+path="res://.godot/imported/mascota.png-e7792f3003005c29425ef15371611a07.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/tazos/personajes/bombocha.png"
-dest_files=["res://.godot/imported/bombocha.png-5f87a93839455a55aca627bbd44e8687.ctex"]
+source_file="res://assets/tazos/personajes/mascota.png"
+dest_files=["res://.godot/imported/mascota.png-e7792f3003005c29425ef15371611a07.ctex"]
 
 [params]
 

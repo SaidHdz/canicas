@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxcwgpttpwwrx"
-path="res://.godot/imported/bolsa_botoanaz_bolsa_reverso.png-71cc89696d343d54db5c20ac89c88a29.ctex"
+path.s3tc="res://.godot/imported/bolsa_botoanaz_bolsa_reverso.png-71cc89696d343d54db5c20ac89c88a29.s3tc.ctex"
+path.etc2="res://.godot/imported/bolsa_botoanaz_bolsa_reverso.png-71cc89696d343d54db5c20ac89c88a29.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "59fb380f7dc880a66fa064c5e872e37e"
@@ -14,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/bolsa_botoanaz_bolsa_reverso.png"
-dest_files=["res://.godot/imported/bolsa_botoanaz_bolsa_reverso.png-71cc89696d343d54db5c20ac89c88a29.ctex"]
+dest_files=["res://.godot/imported/bolsa_botoanaz_bolsa_reverso.png-71cc89696d343d54db5c20ac89c88a29.s3tc.ctex", "res://.godot/imported/bolsa_botoanaz_bolsa_reverso.png-71cc89696d343d54db5c20ac89c88a29.etc2.ctex"]
 
 [params]
 

@@ -7,10 +7,16 @@ const DISC_SCENE := preload("res://assets/models/tazo_disco.glb")
 const LATA_SCENE := preload("res://assets/models/tazo_lata.glb")
 const TAZO_SHADER := preload("res://assets/shaders/tazo.gdshader")
 const OUTLINE_SHADER := preload("res://assets/shaders/toon_outline.gdshader")
+const FUR_SHADER := preload("res://assets/shaders/tazo_fur.gdshader")
+## Capas de pelo del Peluche (más capas = más denso, más costo)
+const FUR_SHELLS := 5
+const FUR_LEN := 0.045
 
 const PART_BY_SURFACE := {"TazoFace": 0, "TazoBack": 1, "TazoRim": 2}
 ## Arte de personajes: PNG 1024x1024 con transparencia (ver assets/tazos/README.md).
 const CHARACTERS_DIR := "res://assets/tazos/personajes/"
+## Personaje de la marca BotoanaZ: se usa en todo Tazo que aún no tenga arte propio.
+const FALLBACK_CHARACTER := "mascota"
 
 var tazo_id: String = "bombocha"
 var material_id: String = "plastico"
@@ -20,7 +26,7 @@ var _model: Node3D = null
 
 
 ## character_id: nombre del PNG en assets/tazos/personajes/ (por defecto, el id del Tazo).
-## Si no existe, se dibuja un emblema provisional.
+## Si no existe, usa la mascota de BotoanaZ (y si tampoco existe, un emblema provisional).
 func setup(p_tazo_id: String, p_material_id: String = "", p_character_id: String = "") -> void:
 	tazo_id = p_tazo_id
 	material_id = p_material_id if p_material_id != "" else TazoDB.get_default_material(p_tazo_id)
@@ -34,6 +40,9 @@ static func load_character(id: String) -> Texture2D:
 	var path := CHARACTERS_DIR + id + ".png"
 	if ResourceLoader.exists(path):
 		return load(path) as Texture2D
+	var fb := CHARACTERS_DIR + FALLBACK_CHARACTER + ".png"
+	if ResourceLoader.exists(fb):
+		return load(fb) as Texture2D
 	return null
 
 
@@ -61,11 +70,27 @@ func _build() -> void:
 			mat.set_shader_parameter("has_character", character_texture != null)
 			if character_texture:
 				mat.set_shader_parameter("character_tex", character_texture)
+			var part := int(PART_BY_SURFACE.get(_surface_name(mi.mesh, s), 0))
+			var last := mat
+			if material_id == "peluche" and part != 1:
+				for k in FUR_SHELLS:
+					var fur := ShaderMaterial.new()
+					fur.shader = FUR_SHADER
+					fur.set_shader_parameter("part", part)
+					fur.set_shader_parameter("shell_t", float(k + 1) / float(FUR_SHELLS))
+					fur.set_shader_parameter("fur_len", FUR_LEN)
+					fur.set_shader_parameter("art_color", mat.get_shader_parameter("art_color"))
+					fur.set_shader_parameter("art_color2", mat.get_shader_parameter("art_color2"))
+					fur.set_shader_parameter("has_character", character_texture != null)
+					if character_texture:
+						fur.set_shader_parameter("character_tex", character_texture)
+					last.next_pass = fur
+					last = fur
 			var outline := ShaderMaterial.new()
 			outline.shader = OUTLINE_SHADER
 			outline.set_shader_parameter("outline_color", Color(0.05, 0.04, 0.08, 1.0))
-			outline.set_shader_parameter("outline_width", 0.03)
-			mat.next_pass = outline
+			outline.set_shader_parameter("outline_width", 0.03 + (FUR_LEN if material_id == "peluche" else 0.0))
+			last.next_pass = outline
 			mi.set_surface_override_material(s, mat)
 
 

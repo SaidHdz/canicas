@@ -35,6 +35,42 @@ vec3 rainbow_steps(float t) {
 	return 0.55 + 0.45 * cos(6.2831 * (t + vec3(0.0, 0.33, 0.67)));
 }
 
+
+// Holograma estilo CD: gajos saturados, zonas lavanda, rayos radiales y trama fina
+const vec3 CD_COLS[6] = vec3[6](vec3(1.0, 0.28, 0.58), vec3(1.0, 0.56, 0.22), vec3(1.0, 0.90, 0.25),
+	vec3(0.04, 0.22, 0.24), vec3(0.18, 0.32, 1.0), vec3(0.62, 0.48, 1.0));
+vec3 cd_holo(vec2 uv, float shift) {
+	vec2 p = uv - 0.5;
+	float r = length(p) * 2.0;
+	float a = atan(p.y, p.x) / 6.2831 + 0.5;
+	float t = fract(a * 2.0 + shift);
+	float k = t * 6.0;
+	float i0 = floor(k);
+	float blend = smoothstep(0.72, 1.0, fract(k));
+	vec3 c = mix(CD_COLS[int(i0) % 6], CD_COLS[int(i0 + 1.0) % 6], blend);
+	// grandes zonas lavanda/blancas (el brillo del disco), opuestas entre sí
+	float sheen = smoothstep(0.55, 0.95, sin((a * 2.0 - shift * 1.3) * 6.2831) * 0.5 + 0.5);
+	c = mix(c, vec3(0.88, 0.84, 1.0), sheen * 0.75);
+	// rayos radiales finos claros y oscuros (como pincel de arrastre)
+	float n = noise(vec2(a * 160.0, r * 1.5));
+	c = mix(c, vec3(1.0, 0.96, 1.0), smoothstep(0.62, 0.9, n) * 0.45);
+	c *= 1.0 - smoothstep(0.7, 0.95, noise(vec2(a * 90.0 + 7.0, r))) * 0.35;
+	// centro más claro
+	c = mix(c, vec3(0.92, 0.9, 1.0), (1.0 - smoothstep(0.0, 0.35, r)) * 0.4);
+	// trama fina de impresión
+	float dots = step(length(fract(uv * 150.0) - 0.5), 0.28);
+	c *= 0.93 + dots * 0.09;
+	return c;
+}
+
+// Estrella de 4 puntas (destello duro)
+float star4(vec2 p, float size) {
+	p /= size;
+	float cross = max(0.0, 1.0 - abs(p.x) * 9.0 - abs(p.y) * 1.1) + max(0.0, 1.0 - abs(p.y) * 9.0 - abs(p.x) * 1.1);
+	float core = max(0.0, 1.0 - length(p) * 3.0);
+	return step(0.35, cross + core);
+}
+
 // Manchas y raspones pintados (como el concreto/cartón de las referencias)
 float grime(vec2 uv) {
 	float spots = step(0.74, fbm(uv * 9.0)) * 0.6;
@@ -42,7 +78,7 @@ float grime(vec2 uv) {
 	return clamp(spots + specks, 0.0, 1.0) * wear;
 }
 
-vec3 background(vec2 uv, float ndv) {
+vec3 background(vec2 uv, float ndv, float holo_shift) {
 	vec2 p = uv - 0.5;
 	float r = length(p) * 2.0;
 	float a = atan(p.y, p.x);
@@ -50,9 +86,8 @@ vec3 background(vec2 uv, float ndv) {
 	vec3 c1 = art_color2.rgb;
 	vec3 c2 = mix(art_color2.rgb, art_color.rgb, 0.35);
 	if (material_mode == 0) {
-		// PLÁSTICO: estallido holográfico en bandas que cambian con el ángulo
-		vec3 holo = rainbow_steps(ndv * 1.4 + a / 6.2831 + r * 0.6);
-		return mix(mix(c1, c2, rays), holo, 0.55);
+		// PLÁSTICO: holograma de CD (gajos de color que giran con el ángulo + rayos radiales)
+		return cd_holo(uv, holo_shift);
 	} else if (material_mode == 1) {
 		// METAL: impresión con trama de puntos (halftone) sobre lámina
 		vec2 cell = fract(uv * 38.0) - 0.5;
@@ -97,7 +132,8 @@ void fragment() {
 	if (part == 0) {
 		vec2 uv = UV;
 		float r = length(uv - 0.5) * 2.0;
-		vec3 bg = background(uv, ndv);
+		float holo_shift = NORMAL.x * 0.35 + NORMAL.y * 0.25;
+		vec3 bg = background(uv, ndv, holo_shift);
 		if (material_mode == 3) {
 			// CROMADO: bandas duras oscuro/medio/blanco que se doblan con la vista + tornasol
 			vec3 R = reflect(-VIEW, NORMAL);
@@ -119,13 +155,11 @@ void fragment() {
 		}
 		col = mix(bg, ch.rgb, ch.a);
 		if (material_mode == 0) {
-			// Diamantina: estrellitas de 4 puntas que parpadean con el ángulo
-			vec2 g = uv * 46.0;
-			vec2 gc = fract(g) - 0.5;
-			float h = hash(floor(g));
-			float tw = step(0.6, fract(h * 7.0 + ndv * 4.0));
-			float star = step(abs(gc.x) * abs(gc.y) * 90.0 + length(gc) * 1.5, 0.35);
-			col += star * step(0.86, h) * tw * 0.9;
+			// Destellos de 4 puntas que aparecen según el ángulo
+			float tw = NORMAL.x * 3.0 + NORMAL.y * 2.0;
+			col = mix(col, vec3(1.0), star4(uv - vec2(0.30, 0.24), 0.13 * smoothstep(-0.2, 0.6, sin(tw))));
+			col = mix(col, vec3(1.0), star4(uv - vec2(0.72, 0.30), 0.08 * smoothstep(-0.2, 0.6, sin(tw + 2.1))));
+			col = mix(col, vec3(1.0), star4(uv - vec2(0.24, 0.70), 0.06 * smoothstep(-0.2, 0.6, sin(tw + 4.2))));
 		}
 		// Reflejo pintado en diagonal (metal y cromado): dos franjas duras, como en las referencias
 		if (material_mode == 1 || material_mode == 3) {
@@ -144,7 +178,7 @@ void fragment() {
 	} else {
 		// Canto / marco
 		if (material_mode == 0) {
-			col = mix(vec3(0.97, 0.97, 1.0), art_color.rgb, 0.25);
+			col = mix(vec3(0.58, 0.55, 0.86), rainbow_steps(UV.x * 2.0 + v_obj_normal.y), 0.4);
 		} else if (material_mode == 1) {
 			col = mix(vec3(0.95, 0.70, 0.25), vec3(0.75, 0.42, 0.20), step(0.5, fract(UV.x * 40.0 + UV.y)));
 		} else if (material_mode == 2) {
@@ -159,13 +193,13 @@ void fragment() {
 		col = mix(col, col * 1.25 + 0.12, bevel * 0.8);
 	}
 
-	// PELUCHE: grano afelpado + puntas claras + brillo de terciopelo en el contorno
+	// PELUCHE: colores pastel, grano de fibra y halo suave en el contorno (las hebras van en tazo_fur)
 	if (material_mode == 2 && part != 1) {
 		vec2 fuv = part == 0 ? UV : vec2(UV.x * 6.0, UV.y * 0.3);
-		float fuzz = noise(fuv * 260.0) * 0.55 + noise(fuv * 90.0) * 0.45;
-		col *= 0.70 + 0.45 * fuzz;
-		col += step(0.82, noise(fuv * 300.0)) * 0.08;
-		col += pow(1.0 - ndv, 2.5) * 0.35;
+		col = mix(col, vec3(1.0, 0.97, 0.95), 0.12);
+		float fuzz = noise(fuv * 320.0) * 0.6 + noise(fuv * 110.0) * 0.4;
+		col *= 0.78 + 0.32 * fuzz;
+		col += pow(1.0 - ndv, 1.6) * vec3(0.5, 0.46, 0.42);
 	}
 
 	// Desgaste pintado (más en metal, casi nada en cromado y peluche)
@@ -180,7 +214,7 @@ void fragment() {
 void light() {
 	// Cel shading de 3 tonos con sombra fría (morada) en vez de negra
 	float ndl = dot(NORMAL, LIGHT);
-	float soft = material_mode == 2 ? 0.12 : 0.025;
+	float soft = material_mode == 2 ? 0.3 : 0.025;
 	float b1 = smoothstep(-0.1 - soft, -0.1 + soft, ndl);
 	float b2 = smoothstep(0.45 - soft, 0.45 + soft, ndl);
 	vec3 shade = mix(shadow_color.rgb * 0.75, vec3(0.86), b1);
@@ -194,7 +228,7 @@ void light() {
 		spec_size = material_mode == 2 ? 0.0 : 0.18;
 	} else if (part == 0) {
 		// La cara es plana: un brillo de luz la quemaría entera, el reflejo va pintado en fragment()
-		spec_size = material_mode == 0 ? 0.08 : 0.0;
+		spec_size = 0.0;
 	}
 	if (spec_size > 0.001) {
 		vec3 H = normalize(LIGHT + VIEW);

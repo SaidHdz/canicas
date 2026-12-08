@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dkmvqx6lxjuca"
-path="res://.godot/imported/bolsa_botoanaz_bolsa_frente_chile.png-7043f72ed9dfc3f3d716043df3483ca4.ctex"
+path.s3tc="res://.godot/imported/bolsa_botoanaz_bolsa_frente_chile.png-7043f72ed9dfc3f3d716043df3483ca4.s3tc.ctex"
+path.etc2="res://.godot/imported/bolsa_botoanaz_bolsa_frente_chile.png-7043f72ed9dfc3f3d716043df3483ca4.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2da629dc2b29db12690b22db6aa11468"
@@ -14,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/bolsa_botoanaz_bolsa_frente_chile.png"
-dest_files=["res://.godot/imported/bolsa_botoanaz_bolsa_frente_chile.png-7043f72ed9dfc3f3d716043df3483ca4.ctex"]
+dest_files=["res://.godot/imported/bolsa_botoanaz_bolsa_frente_chile.png-7043f72ed9dfc3f3d716043df3483ca4.s3tc.ctex", "res://.godot/imported/bolsa_botoanaz_bolsa_frente_chile.png-7043f72ed9dfc3f3d716043df3483ca4.etc2.ctex"]
 
 [params]
 

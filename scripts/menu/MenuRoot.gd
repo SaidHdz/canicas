@@ -1,0 +1,264 @@
+extends Node3D
+## Menú principal estilo Clash Royale: 3 pestañas (Tienda | Inicio | Mazo).
+## Cada pestaña es su propia escena (scenes/menu/*Screen.tscn). Se cambia con la barra
+## inferior o deslizando. El escenario 3D tiene un "set" por pestaña y la cámara viaja entre ellos.
+
+const GAME_SCENE := "res://scenes/Main.tscn"
+const MARBLE_SCENE := preload("res://scenes/Marble.tscn")
+const TOON := preload("res://assets/shaders/toon_object.gdshader")
+const OUTLINE := preload("res://assets/shaders/toon_outline.gdshader")
+const SCREENS := [
+	preload("res://scenes/menu/ShopScreen.tscn"),
+	preload("res://scenes/menu/HomeScreen.tscn"),
+	preload("res://scenes/menu/DeckScreen.tscn"),
+]
+const TAB_NAMES := ["TIENDA", "JUGAR", "MAZO"]
+const TAB_COLORS := [Color(0.55, 0.80, 0.30), Color(0.20, 0.74, 0.36), Color(1.0, 0.39, 0.38)]
+const SPOT_X := [-12.0, 0.0, 12.0]
+## Altura/encuadre de cada set (la UI tapa la parte baja de la pantalla)
+const CAM_LOOK_Y := [-0.9, -0.5, -1.7]
+const CAM_DIST := 15.0
+const TAB_BAR_H := 104.0
+const SWIPE_MIN := 90.0
+
+var tab := 1
+var _cam: Camera3D
+var _cam_tw: Tween
+var _pager: Control
+var _screens: Array[Control] = []
+var _tab_btns: Array[Button] = []
+var _home_marble: Marble
+var _deck_marble: Marble
+var _deck_tazos: Node3D
+var _spinners: Array[Node3D] = []
+var _touch_start := Vector2.ZERO
+var _touching := false
+var _ui: Control
+
+
+func _ready() -> void:
+	Engine.time_scale = 1.0
+	_build_stage()
+	_build_ui()
+	get_viewport().size_changed.connect(_layout)
+	_layout()
+	_go_to(1, false)
+
+
+# ------------------------------------------------------------------ escenario 3D
+func _build_stage() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = UiKit.BG
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.9, 0.88, 0.86)
+	env.ambient_light_energy = 0.5
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.transform = Transform3D(Basis(Vector3(0.866025, 0, -0.5), Vector3(-0.383022, 0.642788, -0.663414), Vector3(0.321394, 0.766044, 0.55667)), Vector3(0, 26, 0))
+	sun.light_color = Color(1, 0.97, 0.92)
+	sun.light_energy = 0.98
+	add_child(sun)
+	_cam = Camera3D.new()
+	_cam.fov = 40.0
+	add_child(_cam)
+
+	# TIENDA: dos bolsas BotoanaZ
+	for i in 2:
+		var bag := BotanaBag.new()
+		bag.flavor = "chile" if i == 0 else "queso"
+		bag.position = Vector3(SPOT_X[0] + (-1.6 if i == 0 else 1.6), 2.1, 0.0)
+		bag.rotation_degrees = Vector3(0, 12 if i == 0 else -12, -6 if i == 0 else 6)
+		bag.scale = Vector3.ONE * 1.9
+		add_child(bag)
+		_spinners.append(bag)
+
+	# INICIO: canica del jugador en pedestal + bolsa de premio
+	_add_pedestal(Vector3(SPOT_X[1], 0.0, 0.0))
+	_home_marble = _make_marble(Vector3(SPOT_X[1], 1.15, 0.0), 1.75)
+	var prize := BotanaBag.new()
+	prize.position = Vector3(SPOT_X[1] + 2.3, 1.6, -1.2)
+	prize.rotation_degrees = Vector3(0, -24, 10)
+	prize.scale = Vector3.ONE * 0.85
+	add_child(prize)
+
+	# MAZO: canica + los 3 Tazos del mazo flotando
+	_deck_marble = _make_marble(Vector3(SPOT_X[2], 2.0, 0.0), 1.9)
+	_deck_marble.visible = false
+	_deck_tazos = Node3D.new()
+	_deck_tazos.position = Vector3(SPOT_X[2], 2.0, 0.0)
+	add_child(_deck_tazos)
+	_rebuild_deck_tazos(GameConfig.get_player_deck(0))
+	_refresh_marbles(0)
+
+
+func _add_pedestal(pos: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 1.5
+	cyl.bottom_radius = 1.7
+	cyl.height = 0.5
+	mi.mesh = cyl
+	var mat := ShaderMaterial.new()
+	mat.shader = TOON
+	mat.set_shader_parameter("use_texture", false)
+	mat.set_shader_parameter("tint_color", Color(0.32, 0.28, 0.40))
+	mat.set_shader_parameter("shadow_tint", 0.52)
+	var out := ShaderMaterial.new()
+	out.shader = OUTLINE
+	out.set_shader_parameter("outline_color", UiKit.INK)
+	out.set_shader_parameter("outline_width", 0.045)
+	mat.next_pass = out
+	mi.material_override = mat
+	mi.position = pos + Vector3(0, 0.1, 0)
+	add_child(mi)
+
+
+func _make_marble(pos: Vector3, s: float) -> Marble:
+	var m := MARBLE_SCENE.instantiate() as Marble
+	m.is_menu_preview = true
+	m.freeze = true
+	add_child(m)
+	m.set_physics_process(false)
+	m.collision_layer = 0
+	m.collision_mask = 0
+	m.position = pos
+	m.scale = Vector3.ONE * s
+	return m
+
+
+func _refresh_marbles(slot: int) -> void:
+	var cfg := GameConfig.get_player_config(slot)
+	for m in [_home_marble, _deck_marble]:
+		if m:
+			m.apply_style(String(cfg.get("style_id", "trebol")), cfg.get("primary_color", Color.RED), cfg.get("secondary_color", Color.ORANGE))
+	if _deck_marble:
+		var tw := create_tween()
+		_deck_marble.scale = Vector3.ONE * 1.5
+		tw.tween_property(_deck_marble, "scale", Vector3.ONE * 1.3, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _rebuild_deck_tazos(deck: Array) -> void:
+	for c in _deck_tazos.get_children():
+		c.queue_free()
+	for i in deck.size():
+		var t := Tazo3D.new()
+		t.setup(String(deck[i]))
+		t.position = Vector3((i - 1) * 1.75, -absf(i - 1) * 0.3, 0.0)
+		t.rotation_degrees = Vector3(72, 0, (i - 1) * 10.0)
+		t.scale = Vector3.ONE * 0.92
+		_deck_tazos.add_child(t)
+
+
+func _process(delta: float) -> void:
+	for m in [_home_marble, _deck_marble]:
+		if m and m.sphere_mesh:
+			m.sphere_mesh.rotate_y(delta * 1.2)
+			m.sphere_mesh.rotate_x(delta * 0.4)
+	var tt := Time.get_ticks_msec() * 0.001
+	for i in _spinners.size():
+		_spinners[i].position.y = 2.1 + sin(tt * 1.6 + i * 1.7) * 0.08
+	if _deck_tazos:
+		for i in _deck_tazos.get_child_count():
+			var t := _deck_tazos.get_child(i) as Node3D
+			t.position.y = -absf(i - 1) * 0.3 + sin(tt * 2.0 + i) * 0.07
+
+
+# ------------------------------------------------------------------ UI
+func _build_ui() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	_ui = Control.new()
+	_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_ui)
+
+	_pager = Control.new()
+	_pager.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.add_child(_pager)
+	for i in SCREENS.size():
+		var s := (SCREENS[i] as PackedScene).instantiate() as Control
+		_pager.add_child(s)
+		_screens.append(s)
+	var home := _screens[1] as HomeScreen
+	home.play_requested.connect(func() -> void: get_tree().change_scene_to_file(GAME_SCENE))
+	home.config_changed.connect(func() -> void: (_screens[2] as DeckScreen).refresh())
+	var deck := _screens[2] as DeckScreen
+	deck.deck_changed.connect(_rebuild_deck_tazos)
+	deck.skin_changed.connect(func(slot: int) -> void: _refresh_marbles(slot))
+	deck.page_changed.connect(func(is_skin: bool) -> void:
+		_deck_marble.visible = is_skin
+		_deck_tazos.visible = not is_skin)
+
+	var bar := HBoxContainer.new()
+	bar.name = "TabBar"
+	bar.add_theme_constant_override("separation", 8)
+	_ui.add_child(bar)
+	for i in TAB_NAMES.size():
+		var b := UiKit.button(TAB_NAMES[i], UiKit.PANEL, 13, TAB_BAR_H - 16.0)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.size_flags_stretch_ratio = 1.3 if i == 1 else 1.0
+		var idx := i
+		b.pressed.connect(func() -> void: _go_to(idx))
+		bar.add_child(b)
+		_tab_btns.append(b)
+
+
+func _layout() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var m := GameConfig.get_safe_margins(get_viewport(), 16.0, 40.0, 16.0, 16.0)
+	var bar := _ui.get_node("TabBar") as HBoxContainer
+	bar.position = Vector2(float(m["left"]), vp.y - float(m["bottom"]) - TAB_BAR_H + 8.0)
+	bar.size = Vector2(vp.x - float(m["left"]) - float(m["right"]), TAB_BAR_H - 8.0)
+	var top := float(m["top"])
+	var h := bar.position.y - top - 14.0
+	for i in _screens.size():
+		var s := _screens[i]
+		s.position = Vector2(vp.x * i + float(m["left"]), top)
+		s.size = Vector2(vp.x - float(m["left"]) - float(m["right"]), h)
+	_pager.position.x = -vp.x * tab
+
+
+func _go_to(i: int, animate: bool = true) -> void:
+	tab = clampi(i, 0, 2)
+	var vp := get_viewport().get_visible_rect().size
+	for k in _tab_btns.size():
+		GameConfig.style_comic_button(_tab_btns[k], TAB_COLORS[k] if k == tab else UiKit.PANEL)
+		_tab_btns[k].add_theme_font_size_override("font_size", 15 if k == tab else 12)
+	if tab == 1:
+		(_screens[1] as HomeScreen).refresh()
+	var cam_pos := Vector3(SPOT_X[tab], 3.4, CAM_DIST)
+	var look := Vector3(SPOT_X[tab], CAM_LOOK_Y[tab], 0.0)
+	if _cam_tw and _cam_tw.is_valid():
+		_cam_tw.kill()
+	if not animate:
+		_pager.position.x = -vp.x * tab
+		_cam.position = cam_pos
+		_cam.look_at(look)
+		return
+	_cam_tw = create_tween().set_parallel(true)
+	_cam_tw.tween_property(_pager, "position:x", -vp.x * tab, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var from := _cam.position
+	var from_look := from + (-_cam.global_transform.basis.z) * CAM_DIST
+	_cam_tw.tween_method(func(t: float) -> void:
+		_cam.position = from.lerp(cam_pos, t)
+		_cam.look_at(from_look.lerp(look, t)), 0.0, 1.0, 0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func _input(event: InputEvent) -> void:
+	# Deslizar a izquierda/derecha cambia de pestaña (sin bloquear botones ni scroll)
+	if event is InputEventScreenTouch:
+		var t := event as InputEventScreenTouch
+		if t.index != 0:
+			return
+		if t.pressed:
+			_touch_start = t.position
+			_touching = true
+		elif _touching:
+			_touching = false
+			var d := t.position - _touch_start
+			if absf(d.x) > SWIPE_MIN and absf(d.y) < absf(d.x) * 0.6:
+				_go_to(tab + (1 if d.x < 0 else -1))
