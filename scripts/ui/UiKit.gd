@@ -71,40 +71,38 @@ static func button(text: String, bg: Color, size: int = 24, min_h: float = MIN_T
 	return b
 
 
-static func style_button(b: Button, bg: Color, radius: int = 18) -> void:
-	var edge := bg.darkened(0.38)
-	var n := StyleBoxFlat.new()
-	n.bg_color = bg
-	n.set_corner_radius_all(radius)
-	n.border_color = edge
-	n.border_width_left = 3
-	n.border_width_right = 3
-	n.border_width_top = 3
-	n.border_width_bottom = 10
-	n.content_margin_left = 14
-	n.content_margin_right = 14
-	n.content_margin_top = 8
-	n.content_margin_bottom = 14
-	n.shadow_color = Color(NAVY, 0.55)
-	n.shadow_offset = Vector2(0, 4)
-	n.shadow_size = 2
-	var h := n.duplicate() as StyleBoxFlat
-	h.bg_color = bg.lightened(0.08)
-	var p := n.duplicate() as StyleBoxFlat
-	p.bg_color = bg.darkened(0.06)
-	p.border_width_bottom = 4
-	p.content_margin_top = 14
-	p.content_margin_bottom = 8
-	p.shadow_offset = Vector2(0, 1)
-	b.add_theme_stylebox_override("normal", n)
-	b.add_theme_stylebox_override("hover", h)
-	b.add_theme_stylebox_override("pressed", p)
-	b.add_theme_stylebox_override("hover_pressed", p)
+## Skin de botón elegida (estilo 3): plumón irregular + sombra negra + rayitas "//".
+## La textura es blanca y se tiñe con el color del botón. Dos tamaños para que el trazo
+## no se vea gordo en botones chicos.
+const SKIN_BIG := preload("res://assets/ui/buttons/btn_ancho.png")     # 120 px de alto
+const SKIN_SMALL := preload("res://assets/ui/buttons/btn_ancho_s.png") # 64 px de alto
+
+
+static func _skin_box(b: Button, tint: Color, pressed: bool) -> StyleBoxTexture:
+	var big := b.custom_minimum_size.y >= 92.0
+	var sb := StyleBoxTexture.new()
+	sb.texture = SKIN_BIG if big else SKIN_SMALL
+	var k := 1.0 if big else 64.0 / 120.0
+	sb.texture_margin_left = 30.0 * k
+	sb.texture_margin_right = 34.0 * k
+	sb.texture_margin_top = 30.0 * k
+	sb.texture_margin_bottom = 40.0 * k
+	sb.modulate_color = tint
+	sb.content_margin_left = 16
+	sb.content_margin_right = 20
+	sb.content_margin_top = 8.0 + (4.0 if pressed else 0.0)
+	sb.content_margin_bottom = 16.0 - (4.0 if pressed else 0.0)
+	return sb
+
+
+static func style_button(b: Button, bg: Color, _radius: int = 18) -> void:
+	b.add_theme_stylebox_override("normal", _skin_box(b, bg, false))
+	b.add_theme_stylebox_override("hover", _skin_box(b, bg.lightened(0.08), false))
+	b.add_theme_stylebox_override("pressed", _skin_box(b, bg.darkened(0.12), true))
+	b.add_theme_stylebox_override("hover_pressed", _skin_box(b, bg.darkened(0.12), true))
+	b.add_theme_stylebox_override("disabled", _skin_box(b, GREY, false))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	var d := n.duplicate() as StyleBoxFlat
-	d.bg_color = GREY
-	d.border_color = GREY.darkened(0.38)
-	b.add_theme_stylebox_override("disabled", d)
+	b.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.05))
 
 
 static func box(bg: Color, radius: int = 18, pad: float = 14.0, border: int = 0, border_col: Color = NAVY) -> StyleBoxFlat:
