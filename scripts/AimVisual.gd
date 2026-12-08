@@ -45,16 +45,25 @@ func _draw() -> void:
 	var strength := clampf(pull_len / max_pull, 0.0, 1.0)
 	var base_color := Color.WHITE.lerp(Color(1.0, 0.24, 0.16), strength)
 
-	# Short, rapidly-fading power pips near the marble only (no long trajectory guide)
+	# Guía clara: puntos que no se pierden en la tierra + punta de flecha al final
 	var count := indicator_points.size()
-	for i in range(1, count):
+	var ink := Color(0.05, 0.04, 0.08, 0.9)
+	for i in range(1, count - 1):
 		var t := float(i) / float(count - 1)
-		var alpha := lerpf(0.92, 0.22, t)
-		var dot_r := lerpf(7.5, 3.6, t)
+		var dot_r := lerpf(8.0, 5.5, t)
 		var pt := indicator_points[i]
-		draw_circle(pt, dot_r + 2.2, Color(0.08, 0.07, 0.12, alpha * 0.75))
-		draw_circle(pt, dot_r, Color(base_color.r, base_color.g, base_color.b, alpha))
+		draw_circle(pt, dot_r + 3.0, ink)
+		draw_circle(pt, dot_r, base_color)
+	var tip := indicator_points[count - 1]
+	var dir := (tip - indicator_points[count - 2]).normalized()
+	if dir.length_squared() > 0.0:
+		var side := Vector2(-dir.y, dir.x)
+		var head := PackedVector2Array([tip + dir * 16.0, tip - dir * 8.0 + side * 15.0, tip - dir * 8.0 - side * 15.0])
+		var head_o := PackedVector2Array([tip + dir * 22.0, tip - dir * 11.0 + side * 20.0, tip - dir * 11.0 - side * 20.0])
+		draw_colored_polygon(head_o, ink)
+		draw_colored_polygon(head, base_color)
 
-	# Subtle touch-drag tension ring under the finger
-	draw_arc(drag_start_pos, 20.0, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, 0.34), 3.0, true)
-	draw_line(drag_start_pos, drag_current_pos, Color(base_color.r, base_color.g, base_color.b, 0.30), 3.0, true)
+	# Bajo el dedo: aro de fuerza (se llena al jalar) para saber cuánto falta para el máximo
+	draw_line(drag_start_pos, drag_current_pos, Color(base_color.r, base_color.g, base_color.b, 0.45), 4.0, true)
+	draw_arc(drag_start_pos, 24.0, 0.0, TAU, 32, Color(0.05, 0.04, 0.08, 0.55), 8.0, true)
+	draw_arc(drag_start_pos, 24.0, -PI * 0.5, -PI * 0.5 + TAU * strength, 32, base_color, 5.0, true)

@@ -193,16 +193,11 @@ func _process(_delta: float) -> void:
 		yaw_rate = 12.0
 		pos_rate = 18.0
 	elif _is_aiming:
-		target_yaw = rad_to_deg(atan2(-_aim_world_dir.x, -_aim_world_dir.z))
-		target_pitch = lerpf(-33.0, -25.0, _aim_strength)
-		target_dist = lerpf(15.5, 11.8, _aim_strength)
-		var look_ahead := lerpf(3.6, 4.5, _aim_strength)
-		var focus_y := clampf(_aim_shooter_pos.y * 0.5, -0.35, 0.75)
-		target_focus = Vector3(_aim_shooter_pos.x, focus_y, _aim_shooter_pos.z) + _aim_world_dir * look_ahead
-		dist_rate = 10.0
-		pitch_rate = 10.0
-		yaw_rate = 11.0
-		pos_rate = 11.0
+		# Al apuntar la cámara NO gira detrás de la canica: se queda arriba (misma vista que
+		# el dedo) y solo se acerca un poco. Así la flecha siempre apunta justo al lado
+		# contrario del jalón y el tiro sale a donde se ve.
+		target_dist = aerial_dist * lerpf(0.97, 0.90, _aim_strength)
+		dist_rate = 4.0
 
 	_live_dist = lerpf(_live_dist, target_dist, clampf(real_dt * dist_rate, 0.0, 1.0))
 	_live_pitch = lerpf(_live_pitch, target_pitch, clampf(real_dt * pitch_rate, 0.0, 1.0))

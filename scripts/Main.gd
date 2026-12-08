@@ -42,6 +42,7 @@ var _handled_obs_impacts: Dictionary = {}
 var _pending_bounces: Array[Dictionary] = []
 var _pending_obstacle_impulses: Array[Dictionary] = []
 var _max_pull_buzzed: bool = false
+var _pull_history: Array = []      # [[msec, pull_vector], ...] de los últimos 250 ms
 var _near_miss_state: Dictionary = {}
 var _prev_speeds: Dictionary = {}
 var _dust_cooldown_usec: Dictionary = {}
@@ -370,23 +371,16 @@ func _unhandled_input(event: InputEvent) -> void:
 				drag_current = touch.position
 				pull_vector = Vector2.ZERO
 				shot_cancelled = true
+				_pull_history.clear()
 		elif touch.index == _active_touch_index:
-			if is_dragging:
-				is_dragging = false
-				_active_touch_index = -1
-				aim_visual.clear_aim()
-				if camera_rig:
-					camera_rig.set_aim_tension(0.0)
-				if not shot_cancelled:
-					_shoot_active_marble()
-				else:
-					active_marble.clear_aim_charge()
+			_end_drag(touch.canceled)
 	elif event is InputEventScreenDrag and is_dragging:
 		var drag := event as InputEventScreenDrag
 		if drag.index == _active_touch_index:
 			drag_current = drag.position
 			pull_vector = (drag_start - drag_current).limit_length(max_pull)
 			shot_cancelled = pull_vector.length() < deadzone
+			_record_pull()
 			# Haptic tick (15 ms) the moment you reach maximum pull force
 			var pull_len := pull_vector.length()
 			if pull_len >= max_pull - 0.5:
@@ -397,6 +391,77 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif pull_len < max_pull * 0.92:
 				_max_pull_buzzed = false
 			_refresh_aim_visual()
+
+
+## Mientras se arrastra, el soltar/mover también se escucha aquí (antes de la UI), para que
+## un dedo que termina encima de un botón del HUD no deje el tiro "colgado".
+func _input(event: InputEvent) -> void:
+	if not is_dragging or state != GameState.AIMING:
+		return
+	if event is InputEventScreenTouch:
+		var t := event as InputEventScreenTouch
+		if not t.pressed and t.index == _active_touch_index:
+			get_viewport().set_input_as_handled()
+			_end_drag(t.canceled)
+
+
+func _end_drag(canceled: bool) -> void:
+	if not is_dragging:
+		return
+	is_dragging = false
+	_active_touch_index = -1
+	aim_visual.clear_aim()
+	if camera_rig:
+		camera_rig.set_aim_tension(0.0)
+	if canceled or shot_cancelled:
+		active_marble.clear_aim_charge()
+		return
+	# Al levantar el dedo la yema se "rueda" unos píxeles y movía el tiro: usamos el jalón
+	# de hace ~70 ms si el cambio final fue solo ese temblor.
+	var stable := _stable_pull()
+	if stable.length() >= deadzone:
+		pull_vector = stable
+	_shoot_active_marble()
+
+
+func _record_pull() -> void:
+	var now := Time.get_ticks_msec()
+	_pull_history.append([now, pull_vector])
+	while _pull_history.size() > 1 and now - int(_pull_history[0][0]) > 250:
+		_pull_history.pop_front()
+
+
+func _stable_pull() -> Vector2:
+	var now := Time.get_ticks_msec()
+	for i in range(_pull_history.size() - 1, -1, -1):
+		var e: Array = _pull_history[i]
+		if now - int(e[0]) >= 70:
+			var old: Vector2 = e[1]
+			if old.distance_to(pull_vector) <= 18.0:
+				return old
+			break
+	return pull_vector
+
+
+## Convierte el jalón en pantalla a una dirección en el suelo usando la cámara real:
+## la flecha que se dibuja queda exactamente opuesta al dedo, en cualquier parte de la pantalla.
+func _pull_to_world_dir(pull: Vector2) -> Vector3:
+	if pull.length_squared() < 0.0001 or not camera or not is_instance_valid(active_marble):
+		return camera_rig.screen_pull_to_world_dir(pull)
+	var mp := active_marble.global_position
+	if camera.is_position_behind(mp):
+		return camera_rig.screen_pull_to_world_dir(pull)
+	var m_scr := camera.unproject_position(mp)
+	var t_scr := m_scr + pull.normalized() * 120.0
+	var plane := Plane(Vector3.UP, mp.y)
+	var hit: Variant = plane.intersects_ray(camera.project_ray_origin(t_scr), camera.project_ray_normal(t_scr))
+	if hit == null:
+		return camera_rig.screen_pull_to_world_dir(pull)
+	var d: Vector3 = (hit as Vector3) - mp
+	d.y = 0.0
+	if d.length_squared() < 0.0001:
+		return camera_rig.screen_pull_to_world_dir(pull)
+	return d.normalized()
 
 
 func _process(delta: float) -> void:
@@ -463,18 +528,18 @@ func _refresh_aim_visual() -> void:
 			camera_rig.set_aim_tension(0.0)
 		return
 
-	var world_dir := _constrain_opening_world_dir(camera_rig.screen_pull_to_world_dir(pull_vector))
+	var world_dir := _constrain_opening_world_dir(_pull_to_world_dir(pull_vector))
 	var strength := clampf(pull_vector.length() / max_pull, 0.0, 1.0)
 	active_marble.set_aim_charge(world_dir, strength)
 	if camera_rig:
 		camera_rig.set_aim_pull(strength, world_dir, active_marble.global_position)
 
-	var stub_dist := lerpf(1.4, 3.4, strength)
+	var stub_dist := lerpf(2.0, 5.2, strength)
 	var start_3d := active_marble.global_position + world_dir * (Marble.MARBLE_RADIUS * 0.85)
 	var end_3d := start_3d + world_dir * stub_dist
 
 	var pts := PackedVector2Array()
-	var steps := 5
+	var steps := 7
 	for i in range(steps + 1):
 		var t := float(i) / float(steps)
 		var p3 := start_3d.lerp(end_3d, t)
@@ -485,7 +550,7 @@ func _refresh_aim_visual() -> void:
 
 
 func _shoot_active_marble() -> void:
-	var world_dir := _constrain_opening_world_dir(camera_rig.screen_pull_to_world_dir(pull_vector))
+	var world_dir := _constrain_opening_world_dir(_pull_to_world_dir(pull_vector))
 	var launch_speed := pull_vector.length() * force_multiplier * active_marble.shot_power_mult
 	_execute_launch_velocity(world_dir * launch_speed)
 
@@ -1698,7 +1763,12 @@ func _tick_shot_clock(delta: float) -> void:
 	if not _is_current_turn_human() or game_over_modal.visible:
 		_hide_shot_clock()
 		return
-	_shot_clock -= delta
+	# Con el dedo apuntando el reloj se detiene (no te dispara a medio jalón),
+	# salvo los últimos instantes: así nadie congela el turno para siempre.
+	if is_dragging and _shot_clock > 1.0:
+		_shot_clock = maxf(1.0, _shot_clock - delta * 0.25)
+	else:
+		_shot_clock -= delta
 	if _shot_clock <= 0.0:
 		_on_shot_clock_expired()
 		return
