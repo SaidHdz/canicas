@@ -515,3 +515,79 @@ func _make_box_toon_material(tint: Color, outline_mat: ShaderMaterial) -> Shader
 		m.set_shader_parameter("use_texture", false)
 	m.set_shader_parameter("tint_color", tint)
 	return m
+
+
+# ---------------------------------------------------------------- Barricada (Tazo)
+
+const BARRICADE_RADIUS := 0.85
+var _barricade_mat: ShaderMaterial = null
+
+
+## true si cabe un obstáculo de radio r en xz sin pisar paredes, hoyo, lodo, obstáculos ni canicas.
+func is_spot_free_for_obstacle(xz: Vector2, r: float, marble_positions: Array[Vector2]) -> bool:
+	if absf(xz.x) > half_width - r - 0.3 or absf(xz.y) > half_length - r - 0.3:
+		return false
+	if xz.distance_to(pit_center) < pit_radius + r + 0.6:
+		return false
+	for obs in obstacle_descriptors:
+		if xz.distance_to(obs["pos"]) < float(obs["radius"]) + r + 0.2:
+			return false
+	for p in marble_positions:
+		if xz.distance_to(p) < Marble.MARBLE_RADIUS + r + 0.15:
+			return false
+	return true
+
+
+func spawn_barricade(xz: Vector2) -> StaticBody3D:
+	if _barricade_mat == null:
+		_barricade_mat = _make_solid_toon(Color(0.44, 0.48, 0.90), 0.0, _outline_round_mat)
+	var body := StaticBody3D.new()
+	body.position = Vector3(xz.x, 0.0, xz.y)
+	body.rotation.y = randf_range(0.0, TAU)
+	body.set_meta("obstacle_type", "rock")
+	body.physics_material_override = _phys_rock
+	body.collision_layer = Marble.LAYER_SOLID_OBSTACLES
+	body.collision_mask = 0
+
+	var col := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = BARRICADE_RADIUS
+	cyl.height = 1.6
+	col.shape = cyl
+	col.position.y = 0.5
+	body.add_child(col)
+
+	var vis := MeshInstance3D.new()
+	vis.name = "BarricadeVisual"
+	vis.mesh = _shared_rock_mesh
+	vis.position.y = 0.32
+	vis.scale = Vector3(0.95, 0.9, 0.95)
+	vis.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	vis.material_override = _barricade_mat
+	body.add_child(vis)
+
+	obstacle_descriptors.append({"type": "rock", "pos": xz, "radius": BARRICADE_RADIUS, "node": body, "temp": true})
+	_obstacles_container.add_child(body)
+
+	# Pop de aparición
+	vis.scale = Vector3(0.95, 0.05, 0.95)
+	var tw := vis.create_tween()
+	tw.tween_property(vis, "scale", Vector3(0.95, 0.9, 0.95), 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return body
+
+
+func remove_obstacle(body: Node3D) -> void:
+	if not is_instance_valid(body):
+		return
+	for i in range(obstacle_descriptors.size() - 1, -1, -1):
+		if obstacle_descriptors[i].get("node") == body:
+			obstacle_descriptors.remove_at(i)
+	if body is CollisionObject3D:
+		(body as CollisionObject3D).collision_layer = 0
+	var vis := body.get_node_or_null("BarricadeVisual") as Node3D
+	if vis:
+		var tw := vis.create_tween()
+		tw.tween_property(vis, "scale", Vector3(0.95, 0.02, 0.95), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		tw.tween_callback(body.queue_free)
+	else:
+		body.queue_free()

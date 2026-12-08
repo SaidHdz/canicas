@@ -240,7 +240,7 @@ func _on_body_entered(body: Node) -> void:
 		return
 	if body is Marble:
 		var m := body as Marble
-		if m.is_eliminated or m.is_airborne() or m.is_perched_outside():
+		if m.is_eliminated or m.is_clone or m.is_airborne() or m.is_perched_outside():
 			return
 		_consumed = true
 		set_deferred("monitoring", false)

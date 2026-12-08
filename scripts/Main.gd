@@ -50,6 +50,13 @@ var _round_won_marbles: int = 0
 var _turns_until_powerup: int = 2
 var _tazo_used_this_turn: bool = false
 var _used_tazo_id: String = ""
+var _clones: Array[Marble] = []          # Tiro Dividido (se borran al resolver el turno)
+var _barricades: Array[Dictionary] = []  # {node, owner, turns}
+var _pending_swaps: Array = []           # Trueque: [a, b] a intercambiar fuera del callback
+var _shot_elapsed: float = 0.0           # Tiempo de juego del tiro actual (red de seguridad anti-bucle)
+var _bumper_boosts: Dictionary = {}      # instance_id -> corcholatazos con impulso en este tiro
+const MAX_BUMPER_BOOSTS_PER_SHOT := 3
+const SHOT_SETTLE_AFTER_SEC := 9.0
 
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var camera: Camera3D = $CameraRig/PitchPivot/Camera3D
@@ -161,6 +168,9 @@ func start_round(skip_opening: bool = false, randomize_map: bool = false) -> voi
 	_turns_until_powerup = 2
 	_tazo_used_this_turn = false
 	_used_tazo_id = ""
+	_clones.clear()
+	_barricades.clear()
+	_pending_swaps.clear()
 	if floating_hud:
 		floating_hud.update_bank_display(GameConfig.marbles_bank)
 
@@ -462,6 +472,8 @@ func _execute_launch_velocity(vel_3d: Vector3) -> void:
 	else:
 		var impulse := world_dir * (speed * active_marble.mass)
 		active_marble.apply_central_impulse(impulse)
+		if active_marble.split_armed:
+			_spawn_split_clone(world_dir, speed)
 		if juice:
 			juice.spawn_launch_burst(active_marble.global_position, world_dir, strength)
 
@@ -475,11 +487,13 @@ func _execute_launch_velocity(vel_3d: Vector3) -> void:
 		camera_rig.add_trauma(0.18 * strength, 0.0, -world_dir)
 
 	_shot_grace_frames = 3
+	_shot_elapsed = 0.0
+	_bumper_boosts.clear()
 	state = GameState.MOVING
 	_update_hud()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	# Apply queued marble-to-marble & obstacle velocity impulses safely outside Jolt's callback flush!
 	if not _pending_bounces.is_empty():
 		for b in _pending_bounces:
@@ -507,6 +521,11 @@ func _physics_process(_delta: float) -> void:
 					m.add_vertical_hop(hop_y)
 		_pending_obstacle_impulses.clear()
 
+	if not _pending_swaps.is_empty():
+		for pair in _pending_swaps:
+			_apply_trueque_swap(pair[0], pair[1])
+		_pending_swaps.clear()
+
 	_handled_pair_impacts.clear()
 	_handled_obs_impacts.clear()
 
@@ -516,6 +535,14 @@ func _physics_process(_delta: float) -> void:
 	if _shot_grace_frames > 0:
 		_shot_grace_frames -= 1
 		return
+
+	# Red de seguridad: si un tiro se alarga (canicas atrapadas rebotando), todo se frena suave
+	_shot_elapsed += delta
+	if _shot_elapsed > SHOT_SETTLE_AFTER_SEC:
+		for sm in marbles + _clones:
+			if is_instance_valid(sm) and not sm.is_eliminated:
+				sm.linear_velocity *= 0.92
+				sm.prev_velocity = sm.linear_velocity
 
 	var any_moving := false
 	if (juice and juice.is_in_smash_freeze()) or _active_ko_flights > 0:
@@ -533,6 +560,9 @@ func _physics_process(_delta: float) -> void:
 		if m.linear_velocity.length() < stop_speed_threshold:
 			m.linear_velocity = Vector3.ZERO
 		else:
+			any_moving = true
+	for c in _clones:
+		if is_instance_valid(c) and not c.is_eliminated and (c.is_airborne() or c.linear_velocity.length() >= stop_speed_threshold):
 			any_moving = true
 
 	if not any_moving:
@@ -710,7 +740,13 @@ func _handle_obstacle_impact(marble: Marble, obs: Node3D, contact_pos: Vector3, 
 		var refl := in_v.bounce(out_n)
 		if refl.dot(out_n) < 0.2:
 			refl = out_n
+		# Cada canica solo recibe impulso de corcholata unas veces por tiro; después rebota perdiendo
+		# velocidad (evita bucles infinitos entre corcholata y pared)
+		var boost_count: int = _bumper_boosts.get(marble.get_instance_id(), 0)
+		_bumper_boosts[marble.get_instance_id()] = boost_count + 1
 		var boosted_speed := clampf(maxf(in_v.length() * 1.38, 14.0), 14.0, 31.0)
+		if boost_count >= MAX_BUMPER_BOOSTS_PER_SHOT:
+			boosted_speed = in_v.length() * 0.8
 		var bounce_vel := refl.normalized() * boosted_speed
 		_pending_obstacle_impulses.append({"m": marble, "vel": bounce_vel, "hop": 1.15})
 
@@ -788,9 +824,17 @@ func _on_marble_impact(marble: Marble, other: Node, contact_pos: Vector3, impact
 		# RULE: each rival can only be "hit" ONCE per shot. Re-contacts after a rebound don't count.
 		var just_triggered_carambola := false
 		var is_first_contact_with_rival := false
+		var attacker: Marble = null
+		var rival: Marble = null
 		if not is_opening_phase and state == GameState.MOVING and is_instance_valid(active_marble):
-			if marble == active_marble or other_m == active_marble:
-				var rival := other_m if marble == active_marble else marble
+			var a_side := _is_shooter_side(marble)
+			var b_side := _is_shooter_side(other_m)
+			if a_side != b_side:
+				attacker = marble if a_side else other_m
+				rival = other_m if a_side else marble
+			if attacker and impact_speed >= 5.0 and active_marble.blast_armed:
+				_trigger_onda_expansiva(contact_pos)
+			if rival != null and not rival.is_clone:
 				if not rival.is_eliminated and rival not in _rivals_hit_this_shot:
 					is_first_contact_with_rival = true
 					_rivals_hit_this_shot.append(rival)
@@ -811,8 +855,15 @@ func _on_marble_impact(marble: Marble, other: Node, contact_pos: Vector3, impact
 		var ko_victim: Marble = null
 		var blast_dir := hit_dir
 
+		var did_puas := false
+		if matona_attack and rival.puas_active and rival.can_take_matona_hit():
+			# Escudo de Púas: la Matona rebota fuerte y pierde la flama; tú no recibes daño
+			did_puas = true
+			matona_attack = false
+			_trigger_puas(rival, attacker, contact_pos, screen_pt)
+
 		if matona_attack:
-			var victim := other_m if marble == active_marble else marble
+			var victim := rival
 			if victim.can_take_matona_hit():
 				victim.hit_flash_white(0.06)
 				if victim.has_shield:
@@ -825,14 +876,14 @@ func _on_marble_impact(marble: Marble, other: Node, contact_pos: Vector3, impact
 					_award_adrenaline(active_marble, TazoDB.ADR_KO)
 					if victim not in eliminated_this_turn:
 						eliminated_this_turn.append(victim)
-					blast_dir = (victim.global_position - active_marble.global_position)
+					blast_dir = (victim.global_position - attacker.global_position)
 					blast_dir.y = 0.0
 					if blast_dir.length_squared() < 0.001:
 						blast_dir = Vector3(0.3, 0.0, -1.0)
 					_trigger_smash_ko_sequence(victim, blast_dir, contact_pos, screen_pt, just_triggered_carambola)
 
 		if is_first_contact_with_rival and is_instance_valid(active_marble) and active_marble.has_lightning:
-			var stun_victim := other_m if marble == active_marble else marble
+			var stun_victim := rival
 			if is_instance_valid(stun_victim) and not stun_victim.is_eliminated and stun_victim != ko_victim:
 				active_marble.has_lightning = false
 				active_marble.lightning_turns_left = 0
@@ -840,9 +891,17 @@ func _on_marble_impact(marble: Marble, other: Node, contact_pos: Vector3, impact
 				stun_victim.apply_stun(1)
 				did_lightning_stun = true
 
+		# Trueque: cambias de lugar con la primera canica que golpeas (no con un KO)
+		if is_first_contact_with_rival and attacker == active_marble and active_marble.trueque_armed and rival != ko_victim:
+			active_marble.trueque_armed = false
+			active_marble._refresh_tazo_ring()
+			_pending_swaps.append([active_marble, rival])
+
 		# Always compute realistic deflection (even on KO, active_marble ricochets so Carambolas feel real!)
 		var precision_smash := _resolve_juicy_marble_bounce(marble, other_m, ko_victim)
 		var intensity := clampf(impact_speed / 21.0, 0.0, 1.0)
+		if did_puas:
+			return
 		if precision_smash or did_shield_break or did_lethal_ko or did_lightning_stun:
 			intensity = maxf(intensity, 0.94)
 
@@ -890,9 +949,11 @@ func _on_marble_impact(marble: Marble, other: Node, contact_pos: Vector3, impact
 				camera_rig.add_trauma(lerpf(0.22, 0.62, intensity), lerpf(0.30, 1.30, intensity), hit_dir)
 
 	elif other is Node3D and other.has_meta("obstacle_type"):
+		_maybe_onda_on_solid_hit(marble, contact_pos, impact_speed)
 		_handle_obstacle_impact(marble, other as Node3D, contact_pos, impact_speed)
 
 	else:
+		_maybe_onda_on_solid_hit(marble, contact_pos, impact_speed)
 		var wall_int := clampf(impact_speed / 24.0, 0.0, 1.0)
 		var bounce_dir := marble.linear_velocity.normalized()
 		if juice:
@@ -955,6 +1016,7 @@ func _on_marble_collided(_marble: Marble, _other: Node) -> void:
 
 
 func _resolve_turn() -> void:
+	_free_clones()
 	# Contra la IA: si tu canica ya cayó, la partida termina (no tienes que ver a los bots jugar solos)
 	if _is_human_out_vs_ai():
 		_finish_round(_get_alive_marbles(), true)
@@ -1061,6 +1123,7 @@ func _advance_to_next_alive_player() -> void:
 			continue
 		current_player_index = idx
 		active_marble = candidate
+		_on_turn_started(candidate)
 		return
 	if fallback != null:
 		current_player_index = fallback_idx
@@ -1199,7 +1262,7 @@ func _get_current_matona() -> Marble:
 
 func _update_hud() -> void:
 	if floating_hud:
-		floating_hud.update_hud_state(active_marble, marbles)
+		floating_hud.update_hud_state(active_marble if is_instance_valid(active_marble) else null, marbles)
 		floating_hud.update_bank_display(GameConfig.marbles_bank)
 		var viewer := _get_tazo_viewer()
 		floating_hud.update_tazo_bar(viewer, _can_use_tazos_now(viewer), _used_tazo_id if viewer == active_marble else "")
@@ -1239,8 +1302,21 @@ func _on_tazo_pressed(slot_idx: int) -> void:
 
 
 func _activate_tazo(m: Marble, tazo_id: String) -> bool:
+	var barricade_spot := Vector2(999.0, 999.0)
+	if tazo_id == "barricada":
+		barricade_spot = _find_barricade_spot(m)
+		if barricade_spot.x >= 900.0:
+			if floating_hud and m == _get_tazo_viewer():
+				floating_hud._on_tazo_denied(-1, "NO HAY ESPACIO")
+			return false
 	if not m.activate_tazo(tazo_id):
 		return false
+	match tazo_id:
+		"barricada":
+			var node := arena.spawn_barricade(barricade_spot)
+			_barricades.append({"node": node, "owner": m, "turns": 2})
+		"terremoto":
+			_trigger_terremoto(m)
 	_tazo_used_this_turn = true
 	_used_tazo_id = tazo_id
 	var col := TazoDB.get_color(tazo_id)
@@ -1311,6 +1387,10 @@ func _ai_maybe_use_tazo() -> void:
 		var tid := String(id)
 		if tid == "freno":
 			continue
+		var matona := _get_current_matona()
+		var threatened := matona != null and matona != active_marble
+		if (tid == "puas" or tid == "barricada") and not threatened:
+			continue # Defensivos solo tienen sentido si hay una Matona rival
 		if active_marble.can_afford_tazo(tid) and active_marble.is_tazo_usable(tid):
 			options.append(tid)
 	if options.is_empty() or randf() > 0.65:
@@ -1319,3 +1399,193 @@ func _ai_maybe_use_tazo() -> void:
 	if active_marble.is_matona and "bombocha" in options:
 		pick = "bombocha" # La Matona aprovecha el tamaño para arrasar
 	_activate_tazo(active_marble, pick)
+
+
+# ---------------------------------------------------------------- Tazos fase 2
+
+func _is_shooter_side(m: Marble) -> bool:
+	if not is_instance_valid(active_marble) or not is_instance_valid(m):
+		return false
+	return m == active_marble or (m.is_clone and m.clone_owner == active_marble)
+
+
+## Se llama cuando a un jugador le toca turno nuevo (no en tiro extra por Carambola).
+func _on_turn_started(m: Marble) -> void:
+	# Escudo de Púas dura hasta tu siguiente turno
+	if m.puas_active:
+		m.puas_active = false
+		m._refresh_tazo_ring()
+	# Las Barricadas duran 2 turnos de su dueño
+	for i in range(_barricades.size() - 1, -1, -1):
+		var b: Dictionary = _barricades[i]
+		if b["owner"] == m:
+			b["turns"] = int(b["turns"]) - 1
+			if int(b["turns"]) <= 0:
+				arena.remove_obstacle(b["node"])
+				_barricades.remove_at(i)
+
+
+# --- Onda Expansiva
+func _maybe_onda_on_solid_hit(marble: Marble, contact_pos: Vector3, impact_speed: float) -> void:
+	if state == GameState.MOVING and impact_speed >= 5.0 and _is_shooter_side(marble) and active_marble.blast_armed:
+		_trigger_onda_expansiva(contact_pos)
+
+
+func _trigger_onda_expansiva(center: Vector3) -> void:
+	active_marble.blast_armed = false
+	active_marble._refresh_tazo_ring()
+	const RADIUS := 5.0
+	var c2 := Vector2(center.x, center.z)
+	for m in marbles:
+		if not is_instance_valid(m) or m.is_eliminated or _is_shooter_side(m):
+			continue
+		var p2 := Vector2(m.global_position.x, m.global_position.z)
+		var d := p2.distance_to(c2)
+		if d > RADIUS:
+			continue
+		var dir := (p2 - c2).normalized() if d > 0.05 else Vector2(randf_range(-1, 1), randf_range(-1, 1)).normalized()
+		var push := lerpf(17.0, 6.0, d / RADIUS)
+		var v := Vector3(m.prev_velocity.x, 0.0, m.prev_velocity.z) + Vector3(dir.x, 0.0, dir.y) * push
+		_pending_obstacle_impulses.append({"m": m, "vel": v, "hop": 1.6})
+	var col := TazoDB.get_color("onda")
+	if juice:
+		juice.spawn_impact_vfx(center, 1.0, col, true)
+		juice.trigger_hitstop(0.07, true)
+		juice.haptic(60)
+		juice.play_marble_hit(1.0)
+		if camera:
+			var sp := camera.unproject_position(center + Vector3(0.0, 1.0, 0.0))
+			juice.spawn_onomatopoeia(sp + Vector2(0, 24), "¡BUUM!", col)
+			juice.spawn_callout(hud, sp, "¡ONDA EXPANSIVA!", col)
+	if camera_rig:
+		camera_rig.shake_tier(CameraRig.ShakeTier.MEDIUM)
+
+
+# --- Terremoto
+func _trigger_terremoto(caster: Marble) -> void:
+	for m in marbles:
+		if not is_instance_valid(m) or m.is_eliminated or m == caster:
+			continue
+		var ang := randf_range(0.0, TAU)
+		var spd := randf_range(7.0, 12.0)
+		_pending_obstacle_impulses.append({"m": m, "vel": Vector3(cos(ang), 0.0, sin(ang)) * spd, "hop": 1.4})
+		if juice:
+			juice.spawn_dust_puff(m.global_position, Vector3.ZERO, 0.9)
+	if juice:
+		juice.haptic(80)
+		juice.play_rock_sfx(1.0)
+	if camera_rig:
+		camera_rig.shake_tier(CameraRig.ShakeTier.STRONG)
+
+
+# --- Barricada
+func _find_barricade_spot(m: Marble) -> Vector2:
+	var me := Vector2(m.global_position.x, m.global_position.z)
+	var threat := _get_current_matona()
+	if threat == m:
+		threat = null
+	if threat == null:
+		var best_d := INF
+		for o in marbles:
+			if is_instance_valid(o) and not o.is_eliminated and o != m:
+				var d := me.distance_to(Vector2(o.global_position.x, o.global_position.z))
+				if d < best_d:
+					best_d = d
+					threat = o
+	var dir := Vector2(0.0, -1.0)
+	if threat:
+		var t2 := Vector2(threat.global_position.x, threat.global_position.z)
+		if t2.distance_to(me) > 0.01:
+			dir = (t2 - me).normalized()
+	var positions: Array[Vector2] = []
+	for o in marbles:
+		if is_instance_valid(o) and not o.is_eliminated:
+			positions.append(Vector2(o.global_position.x, o.global_position.z))
+	var dist := Marble.MARBLE_RADIUS + Arena.BARRICADE_RADIUS + 0.45
+	for off in [0.0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4]:
+		var cand := me + dir.rotated(off) * dist
+		if arena.is_spot_free_for_obstacle(cand, Arena.BARRICADE_RADIUS, positions):
+			return cand
+	return Vector2(999.0, 999.0)
+
+
+# --- Escudo de Púas
+func _trigger_puas(defender: Marble, attacker: Marble, contact_pos: Vector3, screen_pt: Vector2) -> void:
+	defender.puas_active = false
+	defender._refresh_tazo_ring()
+	var away := attacker.global_position - defender.global_position
+	away.y = 0.0
+	away = away.normalized() if away.length_squared() > 0.001 else Vector3(0.0, 0.0, 1.0)
+	_pending_obstacle_impulses.append({"m": attacker, "vel": away * 22.0, "hop": 2.0})
+	_pending_obstacle_impulses.append({"m": defender, "vel": Vector3.ZERO, "hop": 0.0})
+	if is_instance_valid(active_marble):
+		active_marble.is_matona = false
+	var col := TazoDB.get_color("puas")
+	if juice:
+		juice.play_marble_hit(1.0)
+		juice.spawn_impact_vfx(contact_pos, 1.0, col, true)
+		juice.trigger_hitstop(0.08, true)
+		juice.haptic(60)
+		juice.spawn_onomatopoeia(screen_pt + Vector2(0, 26), "¡ZAS!", col)
+		juice.spawn_callout(hud, screen_pt, "¡PÚAS! SIN FLAMA", col)
+	if camera_rig:
+		camera_rig.shake_tier(CameraRig.ShakeTier.MEDIUM, away)
+	_update_hud()
+
+
+# --- Trueque
+func _apply_trueque_swap(a: Marble, b: Marble) -> void:
+	if not is_instance_valid(a) or not is_instance_valid(b) or a.is_eliminated or b.is_eliminated:
+		return
+	var pa := a.global_position
+	var pb := b.global_position
+	a.global_position = Vector3(pb.x, pa.y, pb.z)
+	b.global_position = Vector3(pa.x, pb.y, pa.z)
+	for m in [a, b]:
+		m.linear_velocity = Vector3.ZERO
+		m.prev_velocity = Vector3.ZERO
+		m.play_elastic_squash(1.0)
+	var col := TazoDB.get_color("trueque")
+	if juice:
+		juice.spawn_impact_vfx(pa, 0.8, col, false)
+		juice.spawn_impact_vfx(pb, 0.8, col, false)
+		juice.haptic(40)
+		if camera:
+			var sp := camera.unproject_position(a.global_position + Vector3(0.0, 1.2, 0.0))
+			juice.spawn_callout(hud, sp, "¡TRUEQUE!", col)
+
+
+# --- Tiro Dividido
+func _spawn_split_clone(world_dir: Vector3, speed: float) -> void:
+	var owner_m := active_marble
+	owner_m.split_armed = false
+	owner_m._refresh_tazo_ring()
+	var clone := MARBLE_SCENE.instantiate() as Marble
+	clone.is_clone = true
+	clone.clone_owner = owner_m
+	marbles_container.add_child(clone)
+	clone.setup(owner_m.player_id, owner_m.player_name, owner_m.marble_color, owner_m.secondary_color, owner_m.style_id)
+	clone.configure_arena_bounds(arena.half_width, arena.half_length, arena.pit_radius, arena.pit_depth, arena.pit_center, arena.mud_center, arena.mud_radius)
+	clone.has_shield = false
+	clone.global_position = owner_m.global_position
+	clone.collision_mask = owner_m.collision_mask
+	clone.add_collision_exception_with(owner_m)
+	owner_m.add_collision_exception_with(clone)
+	if clone.sphere_mesh:
+		clone.sphere_mesh.transparency = 0.45
+	clone.marble_impact.connect(_on_marble_impact)
+	var side := 1.0 if randf() < 0.5 else -1.0
+	var clone_dir := world_dir.rotated(Vector3.UP, side * 0.42)
+	clone.apply_central_impulse(clone_dir * speed * 0.85 * clone.mass)
+	_clones.append(clone)
+	if juice:
+		juice.spawn_impact_vfx(owner_m.global_position, 0.7, TazoDB.get_color("dividido"), false)
+
+
+func _free_clones() -> void:
+	for c in _clones:
+		if is_instance_valid(c):
+			if is_instance_valid(c.clone_owner):
+				c.clone_owner.remove_collision_exception_with(c)
+			c.eliminate(false)
+	_clones.clear()

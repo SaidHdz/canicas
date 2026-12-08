@@ -69,7 +69,7 @@ func _physics_process(_delta: float) -> void:
 		if not (body is Marble) or not is_instance_valid(body) or not body.is_inside_tree():
 			continue
 		var marble := body as Marble
-		if marble.is_eliminated or marble.is_airborne():
+		if marble.is_eliminated or marble.is_airborne() or marble.is_clone:
 			continue
 
 		var m_xz := Vector2(marble.global_position.x, marble.global_position.z)

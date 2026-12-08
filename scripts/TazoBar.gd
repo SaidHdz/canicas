@@ -71,6 +71,8 @@ class TazoChip extends Control:
 		used = p_used
 		interactive = p_interactive
 		_name_label.text = TazoDB.get_display_name(p_id)
+		# Nombres largos (BARRICADA, TERREMOTO) bajan a 8 px para caber en el chip
+		_name_label.add_theme_font_size_override("font_size", 10 if _name_label.text.length() <= 8 else 8)
 		# Palabras en 10 px (la fuente pixel es ancha); el costo numérico más grande
 		if used:
 			_set_cost_text("USADO", 10)

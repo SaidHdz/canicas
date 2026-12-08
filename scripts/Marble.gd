@@ -86,6 +86,13 @@ var adrenaline: int = 0
 var brake_armed: bool = false
 var magnet_active: bool = false
 var ghost_active: bool = false
+var blast_armed: bool = false     # Onda Expansiva
+var split_armed: bool = false     # Tiro Dividido
+var puas_active: bool = false     # Escudo de Púas (dura hasta tu siguiente turno)
+var trueque_armed: bool = false   # Trueque
+## Clon de Tiro Dividido: empuja y cuenta como golpe del dueño, pero no es jugador.
+var is_clone: bool = false
+var clone_owner: Marble = null
 var _tazo_ring: MeshInstance3D = null
 var _tazo_ring_mat: StandardMaterial3D = null
 var _size_mult: float = 1.0
@@ -275,6 +282,15 @@ func activate_tazo(tazo_id: String) -> bool:
 			magnet_active = true
 		"fantasma":
 			set_ghost(true)
+		"onda":
+			blast_armed = true
+		"dividido":
+			split_armed = true
+		"puas":
+			puas_active = true
+		"trueque":
+			trueque_armed = true
+		# "barricada" y "terremoto" afectan la arena: los resuelve Main
 	_refresh_tazo_ring()
 	return true
 
@@ -293,6 +309,17 @@ func is_tazo_usable(tazo_id: String) -> bool:
 			return not magnet_active and not is_matona
 		"fantasma":
 			return not ghost_active
+		"onda":
+			return not blast_armed
+		"dividido":
+			return not split_armed
+		"puas":
+			# La Matona no puede ser golpeada por la Matona
+			return not puas_active and not is_matona
+		"trueque":
+			return not trueque_armed
+		"barricada", "terremoto":
+			return true
 	return false
 
 
@@ -321,7 +348,15 @@ func _refresh_tazo_ring() -> void:
 	if not _tazo_ring:
 		return
 	var id := ""
-	if ghost_active:
+	if puas_active:
+		id = "puas"
+	elif trueque_armed:
+		id = "trueque"
+	elif blast_armed:
+		id = "onda"
+	elif split_armed:
+		id = "dividido"
+	elif ghost_active:
 		id = "fantasma"
 	elif magnet_active:
 		id = "iman"
@@ -389,6 +424,9 @@ func on_owner_turn_finished() -> void:
 	# Freno e Imán duran un tiro. Fantasma lo apaga Main (necesita sacar la canica de obstáculos antes).
 	brake_armed = false
 	magnet_active = false
+	blast_armed = false
+	split_armed = false
+	trueque_armed = false
 	_refresh_tazo_ring()
 	if is_inside_tree():
 		_update_visual_state(size_changed)

@@ -40,6 +40,36 @@ const TAZOS := {
 		"color": Color(0.62, 0.86, 1.00),
 		"desc": "Atraviesas piedras y costales este tiro",
 	},
+	"onda": {
+		"name": "ONDA", "role": Role.OFENSIVO, "cost": 55,
+		"color": Color(1.00, 0.93, 0.74),
+		"desc": "Explosión radial en tu primer choque fuerte",
+	},
+	"dividido": {
+		"name": "DIVIDIDO", "role": Role.OFENSIVO, "cost": 50,
+		"color": Color(0.35, 1.00, 0.55),
+		"desc": "Lanzas un clon fantasma en ángulo abierto",
+	},
+	"barricada": {
+		"name": "BARRICADA", "role": Role.DEFENSIVO, "cost": 35,
+		"color": Color(0.42, 0.46, 0.96),
+		"desc": "Piedra temporal frente a ti por 2 turnos",
+	},
+	"puas": {
+		"name": "PUAS", "role": Role.DEFENSIVO, "cost": 40,
+		"color": Color(0.72, 0.72, 0.80),
+		"desc": "Si la Matona te pega, rebota y pierde la flama",
+	},
+	"terremoto": {
+		"name": "TERREMOTO", "role": Role.TACTICO, "cost": 55,
+		"color": Color(0.62, 0.40, 0.22),
+		"desc": "Sacude la arena y mueve a los rivales al azar",
+	},
+	"trueque": {
+		"name": "TRUEQUE", "role": Role.TACTICO, "cost": 45,
+		"color": Color(0.96, 0.42, 0.96),
+		"desc": "Cambias de lugar con la primera canica que golpees",
+	},
 }
 
 const DEFAULT_DECK := ["bombocha", "rayo", "freno"]
