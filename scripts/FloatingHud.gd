@@ -4,9 +4,6 @@ class_name FloatingHud
 signal pause_pressed
 signal tazo_pressed(slot_idx: int)
 
-const PIXEL_FONT := preload("res://assets/fonts/PressStart2P-Regular.ttf")
-
-const TEX_PAUSE := preload("res://assets/ui/icons/icon_pause.png")
 const TEX_BAG := preload("res://assets/ui/icons/icon_bag.png")
 const TEX_SHIELD_ON := preload("res://assets/ui/icons/icon_shield_on.png")
 const TEX_SHIELD_BROKEN := preload("res://assets/ui/icons/icon_shield_broken.png")
@@ -32,6 +29,7 @@ class CornerPlayerCard extends Control:
 		align_right = p_align_right
 		custom_minimum_size = Vector2(176.0, 80.0)
 		size = Vector2(176.0, 80.0)
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		pivot_offset = Vector2(88.0, 40.0)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -57,47 +55,28 @@ class CornerPlayerCard extends Control:
 
 		_name_label = Label.new()
 		_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_name_label.add_theme_font_override("font", PIXEL_FONT)
-		_name_label.add_theme_font_size_override("font_size", 12)
-		_name_label.add_theme_color_override("font_color", Color(1.0, 0.98, 0.92))
-		_name_label.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.08, 1.0))
-		_name_label.add_theme_constant_override("outline_size", 7)
-		_name_label.add_theme_color_override("font_shadow_color", Color(0.04, 0.03, 0.07, 0.7))
+		_name_label.add_theme_font_override("font", UiKit.FONT)
+		_name_label.add_theme_font_size_override("font_size", 26)
+		_name_label.add_theme_color_override("font_color", Color.WHITE)
+		_name_label.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.05, 1.0))
+		_name_label.add_theme_constant_override("outline_size", 8)
+		_name_label.add_theme_color_override("font_shadow_color", Color(0.05, 0.04, 0.05, 0.8))
 		_name_label.add_theme_constant_override("shadow_offset_y", 3)
-		_name_label.size = Vector2(92.0, 26.0)
+		_name_label.size = Vector2(92.0, 30.0)
 		_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if align_right else HORIZONTAL_ALIGNMENT_LEFT
-		_name_label.position = Vector2(8.0, 10.0) if align_right else Vector2(74.0, 10.0)
+		_name_label.position = Vector2(10.0, 6.0) if align_right else Vector2(72.0, 6.0)
 		add_child(_name_label)
 
 	func _draw() -> void:
-		var ink := Color(0.05, 0.04, 0.08, 1.0)
-		var plate := PackedVector2Array([
-			Vector2(10.0, 10.0),
-			Vector2(168.0, 6.0),
-			Vector2(162.0, 66.0),
-			Vector2(6.0, 70.0),
-		])
-		if align_right:
-			plate = PackedVector2Array([
-				Vector2(8.0, 6.0),
-				Vector2(166.0, 10.0),
-				Vector2(170.0, 70.0),
-				Vector2(14.0, 66.0),
-			])
-
-		var shadow := PackedVector2Array()
-		for pt in plate:
-			shadow.append(pt + Vector2(4.0, 5.0))
-		draw_colored_polygon(shadow, ink)
-
-		var border := plate.duplicate()
-		border.append(plate[0])
+		# Placa con el mismo trazo de plumón que los botones del menú (textura teñida)
+		var plate := Rect2(Vector2(2.0, 2.0), size - Vector2(4.0, 4.0))
 		if is_turn and not is_ko:
-			draw_polyline(border, Color(1.0, 0.94, 0.35, 1.0), 8.5, true)
-
-		var fill := badge_color if not is_ko else Color(0.28, 0.28, 0.34, 1.0)
-		draw_colored_polygon(plate, fill)
-		draw_polyline(border, ink, 4.0, true)
+			var glow := StyleBoxFlat.new()
+			glow.bg_color = UiKit.YELLOW
+			glow.set_corner_radius_all(22)
+			draw_style_box(glow, plate.grow(4.0))
+		var fill := badge_color if not is_ko else Color(0.36, 0.36, 0.44, 1.0)
+		draw_style_box(UiKit.skin_box(fill), plate)
 
 	func mark_ko(tag_text: String) -> void:
 		is_turn = false
@@ -135,6 +114,27 @@ class CornerPlayerCard extends Control:
 			scale = Vector2(1.16, 1.16)
 			_pop_tween = create_tween()
 			_pop_tween.tween_property(self, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+## Dos barras blancas con contorno de tinta (ícono de pausa).
+class PauseGlyph extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size * 0.5 + Vector2(2.0, 0.0)
+		for dx in [-10.0, 10.0]:
+			var r := Rect2(c + Vector2(dx - 6.0, -15.0), Vector2(12.0, 30.0))
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color.WHITE
+			sb.set_corner_radius_all(4)
+			sb.set_border_width_all(3)
+			sb.border_color = Color(0.05, 0.04, 0.05)
+			sb.expand_margin_left = 1.5
+			sb.expand_margin_right = 1.5
+			sb.expand_margin_top = 1.5
+			sb.expand_margin_bottom = 1.5
+			draw_style_box(sb, r)
 
 
 var _root_layer: Control = null
@@ -199,59 +199,36 @@ func _ready() -> void:
 	_bag_holder.anchor_bottom = 1.0
 	_bag_holder.offset_left = -176.0
 	_bag_holder.offset_right = -4.0
-	_bag_holder.offset_top = -134.0
-	_bag_holder.offset_bottom = -84.0
+	_bag_holder.offset_top = -148.0
+	_bag_holder.offset_bottom = -88.0
 
-	_bag_icon = TextureRect.new()
-	_bag_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bag_icon.custom_minimum_size = Vector2(50.0, 50.0)
-	_bag_icon.pivot_offset = Vector2(25.0, 25.0)
-	_bag_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_bag_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_bag_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_bag_icon.texture = TEX_BAG
-	_bag_holder.add_child(_bag_icon)
+	# Píldora de canicas como la del menú; su ícono es el destino de las canicas que vuelan
+	var pill := UiKit.currency_pill("bolsa_canicas", "%d" % GameConfig.marbles_bank)
+	pill.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_bag_holder.add_child(pill)
+	_bank_label = pill.get_node("Amount") as Label
+	for c in pill.get_children():
+		if c is TextureRect:
+			_bag_icon = c
+	_bag_icon.pivot_offset = _bag_icon.size * 0.5
 
-	_bank_label = Label.new()
-	_bank_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bank_label.add_theme_font_override("font", PIXEL_FONT)
-	_bank_label.add_theme_font_size_override("font_size", 18)
-	_bank_label.add_theme_color_override("font_color", Color(1.0, 0.96, 0.88))
-	_bank_label.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.08, 1.0))
-	_bank_label.add_theme_constant_override("outline_size", 8)
-	_bank_label.add_theme_color_override("font_shadow_color", Color(0.04, 0.03, 0.07, 0.7))
-	_bank_label.add_theme_constant_override("shadow_offset_y", 3)
-	_bank_label.text = "x%d" % GameConfig.marbles_bank
-	_bag_holder.add_child(_bank_label)
-
-	# Floating Top-Center Pause Button using AI-generated hexagon badge (explicit centered offsets)
-	_pause_btn = Button.new()
-	_pause_btn.custom_minimum_size = Vector2(78.0, 78.0)
-	_pause_btn.pivot_offset = Vector2(39.0, 39.0)
-	_pause_btn.flat = true
-	var empty := StyleBoxEmpty.new()
-	_pause_btn.add_theme_stylebox_override("normal", empty)
-	_pause_btn.add_theme_stylebox_override("hover", empty)
-	_pause_btn.add_theme_stylebox_override("pressed", empty)
-	_pause_btn.add_theme_stylebox_override("focus", empty)
+	# Botón de pausa: mismo botón de plumón del menú, con dos barras dibujadas
+	_pause_btn = UiKit.button("", UiKit.BLUE, 24, 80.0)
+	_pause_btn.custom_minimum_size = Vector2(84.0, 80.0)
+	_pause_btn.pivot_offset = Vector2(42.0, 40.0)
 	_root_layer.add_child(_pause_btn)
 	_pause_btn.anchor_left = 0.5
 	_pause_btn.anchor_right = 0.5
 	_pause_btn.anchor_top = 0.0
 	_pause_btn.anchor_bottom = 0.0
-	_pause_btn.offset_left = -39.0
-	_pause_btn.offset_right = 39.0
+	_pause_btn.offset_left = -42.0
+	_pause_btn.offset_right = 42.0
 	_pause_btn.offset_top = -2.0
-	_pause_btn.offset_bottom = 76.0
-
-	var pause_icon := TextureRect.new()
-	pause_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pause_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	pause_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pause_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pause_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	pause_icon.texture = TEX_PAUSE
-	_pause_btn.add_child(pause_icon)
+	_pause_btn.offset_bottom = 78.0
+	var glyph := PauseGlyph.new()
+	glyph.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	glyph.offset_bottom = -8.0
+	_pause_btn.add_child(glyph)
 	_pause_btn.button_down.connect(_on_pause_btn_down)
 	_pause_btn.button_up.connect(_on_pause_btn_up)
 	_pause_btn.pressed.connect(func() -> void: pause_pressed.emit())
@@ -274,8 +251,8 @@ func _ready() -> void:
 	# Aviso corto encima de la barra (por qué no se puede usar un Tazo)
 	_toast = Label.new()
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toast.add_theme_font_override("font", PIXEL_FONT)
-	_toast.add_theme_font_size_override("font_size", 14)
+	_toast.add_theme_font_override("font", UiKit.FONT)
+	_toast.add_theme_font_size_override("font_size", 26)
 	_toast.add_theme_color_override("font_color", Color(1.0, 0.92, 0.40))
 	_toast.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.08, 1.0))
 	_toast.add_theme_constant_override("outline_size", 8)
@@ -287,7 +264,7 @@ func _ready() -> void:
 	_toast.anchor_bottom = 1.0
 	_toast.offset_left = -200.0
 	_toast.offset_right = 200.0
-	_toast.offset_top = -TazoBar.BAR_H - 40.0
+	_toast.offset_top = -TazoBar.BAR_H - 48.0
 	_toast.offset_bottom = -TazoBar.BAR_H - 12.0
 	_toast.modulate.a = 0.0
 
@@ -296,15 +273,11 @@ func _ready() -> void:
 
 
 func _on_pause_btn_down() -> void:
-	if _pause_btn:
-		_pause_btn.modulate = Color(0.82, 0.82, 0.88, 1.0)
-		_pause_btn.scale = Vector2(0.92, 0.92)
+	pass
 
 
 func _on_pause_btn_up() -> void:
-	if _pause_btn:
-		_pause_btn.modulate = Color.WHITE
-		_pause_btn.scale = Vector2.ONE
+	pass
 
 
 func _apply_safe_margins() -> void:
@@ -317,7 +290,7 @@ func _apply_safe_margins() -> void:
 
 func update_bank_display(count: int) -> void:
 	if _bank_label:
-		_bank_label.text = "x%d" % count
+		_bank_label.text = "%d" % count
 
 
 func update_hud_state(active_marble: Marble, all_marbles: Array[Marble]) -> void:

@@ -12,12 +12,11 @@ class_name TazoBar
 signal tazo_pressed(slot_idx: int)
 signal tazo_denied(slot_idx: int, reason: String)
 
-const PIXEL_FONT := preload("res://assets/fonts/PressStart2P-Regular.ttf")
 const INK := Color(0.05, 0.04, 0.08, 1.0)
 const GOLD := Color(1.0, 0.86, 0.22, 1.0)
 const CHIP_SIZE := 100.0
 const CHIP_GAP := 14.0
-const METER_H := 22.0
+const METER_H := 30.0
 const METER_GAP := 12.0
 const BAR_W := CHIP_SIZE * 3.0 + CHIP_GAP * 2.0
 const BAR_H := METER_H + METER_GAP + CHIP_SIZE + 6.0
@@ -168,7 +167,7 @@ func _ready() -> void:
 	_meter_label = Label.new()
 	_meter_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_meter_label.add_theme_font_override("font", UiKit.FONT)
-	_meter_label.add_theme_font_size_override("font_size", 11)
+	_meter_label.add_theme_font_size_override("font_size", 19)
 	_meter_label.add_theme_color_override("font_color", Color(1.0, 0.98, 0.92))
 	_meter_label.add_theme_color_override("font_outline_color", INK)
 	_meter_label.add_theme_constant_override("outline_size", 6)
@@ -243,14 +242,38 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	# Medidor al estilo del menú: cápsula azul marino con contorno de tinta y sombra desplazada
 	var rect := Rect2(Vector2.ZERO, Vector2(BAR_W, METER_H))
-	draw_rect(Rect2(rect.position + Vector2(3.0, 4.0), rect.size), INK)
-	draw_rect(rect, Color(0.16, 0.14, 0.22))
+	var r := int(METER_H * 0.5)
+	var shadow := StyleBoxFlat.new()
+	shadow.bg_color = INK
+	shadow.set_corner_radius_all(r)
+	draw_style_box(shadow, Rect2(rect.position + Vector2(3.0, 5.0), rect.size))
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = UiKit.NAVY
+	bg.set_corner_radius_all(r)
+	draw_style_box(bg, rect)
 	var frac := clampf(_shown_adrenaline / float(TazoDB.ADRENALINE_MAX), 0.0, 1.0)
-	var fill_col := Color(1.0, 0.36, 0.20).lerp(GOLD, frac).lightened(0.35 * _meter_pulse)
-	draw_rect(Rect2(rect.position, Vector2(BAR_W * frac, METER_H)), fill_col)
+	if frac > 0.0:
+		var fill_col := UiKit.CORAL.lerp(GOLD, frac).lightened(0.35 * _meter_pulse)
+		var inner := rect.grow(-4.0)
+		var w := maxf(inner.size.y, inner.size.x * frac)
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = fill_col
+		fill.set_corner_radius_all(int(inner.size.y * 0.5))
+		draw_style_box(fill, Rect2(inner.position, Vector2(w, inner.size.y)))
+		# Brillo de arriba
+		var shine := StyleBoxFlat.new()
+		shine.bg_color = Color(1, 1, 1, 0.28)
+		shine.set_corner_radius_all(int(inner.size.y * 0.25))
+		draw_style_box(shine, Rect2(inner.position + Vector2(6.0, 3.0), Vector2(maxf(0.0, w - 12.0), inner.size.y * 0.3)))
 	# Marcas de costo de cada Tazo sobre el medidor
 	for cost in _costs:
 		var x := BAR_W * float(cost) / float(TazoDB.ADRENALINE_MAX)
-		draw_line(Vector2(x, 2.0), Vector2(x, METER_H - 2.0), INK, 3.0)
-	draw_rect(rect, INK, false, 4.0)
+		draw_line(Vector2(x, 5.0), Vector2(x, METER_H - 5.0), Color(INK, 0.85), 3.0)
+	var border := StyleBoxFlat.new()
+	border.draw_center = false
+	border.set_corner_radius_all(r)
+	border.set_border_width_all(4)
+	border.border_color = INK
+	draw_style_box(border, rect)
