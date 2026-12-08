@@ -887,7 +887,8 @@ func _on_marble_impact(marble: Marble, other: Node, contact_pos: Vector3, impact
 func _trigger_smash_ko_sequence(victim: Marble, blast_dir: Vector3, contact_pos: Vector3, screen_pt: Vector2, is_carambola: bool) -> void:
 	var label_txt := "¡CARAMBOLA KO!" if is_carambola else "¡KO!"
 	var vp_size := get_viewport().get_visible_rect().size if get_viewport() else Vector2(720.0, 1280.0)
-	var attacker_is_human := is_instance_valid(active_marble) and not GameConfig.is_slot_ai(active_marble.player_id)
+	# Solo las canicas que gana J1 (dueño del teléfono) van al banco, igual que la recompensa de victoria
+	var attacker_is_human := is_instance_valid(active_marble) and active_marble.player_id == 0
 
 	if juice:
 		juice.play_marble_hit(1.0)
@@ -932,6 +933,11 @@ func _on_marble_collided(_marble: Marble, _other: Node) -> void:
 
 
 func _resolve_turn() -> void:
+	# Contra la IA: si tu canica ya cayó, la partida termina (no tienes que ver a los bots jugar solos)
+	if _is_human_out_vs_ai():
+		_finish_round(_get_alive_marbles(), true)
+		return
+
 	if is_opening_phase:
 		var next_unthrown := -1
 		for i in range(marbles.size()):
@@ -980,15 +986,26 @@ func _resolve_turn() -> void:
 	_begin_aiming_for_current_player()
 
 
-func _finish_round(alive: Array[Marble]) -> void:
+func _is_human_out_vs_ai() -> bool:
+	if not ai_enabled or GameConfig.game_mode != GameConfig.GameMode.VS_AI:
+		return false
+	if marbles.is_empty():
+		return false
+	var human := marbles[0]
+	return not is_instance_valid(human) or human.is_eliminated
+
+
+func _finish_round(alive: Array[Marble], human_eliminated: bool = false) -> void:
 	state = GameState.GAME_OVER
 	hole.capture_enabled = false
 	var winner_text := "¡EMPATE!"
-	if alive.size() == 1:
+	if human_eliminated:
+		winner_text = "¡TE ELIMINARON!"
+	elif alive.size() == 1:
 		var win_m := alive[0]
 		winner_text = "¡GANA %s!" % win_m.player_name
-		var human_won := (GameConfig.game_mode == GameConfig.GameMode.LOCAL_MULTIPLAYER) or (win_m.player_id == 0)
-		if human_won:
+		# El banco de canicas pertenece al dueño del teléfono (J1), también en modo local
+		if win_m.player_id == 0:
 			_round_won_marbles += 3
 			GameConfig.add_won_marbles(3)
 	winner_label.text = winner_text
@@ -1065,7 +1082,8 @@ func _spawn_random_powerup(forced_type: int = -1, forced_spot: Vector2 = Vector2
 	if spot.x >= 900.0:
 		return null
 
-	var types := [PowerUp.Type.FLAMA, PowerUp.Type.ESCUDO, PowerUp.Type.RAYO, PowerUp.Type.BOMBOCHA]
+	# Diseño: en la arena solo aparecen Flama y Escudo. Rayo y Bombocha serán habilidades de Tazo.
+	var types := [PowerUp.Type.FLAMA, PowerUp.Type.ESCUDO]
 	var chosen: int = forced_type if forced_type >= 0 else int(types.pick_random())
 	var pu := PowerUp.new()
 	pu.setup(chosen as PowerUp.Type, spot, randi_range(4, 5))
@@ -1109,8 +1127,8 @@ func _on_powerup_picked_up(pu: PowerUp, picker: Marble) -> void:
 				var cur_v := Vector3(picker.linear_velocity.x, 0.0, picker.linear_velocity.z)
 				var boost_dir := cur_v.normalized() if cur_v.length_squared() > 0.2 else Vector3(0.0, 0.0, -1.0)
 				var boost_spd := clampf(maxf(cur_v.length() * 1.32, 14.0), 14.0, 29.0)
-				picker.linear_velocity = boost_dir * boost_spd
-				picker.prev_velocity = picker.linear_velocity
+				# Se aplica en el siguiente _physics_process, fuera del callback de colisión (igual que los obstáculos)
+				_pending_obstacle_impulses.append({"m": picker, "vel": boost_dir * boost_spd, "hop": 0.0})
 				picker.boost_trail(0.45)
 				picker.play_elastic_squash(0.8)
 				if juice:

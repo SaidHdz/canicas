@@ -36,23 +36,53 @@ var marbles_bank: int = 12
 
 
 func _ready() -> void:
-	load_economy()
 	if players.is_empty():
 		reset_default_players()
+	load_economy()
 
 
 func load_economy() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) == OK:
-		marbles_bank = maxi(0, int(cfg.get_value("economy", "marbles_bank", 12)))
-	else:
+	if cfg.load(SAVE_PATH) != OK:
 		marbles_bank = 12
+		return
+	marbles_bank = maxi(0, int(cfg.get_value("economy", "marbles_bank", 12)))
+
+	# Preferencias de partida y personalización de cada slot
+	game_mode = clampi(int(cfg.get_value("settings", "game_mode", GameMode.VS_AI)), 0, 1) as GameMode
+	player_count = clampi(int(cfg.get_value("settings", "player_count", 4)), 2, 4)
+	for i in range(players.size()):
+		var section := "slot_%d" % i
+		var style_id := String(cfg.get_value(section, "style_id", players[i]["style_id"]))
+		if _is_valid_style(style_id):
+			players[i]["style_id"] = style_id
+		var color_idx := int(cfg.get_value(section, "color_index", players[i]["color_index"]))
+		_apply_color_preset(i, color_idx)
+	_sync_control_types()
 
 
 func save_economy() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("economy", "marbles_bank", marbles_bank)
+	cfg.set_value("settings", "game_mode", int(game_mode))
+	cfg.set_value("settings", "player_count", player_count)
+	for i in range(players.size()):
+		var section := "slot_%d" % i
+		cfg.set_value(section, "style_id", players[i]["style_id"])
+		cfg.set_value(section, "color_index", players[i]["color_index"])
 	cfg.save(SAVE_PATH)
+
+
+func _is_valid_style(style_id: String) -> bool:
+	for s in MARBLE_STYLES:
+		if s["id"] == style_id:
+			return true
+	return false
+
+
+func set_player_count(count: int) -> void:
+	player_count = clampi(count, 2, 4)
+	save_economy()
 
 
 func add_won_marbles(amount: int) -> void:
@@ -154,6 +184,7 @@ func reset_default_players() -> void:
 func set_game_mode(mode: GameMode) -> void:
 	game_mode = mode
 	_sync_control_types()
+	save_economy()
 
 
 func _sync_control_types() -> void:
@@ -170,11 +201,17 @@ func set_player_style(slot_idx: int, style_id: String) -> void:
 	if slot_idx < 0 or slot_idx >= players.size():
 		return
 	players[slot_idx]["style_id"] = style_id
+	save_economy()
 
 
 func set_player_color_preset(slot_idx: int, preset_idx: int) -> void:
 	if slot_idx < 0 or slot_idx >= players.size():
 		return
+	_apply_color_preset(slot_idx, preset_idx)
+	save_economy()
+
+
+func _apply_color_preset(slot_idx: int, preset_idx: int) -> void:
 	var idx := posmod(preset_idx, COLOR_PRESETS.size())
 	var preset: Dictionary = COLOR_PRESETS[idx]
 	players[slot_idx]["color_index"] = idx

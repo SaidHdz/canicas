@@ -258,7 +258,7 @@ func _on_mode_pressed() -> void:
 
 
 func _on_count_pressed() -> void:
-	GameConfig.player_count = 2 if GameConfig.player_count >= 4 else (GameConfig.player_count + 1)
+	GameConfig.set_player_count(2 if GameConfig.player_count >= 4 else (GameConfig.player_count + 1))
 	if selected_slot >= GameConfig.player_count:
 		selected_slot = GameConfig.player_count - 1
 	_refresh_all_ui(true)
