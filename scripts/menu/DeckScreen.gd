@@ -68,7 +68,7 @@ func _build_deck_page() -> Control:
 	row.add_theme_constant_override("separation", 10)
 	v.add_child(row)
 	for i in 3:
-		var c := _make_card(Vector2(0, 170))
+		var c := _make_card(Vector2(0, 196))
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var idx := i
 		c.pressed.connect(func() -> void:
@@ -93,7 +93,7 @@ func _build_deck_page() -> Control:
 	grid.add_theme_constant_override("v_separation", 8)
 	scroll.add_child(grid)
 	for id in TazoDB.TAZOS.keys():
-		var c := _make_card(Vector2(0, 150))
+		var c := _make_card(Vector2(0, 176))
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_fill_card(c, String(id))
 		var tid := String(id)
@@ -112,8 +112,8 @@ func _make_card(min_size: Vector2) -> Button:
 	v.name = "V"
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# Dentro del trazo: libre de las rayitas "//" y de la sombra (abajo/derecha)
-	v.offset_left = 12; v.offset_top = 10; v.offset_right = -16; v.offset_bottom = -20
-	v.add_theme_constant_override("separation", 2)
+	v.offset_left = 10; v.offset_top = 22; v.offset_right = -14; v.offset_bottom = -18
+	v.add_theme_constant_override("separation", 0)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
 	var art := TextureRect.new()
@@ -126,8 +126,10 @@ func _make_card(min_size: Vector2) -> Button:
 	var tg := UiKit.tag("", UiKit.GREY, 13)
 	tg.name = "Tag"
 	tg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(tg)
-	v.move_child(tg, 0)
+	tg.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	tg.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	tg.position.y = 6
+	b.add_child(tg)
 	var n := UiKit.label("", 17, Color.WHITE, 6)
 	n.name = "Name"
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -151,7 +153,7 @@ func _fill_card(b: Button, id: String) -> void:
 		if String(st.get("type", "")) == "costo":
 			cost -= int(st.get("value", 0))
 	(b.get_node("V/Cost") as Label).text = ("COSTO %d" % maxi(10, cost)) if owned else "BLOQUEADO"
-	var tg := b.get_node("V/Tag") as PanelContainer
+	var tg := b.get_node("Tag") as PanelContainer
 	(tg.get_child(0) as Label).text = String(mat["name"]) if owned else "???"
 	var sb := tg.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
 	var rc: Color = UiKit.RARITY_COLORS.get(String(mat["rarity"]), UiKit.GREY)
