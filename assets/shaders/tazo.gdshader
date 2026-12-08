@@ -1,17 +1,25 @@
 shader_type spatial;
 render_mode cull_back, diffuse_toon, specular_toon;
+// Tazo estilizado con cel-shading pintado (3 tonos, sombra fría, brillos duros, desgaste a mano).
+//
+// Cara en capas:  [fondo del material]  ->  [personaje: character_tex RGBA]  ->  [aro de tinta]
+// El personaje va centrado en el área de arte (UV 0..1 del círculo). Ver assets/tazos/README.md.
 
-// Material del Tazo (rareza):
-// 0 = Plástico (holográfico + diamantina), 1 = Metal (lámina impresa),
-// 2 = Peluche (afelpado), 3 = Cromado (espejo tornasol)
+// 0 = Plástico (holo + diamantina), 1 = Metal (lámina impresa), 2 = Peluche (afelpado), 3 = Cromado
 uniform int material_mode : hint_range(0, 3) = 0;
-// Parte del modelo: 0 = cara, 1 = reverso, 2 = canto/borde
+// 0 = cara, 1 = reverso, 2 = canto/marco
 uniform int part : hint_range(0, 2) = 0;
-uniform vec4 art_color : source_color = vec4(1.0, 0.8, 0.2, 1.0);
-uniform vec4 art_color2 : source_color = vec4(0.2, 0.5, 1.0, 1.0);
-uniform sampler2D art_tex : source_color, filter_linear_mipmap;
-uniform bool use_art_tex = false;
-uniform float ink_ring = 0.04;
+uniform vec4 art_color : source_color = vec4(1.0, 0.8, 0.2, 1.0);   // color principal del Tazo
+uniform vec4 art_color2 : source_color = vec4(0.2, 0.5, 1.0, 1.0);  // color de fondo
+uniform sampler2D character_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform bool has_character = false;
+uniform float character_scale : hint_range(0.5, 1.5) = 1.0;
+uniform float wear : hint_range(0.0, 1.0) = 0.55;                   // cuánto desgaste pintado
+uniform vec4 shadow_color : source_color = vec4(0.42, 0.36, 0.62, 1.0); // sombra fría (morada)
+
+const vec3 INK = vec3(0.05, 0.04, 0.08);
+
+varying vec3 v_obj_normal;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -19,93 +27,183 @@ float noise(vec2 p) {
 	vec2 u = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
 }
-vec3 rainbow(float t) { return 0.5 + 0.5 * cos(6.2831 * (t + vec3(0.0, 0.33, 0.67))); }
+float fbm(vec2 p) { return noise(p) * 0.55 + noise(p * 2.1) * 0.3 + noise(p * 4.3) * 0.15; }
 
-// Arte placeholder original: rayos de cómic + emblema central con contorno de tinta
-vec3 face_art(vec2 uv) {
-	if (use_art_tex) return texture(art_tex, uv).rgb;
+// Arcoíris en escalones (posterizado = look pintado, no degradado realista)
+vec3 rainbow_steps(float t) {
+	t = floor(fract(t) * 6.0) / 6.0;
+	return 0.55 + 0.45 * cos(6.2831 * (t + vec3(0.0, 0.33, 0.67)));
+}
+
+// Manchas y raspones pintados (como el concreto/cartón de las referencias)
+float grime(vec2 uv) {
+	float spots = step(0.74, fbm(uv * 9.0)) * 0.6;
+	float specks = step(0.93, hash(floor(uv * 70.0))) * 0.5;
+	return clamp(spots + specks, 0.0, 1.0) * wear;
+}
+
+vec3 background(vec2 uv, float ndv) {
 	vec2 p = uv - 0.5;
 	float r = length(p) * 2.0;
 	float a = atan(p.y, p.x);
-	float rays = step(0.5, fract(a * 16.0 / 6.2831));
-	vec3 bg = mix(art_color2.rgb, art_color2.rgb * 0.75, rays);
-	vec3 col = bg;
-	float emb = 0.52;
-	col = mix(col, art_color.rgb, step(r, emb));
-	col = mix(col, art_color.rgb * 1.25, step(r, emb * 0.55) * step(0.0, p.y - 0.02 + p.x * 0.3) * 0.6);
-	col = mix(col, vec3(0.05, 0.04, 0.08), step(abs(r - emb), 0.035));
-	// aro de tinta exterior estilo cómic
-	col = mix(col, vec3(0.05, 0.04, 0.08), step(1.0 - ink_ring, r));
-	return col;
+	float rays = step(0.5, fract(a * 14.0 / 6.2831 + r * 0.25));
+	vec3 c1 = art_color2.rgb;
+	vec3 c2 = mix(art_color2.rgb, art_color.rgb, 0.35);
+	if (material_mode == 0) {
+		// PLÁSTICO: estallido holográfico en bandas que cambian con el ángulo
+		vec3 holo = rainbow_steps(ndv * 1.4 + a / 6.2831 + r * 0.6);
+		return mix(mix(c1, c2, rays), holo, 0.55);
+	} else if (material_mode == 1) {
+		// METAL: impresión con trama de puntos (halftone) sobre lámina
+		vec2 cell = fract(uv * 38.0) - 0.5;
+		float dotr = 0.18 + 0.22 * (1.0 - r);
+		float halftone = step(length(cell), dotr);
+		return mix(c1 * 0.85, c2 * 1.1, max(rays * 0.6, halftone * 0.5));
+	} else if (material_mode == 2) {
+		// PELUCHE: fondo liso (el afelpado se aplica después)
+		return mix(c1, c2, rays * 0.5);
+	}
+	return c1; // CROMADO: se reemplaza por el espejo en fragment()
 }
 
-varying vec3 v_world_normal;
-varying vec3 v_world_pos;
+// Emblema original mientras no haya personaje: canica-mascota con ojos
+vec4 placeholder_character(vec2 uv) {
+	vec2 p = (uv - 0.5) * 2.0 / character_scale;
+	p.y = -p.y;
+	float r = length(p);
+	float alpha = step(r, 0.58);
+	vec3 col = art_color.rgb;
+	col = mix(col, min(art_color.rgb * 1.35 + 0.15, vec3(1.0)), step(length(p - vec2(-0.22, 0.26)), 0.13));
+	for (int i = 0; i < 2; i++) {
+		vec2 e = vec2(i == 0 ? -0.2 : 0.2, 0.02);
+		col = mix(col, vec3(1.0), step(length(p - e), 0.13));
+		col = mix(col, INK, step(length(p - e - vec2(0.03, -0.02)), 0.06));
+	}
+	float mouth = step(abs(length(p - vec2(0.0, 0.08)) - 0.28), 0.035) * step(p.y, -0.12);
+	col = mix(col, INK, mouth);
+	col = mix(col, INK, step(0.52, r));
+	return vec4(col, alpha);
+}
 
 void vertex() {
-	v_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_obj_normal = NORMAL;
 }
 
 void fragment() {
-	vec3 V = normalize(CAMERA_POSITION_WORLD - v_world_pos);
-	vec3 N = normalize(v_world_normal);
-	float ndv = clamp(dot(N, V), 0.0, 1.0);
-	vec3 base;
-	if (part == 0) {
-		base = face_art(UV);
-	} else if (part == 1) {
-		base = vec3(0.86, 0.85, 0.82) * (0.92 + 0.08 * step(0.5, fract((UV.x + UV.y) * 18.0)));
-	} else {
-		base = vec3(0.95);
-	}
-	ROUGHNESS = 0.6;
-	METALLIC = 0.0;
-	SPECULAR = 0.3;
+	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	vec3 col;
+	float emission_amt = 0.0;
 
-	if (material_mode == 0) {
-		// PLÁSTICO: brillo holográfico que cambia con el ángulo + diamantina
-		vec3 holo = rainbow(ndv * 1.6 + UV.x * 1.3 + UV.y * 0.7);
-		base = mix(base, base * 0.55 + holo * 0.65, part == 0 ? 0.32 : 0.15);
-		vec2 g = floor(UV * 140.0);
-		float sparkle = step(0.965, hash(g)) * step(0.55, fract(hash(g + 3.1) + ndv * 3.0));
-		base += sparkle * (part == 0 ? 0.9 : 0.4);
-		ROUGHNESS = 0.25;
-		if (part == 2) base = vec3(0.97, 0.97, 1.0);
-	} else if (material_mode == 1) {
-		// METAL: tapa de lámina, impresión con brillo metálico y borde dorado/cobre
-		if (part == 2) base = mix(vec3(0.86, 0.62, 0.22), vec3(0.62, 0.36, 0.20), step(0.5, fract(UV.y * 3.0)));
-		if (part == 1) base = vec3(0.78, 0.78, 0.80);
-		// Metálico moderado: la arena no tiene cielo que reflejar y uno alto se ve negro
-		METALLIC = 0.35;
-		ROUGHNESS = 0.3;
-		SPECULAR = 0.8;
-		base *= 0.9 + 0.1 * noise(UV * 60.0);
-	} else if (material_mode == 2) {
-		// PELUCHE: textura afelpada (sin brillo especular, borde suave tipo terciopelo)
-		float fuzz = noise(UV * 220.0) * 0.6 + noise(UV * 70.0) * 0.4;
-		if (part == 0) {
-			base *= 0.62 + 0.55 * fuzz;
-			base += pow(1.0 - ndv, 2.0) * 0.35; // brillo de terciopelo en el contorno
+	if (part == 0) {
+		vec2 uv = UV;
+		float r = length(uv - 0.5) * 2.0;
+		vec3 bg = background(uv, ndv);
+		if (material_mode == 3) {
+			// CROMADO: bandas duras oscuro/medio/blanco que se doblan con la vista + tornasol
+			vec3 R = reflect(-VIEW, NORMAL);
+			float band = R.y * 1.3 + (uv.y - 0.5) * 1.2 + (uv.x - 0.5) * 0.4;
+			float s = sin(band * 6.5);
+			vec3 chrome = s > 0.35 ? vec3(0.97, 0.98, 1.0) : (s > -0.4 ? vec3(0.60, 0.66, 0.80) : vec3(0.22, 0.20, 0.30));
+			chrome *= mix(vec3(1.0), rainbow_steps(ndv * 1.8 + uv.x * 0.8), 0.28);
+			bg = mix(chrome, art_color2.rgb, 0.18);
+			emission_amt = 0.25;
 		}
-		if (part == 2) base = vec3(0.92, 0.90, 0.86);
-		ROUGHNESS = 1.0;
-		SPECULAR = 0.0;
+		// Capa de personaje (PNG con transparencia) o emblema provisional
+		vec4 ch;
+		if (has_character) {
+			vec2 cuv = (uv - 0.5) / character_scale + 0.5;
+			ch = texture(character_tex, cuv);
+			ch.a *= step(0.0, cuv.x) * step(cuv.x, 1.0) * step(0.0, cuv.y) * step(cuv.y, 1.0);
+		} else {
+			ch = placeholder_character(uv);
+		}
+		col = mix(bg, ch.rgb, ch.a);
+		if (material_mode == 0) {
+			// Diamantina: estrellitas de 4 puntas que parpadean con el ángulo
+			vec2 g = uv * 46.0;
+			vec2 gc = fract(g) - 0.5;
+			float h = hash(floor(g));
+			float tw = step(0.6, fract(h * 7.0 + ndv * 4.0));
+			float star = step(abs(gc.x) * abs(gc.y) * 90.0 + length(gc) * 1.5, 0.35);
+			col += star * step(0.86, h) * tw * 0.9;
+		}
+		// Reflejo pintado en diagonal (metal y cromado): dos franjas duras, como en las referencias
+		if (material_mode == 1 || material_mode == 3) {
+			float d = (uv.x + uv.y) * 0.7071 + ndv * 0.15;
+			float streak = step(abs(d - 0.42), 0.045) + step(abs(d - 0.55), 0.015);
+			col = mix(col, vec3(1.0, 0.99, 0.95), clamp(streak, 0.0, 1.0) * 0.55 * step(r, 0.9));
+		}
+		// Aro de tinta exterior del área de arte
+		col = mix(col, INK, step(0.955, r));
+	} else if (part == 1) {
+		// Reverso impreso simple
+		vec2 uv = UV;
+		col = mix(vec3(0.90, 0.88, 0.84), art_color.rgb, 0.18);
+		col = mix(col, col * 0.85, step(0.5, fract((uv.x + uv.y) * 14.0)));
+		col = mix(col, INK, step(abs(length(uv - 0.5) * 2.0 - 0.55), 0.025));
 	} else {
-		// CROMADO (épico): espejo con bandas duras claro/oscuro (look cromo clásico) + tornasol
-		vec3 R = reflect(-V, N);
-		float band = R.y * 1.4 + (UV.y - 0.5) * 1.1 + (UV.x - 0.5) * 0.35;
-		float stripe = smoothstep(-0.05, 0.05, sin(band * 7.0));
-		vec3 env = mix(vec3(0.20, 0.18, 0.26), vec3(0.95, 0.97, 1.0), stripe);
-		env = mix(env, vec3(0.55, 0.70, 0.95), 0.25 * (1.0 - stripe));
-		vec3 iri = rainbow(ndv * 2.2 + UV.x + UV.y * 0.5);
-		vec3 chrome = env * mix(vec3(1.0), iri, 0.4);
-		base = part == 0 ? mix(chrome, base, 0.55) : chrome;
-		// Parte del reflejo va como emisión: así brilla aunque la escena no tenga cielo/reflexiones
-		EMISSION = chrome * 0.22;
-		METALLIC = 0.2;
-		ROUGHNESS = 0.12;
-		SPECULAR = 1.0;
+		// Canto / marco
+		if (material_mode == 0) {
+			col = mix(vec3(0.97, 0.97, 1.0), art_color.rgb, 0.25);
+		} else if (material_mode == 1) {
+			col = mix(vec3(0.95, 0.70, 0.25), vec3(0.75, 0.42, 0.20), step(0.5, fract(UV.x * 40.0 + UV.y)));
+		} else if (material_mode == 2) {
+			col = vec3(0.93, 0.88, 0.78);
+		} else {
+			float s = sin((v_obj_normal.y * 2.0 + UV.y) * 5.0);
+			col = s > 0.2 ? vec3(0.96, 0.98, 1.0) : vec3(0.35, 0.36, 0.48);
+			emission_amt = 0.22;
+		}
+		// Filo de luz pintado en el bisel superior (look de asset estilizado)
+		float bevel = step(0.45, v_obj_normal.y) * step(v_obj_normal.y, 0.93);
+		col = mix(col, col * 1.25 + 0.12, bevel * 0.8);
 	}
-	ALBEDO = base;
+
+	// PELUCHE: grano afelpado + puntas claras + brillo de terciopelo en el contorno
+	if (material_mode == 2 && part != 1) {
+		vec2 fuv = part == 0 ? UV : vec2(UV.x * 6.0, UV.y * 0.3);
+		float fuzz = noise(fuv * 260.0) * 0.55 + noise(fuv * 90.0) * 0.45;
+		col *= 0.70 + 0.45 * fuzz;
+		col += step(0.82, noise(fuv * 300.0)) * 0.08;
+		col += pow(1.0 - ndv, 2.5) * 0.35;
+	}
+
+	// Desgaste pintado (más en metal, casi nada en cromado y peluche)
+	float wear_mul = material_mode == 1 ? 1.0 : (material_mode == 0 ? 0.6 : 0.3);
+	col = mix(col, col * vec3(0.62, 0.55, 0.6), grime(UV * vec2(1.0, part == 2 ? 0.2 : 1.0)) * wear_mul);
+
+	ALBEDO = col;
+	EMISSION = col * emission_amt;
+	ROUGHNESS = 1.0;
+}
+
+void light() {
+	// Cel shading de 3 tonos con sombra fría (morada) en vez de negra
+	float ndl = dot(NORMAL, LIGHT);
+	float soft = material_mode == 2 ? 0.12 : 0.025;
+	float b1 = smoothstep(-0.1 - soft, -0.1 + soft, ndl);
+	float b2 = smoothstep(0.45 - soft, 0.45 + soft, ndl);
+	vec3 shade = mix(shadow_color.rgb * 0.75, vec3(0.86), b1);
+	shade = mix(shade, vec3(1.04), b2);
+	DIFFUSE_LIGHT += ALBEDO * shade * LIGHT_COLOR * ATTENUATION * 0.32;
+
+	// Brillo duro en forma de mancha (pintado, no reflejo realista).
+	// El tamaño sale de los uniforms: SPECULAR_AMOUNT no es fiable en Compatibility.
+	float spec_size = 0.0;
+	if (part == 2) {
+		spec_size = material_mode == 2 ? 0.0 : 0.18;
+	} else if (part == 0) {
+		// La cara es plana: un brillo de luz la quemaría entera, el reflejo va pintado en fragment()
+		spec_size = material_mode == 0 ? 0.08 : 0.0;
+	}
+	if (spec_size > 0.001) {
+		vec3 H = normalize(LIGHT + VIEW);
+		float ndh = max(dot(NORMAL, H), 0.0);
+		float spec = smoothstep(1.0 - spec_size * 0.5, 1.0 - spec_size * 0.5 + 0.02, ndh) * b1;
+		SPECULAR_LIGHT += LIGHT_COLOR * spec * 0.36 * ATTENUATION;
+	}
+
+	// Luz de contorno en escalón
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * b1;
+	DIFFUSE_LIGHT += step(0.4, rim) * vec3(1.0, 0.96, 0.9) * 0.12;
 }

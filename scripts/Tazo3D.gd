@@ -9,17 +9,32 @@ const TAZO_SHADER := preload("res://assets/shaders/tazo.gdshader")
 const OUTLINE_SHADER := preload("res://assets/shaders/toon_outline.gdshader")
 
 const PART_BY_SURFACE := {"TazoFace": 0, "TazoBack": 1, "TazoRim": 2}
+## Arte de personajes: PNG 1024x1024 con transparencia (ver assets/tazos/README.md).
+const CHARACTERS_DIR := "res://assets/tazos/personajes/"
 
 var tazo_id: String = "bombocha"
 var material_id: String = "plastico"
+var character_id: String = ""
+var character_texture: Texture2D = null
 var _model: Node3D = null
 
 
-func setup(p_tazo_id: String, p_material_id: String = "") -> void:
+## character_id: nombre del PNG en assets/tazos/personajes/ (por defecto, el id del Tazo).
+## Si no existe, se dibuja un emblema provisional.
+func setup(p_tazo_id: String, p_material_id: String = "", p_character_id: String = "") -> void:
 	tazo_id = p_tazo_id
 	material_id = p_material_id if p_material_id != "" else TazoDB.get_default_material(p_tazo_id)
+	character_id = p_character_id if p_character_id != "" else p_tazo_id
+	character_texture = load_character(character_id)
 	if is_inside_tree():
 		_build()
+
+
+static func load_character(id: String) -> Texture2D:
+	var path := CHARACTERS_DIR + id + ".png"
+	if ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	return null
 
 
 func _ready() -> void:
@@ -43,6 +58,9 @@ func _build() -> void:
 			mat.set_shader_parameter("part", int(PART_BY_SURFACE.get(_surface_name(mi.mesh, s), 0)))
 			mat.set_shader_parameter("art_color", col)
 			mat.set_shader_parameter("art_color2", col.darkened(0.45).lerp(Color(0.2, 0.3, 0.9), 0.35))
+			mat.set_shader_parameter("has_character", character_texture != null)
+			if character_texture:
+				mat.set_shader_parameter("character_tex", character_texture)
 			var outline := ShaderMaterial.new()
 			outline.shader = OUTLINE_SHADER
 			outline.set_shader_parameter("outline_color", Color(0.05, 0.04, 0.08, 1.0))
