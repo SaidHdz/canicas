@@ -9,6 +9,7 @@ signal config_changed
 var _mode_btn: Button
 var _count_btn: Button
 var _slots: Array[Button] = []
+var _arena_label: Label
 var _armed_speedup: int = -1
 var _armed_until: int = 0
 var _tick: float = 0.0
@@ -22,7 +23,23 @@ func _ready() -> void:
 	bottom.add_theme_constant_override("separation", 14)
 	add_child(bottom)
 
-	# Bolsas por abrir (P2: cofres con temporizador) — placeholder
+	# Arena actual y puntos (ganar suma, perder resta)
+	var arena_row := HBoxContainer.new()
+	arena_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	arena_row.add_theme_constant_override("separation", 10)
+	bottom.add_child(arena_row)
+	var trophy := TextureRect.new()
+	trophy.texture = UiKit.icon("trofeo")
+	trophy.custom_minimum_size = Vector2(56, 56)
+	trophy.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	trophy.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	arena_row.add_child(trophy)
+	_arena_label = UiKit.label("", 26, Color.WHITE, 8)
+	arena_row.add_child(_arena_label)
+	GameConfig.points_changed.connect(func(_v: int) -> void: _refresh_arena())
+	_refresh_arena()
+
+	# Bolsas por abrir (con temporizador)
 	var bag_panel := UiKit.panel(UiKit.PANEL, 20, 10)
 	bottom.add_child(bag_panel)
 	var bags := HBoxContainer.new()
@@ -150,3 +167,11 @@ func _overlay_parent() -> Control:
 	while n.get_parent() is Control:
 		n = n.get_parent()
 	return n as Control
+
+
+func _refresh_arena() -> void:
+	var nxt := GameConfig.get_next_arena_min()
+	var txt := "%s · %d PTS" % [GameConfig.get_arena_name(), GameConfig.arena_points]
+	if nxt > 0:
+		txt += "  (SIGUIENTE: %d)" % nxt
+	_arena_label.text = txt

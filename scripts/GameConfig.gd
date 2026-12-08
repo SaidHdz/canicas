@@ -32,12 +32,27 @@ signal monedas_changed(new_total: int)
 signal collection_changed
 signal bags_changed
 signal styles_changed
+signal points_changed(new_total: int)
 
 ## Economía: CANICAS = moneda base (se ganan jugando; mejoras y tienda).
 ## MONEDAS = moneda premium (abrir bolsas ya, Bolsa Familiar, skins especiales).
-const REWARD_WIN := 30
-const REWARD_KO := 5
-const REWARD_PLAY := 5
+## Premios por partida contra la IA (modo arenas). Una partida normal deja 10–60 canicas.
+const REWARD_WIN := 40       # 1er lugar
+const REWARD_SECOND := 20    # 2do lugar
+const REWARD_PLAY := 10      # por jugar (3ro/4to)
+const REWARD_KO := 8         # por cada canica que eliminas
+## Puntos de arena (trofeos): ganar suma, perder resta (nunca baja de 0 ni de la arena alcanzada).
+const POINTS_WIN := 30
+const POINTS_SECOND := 8
+const POINTS_LOSS := -12
+const ARENAS := [
+	{"name": "EL PATIO", "min": 0},
+	{"name": "LA BANQUETA", "min": 150},
+	{"name": "EL TIANGUIS", "min": 400},
+	{"name": "LA CANCHA", "min": 800},
+	{"name": "EL PARQUE", "min": 1300},
+	{"name": "LA FERIA", "min": 2000},
+]
 const DUPLICATE_CANICAS := {"plastico": 5, "metal": 10, "holografico": 20, "peluche": 40}
 const MAX_BAGS := 4
 const STARTER_TAZOS := ["bombocha", "rayo", "freno", "fantasma", "dividido", "barricada"]
@@ -45,17 +60,17 @@ const STARTER_STYLES := ["trebol", "cristalina", "cromada", "rubi"]
 ## Bolsas de Botana (cofres). weights = probabilidad por material [plástico, metal, holo, peluche].
 const BAG_KINDS := {
 	"chica": {"name": "BOLSA CHICA", "icon": "bolsa_chica", "secs": 15 * 60, "tazos": 2,
-		"canicas": [20, 40], "monedas": [0, 0], "weights": [60, 30, 9, 1], "price": 120, "currency": "canicas"},
-	"mediana": {"name": "BOLSA MEDIANA", "icon": "bolsa_mediana", "secs": 2 * 3600, "tazos": 3,
-		"canicas": [60, 100], "monedas": [2, 5], "weights": [35, 40, 20, 5], "price": 350, "currency": "canicas"},
-	"familiar": {"name": "BOLSA FAMILIAR", "icon": "bolsa_familiar", "secs": 6 * 3600, "tazos": 5,
-		"canicas": [150, 250], "monedas": [8, 15], "weights": [10, 40, 35, 15], "price": 45, "currency": "monedas"},
+		"canicas": [15, 30], "monedas": [0, 1], "weights": [60, 30, 9, 1], "price": 60, "currency": "canicas"},
+	"mediana": {"name": "BOLSA MEDIANA", "icon": "bolsa_mediana", "secs": 3600, "tazos": 3,
+		"canicas": [40, 70], "monedas": [2, 4], "weights": [35, 40, 20, 5], "price": 160, "currency": "canicas"},
+	"familiar": {"name": "BOLSA FAMILIAR", "icon": "bolsa_familiar", "secs": 3 * 3600, "tazos": 5,
+		"canicas": [100, 160], "monedas": [5, 10], "weights": [10, 40, 35, 15], "price": 25, "currency": "monedas"},
 }
 ## Skins de canica que se venden en la tienda (las demás ya vienen desbloqueadas).
 const SHOP_STYLES := {
-	"lechera": {"price": 250, "currency": "canicas"},
-	"ambar": {"price": 400, "currency": "canicas"},
-	"galaxia": {"price": 30, "currency": "monedas"},
+	"lechera": {"price": 120, "currency": "canicas"},
+	"ambar": {"price": 200, "currency": "canicas"},
+	"galaxia": {"price": 20, "currency": "monedas"},
 }
 
 var game_mode: GameMode = GameMode.VS_AI
@@ -67,6 +82,7 @@ var collection: Dictionary = {}   # tazo_id -> {"material": String, "stats": Arr
 var bags: Array = []              # [{"kind": String, "ready_at": int}]  ready_at: 0 = sin abrir el candado
 var owned_styles: Array = []
 var last_gift_day: String = ""
+var arena_points: int = 0
 
 
 func _ready() -> void:
@@ -86,6 +102,7 @@ func load_economy() -> void:
 	bags = cfg.get_value("economy", "bags", [{"kind": "chica", "ready_at": 1}])
 	owned_styles = cfg.get_value("economy", "owned_styles", STARTER_STYLES.duplicate())
 	last_gift_day = String(cfg.get_value("economy", "last_gift_day", ""))
+	arena_points = maxi(0, int(cfg.get_value("economy", "arena_points", 0)))
 	if collection.is_empty():
 		_grant_starters()
 
@@ -114,6 +131,7 @@ func save_economy() -> void:
 	cfg.set_value("economy", "bags", bags)
 	cfg.set_value("economy", "owned_styles", owned_styles)
 	cfg.set_value("economy", "last_gift_day", last_gift_day)
+	cfg.set_value("economy", "arena_points", arena_points)
 	cfg.set_value("settings", "game_mode", int(game_mode))
 	cfg.set_value("settings", "player_count", player_count)
 	for i in range(players.size()):
@@ -424,10 +442,10 @@ func start_bag_timer(i: int) -> bool:
 	return true
 
 
-## Monedas para abrir ya: 1 por cada 6 minutos que falten (mínimo 1)
+## Monedas para abrir ya: 1 por cada 10 minutos que falten (mínimo 1)
 func bag_speedup_cost(i: int) -> int:
 	var secs := bag_remaining(i) if bag_state(i) == "abriendo" else int(BAG_KINDS[bags[i]["kind"]]["secs"])
-	return maxi(1, int(ceil(float(secs) / 360.0)))
+	return maxi(1, int(ceil(float(secs) / 600.0)))
 
 
 func speed_up_bag(i: int) -> bool:
@@ -535,3 +553,39 @@ func claim_gift() -> int:
 	last_gift_day = _today()
 	add_won_marbles(25)
 	return 25
+
+
+# ---------------------------------------------------------------- Arenas (puntos)
+
+func get_arena_index(points: int = -1) -> int:
+	var p := arena_points if points < 0 else points
+	var idx := 0
+	for i in ARENAS.size():
+		if p >= int(ARENAS[i]["min"]):
+			idx = i
+	return idx
+
+
+func get_arena_name() -> String:
+	return String(ARENAS[get_arena_index()]["name"])
+
+
+## Puntos de la siguiente arena (-1 si ya estás en la última)
+func get_next_arena_min() -> int:
+	var i := get_arena_index()
+	return int(ARENAS[i + 1]["min"]) if i + 1 < ARENAS.size() else -1
+
+
+## Suma/resta puntos según el lugar (1 = ganaste). No baja de la arena que ya alcanzaste.
+func apply_match_points(place: int) -> int:
+	var delta := POINTS_WIN if place == 1 else (POINTS_SECOND if place == 2 else POINTS_LOSS)
+	var floor_pts := int(ARENAS[get_arena_index()]["min"])
+	var before := arena_points
+	arena_points = maxi(floor_pts, arena_points + delta)
+	save_economy()
+	points_changed.emit(arena_points)
+	return arena_points - before
+
+
+func match_canicas(place: int) -> int:
+	return REWARD_WIN if place == 1 else (REWARD_SECOND if place == 2 else REWARD_PLAY)

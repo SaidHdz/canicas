@@ -1131,8 +1131,11 @@ func _is_human_out_vs_ai() -> bool:
 	return not is_instance_valid(human) or human.is_eliminated
 
 
-func win_m_is_human(alive: Array[Marble]) -> bool:
-	return alive.size() == 1 and alive[0].player_id == 0
+func _is_alive_id(alive: Array[Marble], pid: int) -> bool:
+	for m in alive:
+		if m.player_id == pid:
+			return true
+	return false
 
 
 func _finish_round(alive: Array[Marble], human_eliminated: bool = false) -> void:
@@ -1145,26 +1148,31 @@ func _finish_round(alive: Array[Marble], human_eliminated: bool = false) -> void
 	if human_eliminated:
 		winner_text = "¡TE ELIMINARON!"
 	elif alive.size() == 1:
-		var win_m := alive[0]
-		winner_text = "¡GANA %s!" % win_m.player_name
-		# El banco de canicas pertenece al dueño del teléfono (J1), también en modo local
-		if win_m.player_id == 0:
-			_round_won_marbles += GameConfig.REWARD_WIN
-			GameConfig.add_won_marbles(GameConfig.REWARD_WIN)
-			_won_bag = GameConfig.grant_win_bag()
-	# Por jugar la partida completa
-	_round_won_marbles += GameConfig.REWARD_PLAY
-	GameConfig.add_won_marbles(GameConfig.REWARD_PLAY)
+		winner_text = "¡GANA %s!" % alive[0].player_name
+	# Lugar del dueño del teléfono (J1): 1 si ganó; si lo eliminaron, detrás de los que siguen vivos
+	var place := 2
+	if alive.size() == 1 and alive[0].player_id == 0:
+		place = 1
+	elif human_eliminated or (alive.size() >= 1 and not _is_alive_id(alive, 0)):
+		place = alive.size() + 1
+	var lines: Array[String] = []
+	var reward := GameConfig.match_canicas(place)
+	_round_won_marbles += reward
+	GameConfig.add_won_marbles(reward)
+	lines.append("+%d CANICAS (TOTAL: %d)" % [_round_won_marbles, GameConfig.marbles_bank])
+	# Puntos de arena: solo contra la IA
+	if GameConfig.game_mode == GameConfig.GameMode.VS_AI:
+		var dp := GameConfig.apply_match_points(place)
+		lines.append("%+d PUNTOS · %s (%d)" % [dp, GameConfig.get_arena_name(), GameConfig.arena_points])
+	if place == 1:
+		_won_bag = GameConfig.grant_win_bag()
+		if _won_bag != "":
+			lines.append("+1 %s" % String(GameConfig.BAG_KINDS[_won_bag]["name"]))
+		elif GameConfig.bags.size() >= GameConfig.MAX_BAGS:
+			lines.append("RANURAS DE BOLSA LLENAS")
 	winner_label.text = winner_text
 	if economy_label:
-		var txt := "+%d CANICAS (TOTAL: %d)" % [_round_won_marbles, GameConfig.marbles_bank]
-		if _won_bag != "":
-			txt += "
-+1 %s" % String(GameConfig.BAG_KINDS[_won_bag]["name"])
-		elif win_m_is_human(alive) and GameConfig.bags.size() >= GameConfig.MAX_BAGS:
-			txt += "
-RANURAS DE BOLSA LLENAS"
-		economy_label.text = txt
+		economy_label.text = "\n".join(lines)
 	game_over_modal.visible = true
 	_update_hud()
 
