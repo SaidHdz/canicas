@@ -47,6 +47,7 @@ var _prev_speeds: Dictionary = {}
 var _dust_cooldown_usec: Dictionary = {}
 var _active_ko_flights: int = 0
 var _round_won_marbles: int = 0
+var _won_bag: String = ""
 var _turns_until_powerup: int = 2
 var _tazo_used_this_turn: bool = false
 var _used_tazo_id: String = ""
@@ -56,7 +57,29 @@ var _pending_swaps: Array = []           # Trueque: [a, b] a intercambiar fuera 
 var _shot_elapsed: float = 0.0           # Tiempo de juego del tiro actual (red de seguridad anti-bucle)
 var _bumper_boosts: Dictionary = {}      # instance_id -> corcholatazos con impulso en este tiro
 const MAX_BUMPER_BOOSTS_PER_SHOT := 3
-const SHOT_SETTLE_AFTER_SEC := 9.0
+const SHOT_SETTLE_AFTER_SEC := 6.0
+# Reloj de tiro: segundos para apuntar (solo humanos). Se ve en los últimos SHOT_CLOCK_SHOW_SEC.
+const MAP_POWERUPS_ENABLED := false
+const SHOT_CLOCK_SEC := 8.0
+const SHOT_CLOCK_SHOW_SEC := 5.0
+# Cámara rápida: si todo lo que rueda va lento, el tiempo corre más rápido
+const FAST_FORWARD_SCALE := 2.0
+const FAST_FORWARD_MAX_SPEED := 5.0
+const FAST_FORWARD_AFTER_SEC := 1.0
+# Muerte súbita: tras N rondas el pozo crece cada turno
+const SUDDEN_DEATH_ROUNDS := 4
+const SUDDEN_DEATH_GROWTH := 0.10   # fracción del radio base por turno
+const SUDDEN_DEATH_MAX := 2.0       # tope: 2x el radio base
+
+var _shot_clock: float = SHOT_CLOCK_SEC
+var _shot_clock_label: Label = null
+var _shot_clock_last_sec: int = -1
+var _turns_played: int = 0
+var _pit_scale: float = 1.0
+var _sudden_death_announced: bool = false
+var _base_arena_pit_r: float = 0.0
+var _base_hole_pit_r: float = 0.0
+var _base_hole_settle_r: float = 0.0
 
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var camera: Camera3D = $CameraRig/PitchPivot/Camera3D
@@ -105,6 +128,11 @@ func _ready() -> void:
 	GameConfig.style_comic_button(pause_menu_button, Color(0.18, 0.66, 0.94), TEX_HOME, 48)
 	GameConfig.style_comic_button(modal_restart_button, Color(0.95, 0.48, 0.14), TEX_RESTART, 48)
 	GameConfig.style_comic_button(modal_menu_button, Color(0.18, 0.66, 0.94), TEX_HOME, 48)
+
+	_base_arena_pit_r = arena.pit_radius
+	_base_hole_pit_r = hole.pit_radius
+	_base_hole_settle_r = hole.settle_radius
+	_build_shot_clock_label()
 
 	start_round(false, true)
 
@@ -171,6 +199,10 @@ func start_round(skip_opening: bool = false, randomize_map: bool = false) -> voi
 	_clones.clear()
 	_barricades.clear()
 	_pending_swaps.clear()
+	_turns_played = 0
+	_sudden_death_announced = false
+	_set_pit_scale(1.0)
+	_hide_shot_clock()
 	if floating_hud:
 		floating_hud.update_bank_display(GameConfig.marbles_bank)
 
@@ -238,6 +270,9 @@ func start_round(skip_opening: bool = false, randomize_map: bool = false) -> voi
 		marble.marble_landed.connect(_on_marble_landed)
 		# Humanos usan su mazo guardado; los bots reciben un mazo al azar cada partida
 		marble.deck = TazoDB.random_deck() if GameConfig.is_slot_ai(i) else GameConfig.get_player_deck(i)
+		marble.is_bot = GameConfig.is_slot_ai(i)
+		if not marble.is_bot:
+			marble.apply_deck_mods(GameConfig.get_deck_mods(marble.deck))
 		marbles.append(marble)
 
 		if skip_opening:
@@ -279,6 +314,9 @@ func _begin_aiming_for_current_player() -> void:
 	if camera_rig:
 		camera_rig.set_follow_target(active_marble.global_position)
 
+	_shot_clock = SHOT_CLOCK_SEC
+	_shot_clock_last_sec = -1
+	_hide_shot_clock()
 	_update_hud()
 
 	if ai_enabled and GameConfig.is_slot_ai(current_player_index):
@@ -291,7 +329,8 @@ func _start_ai_turn() -> void:
 	_ai_maybe_use_tazo()
 	_ai_thinking = true
 	_ai_timer = 0.0
-	_ai_windup_duration = 0.68
+	# Unos piensan más que otros: tiempo de preparación variable
+	_ai_windup_duration = randf_range(0.6, 1.25)
 	var opening_now := is_opening_phase and not _has_thrown_in[current_player_index]
 	_ai_planned_vel = MarbleAI.compute_shot_velocity(
 		active_marble,
@@ -374,8 +413,12 @@ func _process(delta: float) -> void:
 	if state == GameState.AIMING and is_instance_valid(active_marble) and not active_marble.is_eliminated:
 		if _ai_thinking:
 			_process_ai_windup(delta)
-		elif is_dragging:
-			_refresh_aim_visual()
+		else:
+			if is_dragging:
+				_refresh_aim_visual()
+			_tick_shot_clock(delta)
+	elif _shot_clock_label and _shot_clock_label.visible:
+		_hide_shot_clock()
 
 
 func _process_ai_windup(delta: float) -> void:
@@ -447,7 +490,7 @@ func _refresh_aim_visual() -> void:
 
 func _shoot_active_marble() -> void:
 	var world_dir := _constrain_opening_world_dir(camera_rig.screen_pull_to_world_dir(pull_vector))
-	var launch_speed := pull_vector.length() * force_multiplier
+	var launch_speed := pull_vector.length() * force_multiplier * active_marble.shot_power_mult
 	_execute_launch_velocity(world_dir * launch_speed)
 
 
@@ -488,6 +531,7 @@ func _execute_launch_velocity(vel_3d: Vector3) -> void:
 
 	_shot_grace_frames = 3
 	_shot_elapsed = 0.0
+	_hide_shot_clock()
 	_bumper_boosts.clear()
 	state = GameState.MOVING
 	_update_hud()
@@ -565,8 +609,11 @@ func _physics_process(delta: float) -> void:
 		if is_instance_valid(c) and not c.is_eliminated and (c.is_airborne() or c.linear_velocity.length() >= stop_speed_threshold):
 			any_moving = true
 
+	_update_fast_forward()
+
 	if not any_moving:
 		state = GameState.RESOLVE_TURN
+		_set_fast_forward(false)
 		_resolve_turn()
 
 
@@ -1000,8 +1047,8 @@ func _trigger_smash_ko_sequence(victim: Marble, blast_dir: Vector3, contact_pos:
 				if not is_inside_tree():
 					return
 				if attacker_is_human:
-					_round_won_marbles += 1
-					GameConfig.add_won_marbles(1)
+					_round_won_marbles += GameConfig.REWARD_KO
+					GameConfig.add_won_marbles(GameConfig.REWARD_KO)
 				if floating_hud:
 					floating_hud.pulse_bag()
 			)
@@ -1068,6 +1115,8 @@ func _resolve_turn() -> void:
 		_tazo_used_this_turn = false
 		_used_tazo_id = ""
 		_advance_to_next_alive_player()
+		_turns_played += 1
+		_maybe_grow_pit()
 
 	_tick_and_spawn_powerups()
 	_begin_aiming_for_current_player()
@@ -1082,8 +1131,15 @@ func _is_human_out_vs_ai() -> bool:
 	return not is_instance_valid(human) or human.is_eliminated
 
 
+func win_m_is_human(alive: Array[Marble]) -> bool:
+	return alive.size() == 1 and alive[0].player_id == 0
+
+
 func _finish_round(alive: Array[Marble], human_eliminated: bool = false) -> void:
 	state = GameState.GAME_OVER
+	_won_bag = ""
+	_set_fast_forward(false)
+	_hide_shot_clock()
 	hole.capture_enabled = false
 	var winner_text := "¡EMPATE!"
 	if human_eliminated:
@@ -1093,11 +1149,22 @@ func _finish_round(alive: Array[Marble], human_eliminated: bool = false) -> void
 		winner_text = "¡GANA %s!" % win_m.player_name
 		# El banco de canicas pertenece al dueño del teléfono (J1), también en modo local
 		if win_m.player_id == 0:
-			_round_won_marbles += 3
-			GameConfig.add_won_marbles(3)
+			_round_won_marbles += GameConfig.REWARD_WIN
+			GameConfig.add_won_marbles(GameConfig.REWARD_WIN)
+			_won_bag = GameConfig.grant_win_bag()
+	# Por jugar la partida completa
+	_round_won_marbles += GameConfig.REWARD_PLAY
+	GameConfig.add_won_marbles(GameConfig.REWARD_PLAY)
 	winner_label.text = winner_text
 	if economy_label:
-		economy_label.text = "+%d CANICAS (TOTAL: %d)" % [_round_won_marbles, GameConfig.marbles_bank]
+		var txt := "+%d CANICAS (TOTAL: %d)" % [_round_won_marbles, GameConfig.marbles_bank]
+		if _won_bag != "":
+			txt += "
++1 %s" % String(GameConfig.BAG_KINDS[_won_bag]["name"])
+		elif win_m_is_human(alive) and GameConfig.bags.size() >= GameConfig.MAX_BAGS:
+			txt += "
+RANURAS DE BOLSA LLENAS"
+		economy_label.text = txt
 	game_over_modal.visible = true
 	_update_hud()
 
@@ -1146,6 +1213,9 @@ func _tick_and_spawn_powerups() -> void:
 			pu.set_deferred("monitoring", false)
 			pu.queue_free()
 
+	# Diseño: ya no hay power-ups en el mapa; todas las habilidades son Tazos.
+	if not MAP_POWERUPS_ENABLED:
+		return
 	_turns_until_powerup -= 1
 	if _turns_until_powerup <= 0:
 		_turns_until_powerup = randi_range(2, 3)
@@ -1594,3 +1664,153 @@ func _free_clones() -> void:
 				c.clone_owner.remove_collision_exception_with(c)
 			c.eliminate(false)
 	_clones.clear()
+
+
+# ---------------------------------------------------------------- Ritmo: reloj, cámara rápida, muerte súbita
+
+func _build_shot_clock_label() -> void:
+	_shot_clock_label = Label.new()
+	_shot_clock_label.name = "ShotClock"
+	_shot_clock_label.add_theme_font_override("font", UiKit.FONT)
+	_shot_clock_label.add_theme_font_size_override("font_size", 64)
+	_shot_clock_label.add_theme_color_override("font_color", Color.WHITE)
+	_shot_clock_label.add_theme_color_override("font_outline_color", UiKit.NAVY)
+	_shot_clock_label.add_theme_constant_override("outline_size", 14)
+	_shot_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_shot_clock_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_shot_clock_label.size = Vector2(120.0, 80.0)
+	_shot_clock_label.pivot_offset = _shot_clock_label.size * 0.5
+	_shot_clock_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shot_clock_label.visible = false
+	hud.add_child(_shot_clock_label)
+
+
+func _hide_shot_clock() -> void:
+	if _shot_clock_label:
+		_shot_clock_label.visible = false
+
+
+func _tick_shot_clock(delta: float) -> void:
+	if not _is_current_turn_human() or game_over_modal.visible:
+		_hide_shot_clock()
+		return
+	_shot_clock -= delta
+	if _shot_clock <= 0.0:
+		_on_shot_clock_expired()
+		return
+	if not _shot_clock_label or _shot_clock > SHOT_CLOCK_SHOW_SEC:
+		_hide_shot_clock()
+		return
+	var secs := int(ceil(_shot_clock))
+	_shot_clock_label.text = str(secs)
+	_shot_clock_label.visible = true
+	var urgent := secs <= 3
+	_shot_clock_label.add_theme_color_override("font_color", UiKit.CORAL if urgent else Color.WHITE)
+	if secs != _shot_clock_last_sec:
+		_shot_clock_last_sec = secs
+		_shot_clock_label.scale = Vector2.ONE * (1.45 if urgent else 1.2)
+		if urgent and juice:
+			juice.haptic(10)
+	_shot_clock_label.scale = _shot_clock_label.scale.lerp(Vector2.ONE, minf(1.0, delta * 9.0))
+	# Flota sobre la canica en turno
+	var anchor := active_marble.global_position + Vector3(0.0, 1.6, 0.0)
+	if camera and not camera.is_position_behind(anchor):
+		var sp := camera.unproject_position(anchor)
+		_shot_clock_label.position = sp - _shot_clock_label.size * 0.5 - Vector2(0.0, 30.0)
+
+
+func _on_shot_clock_expired() -> void:
+	_hide_shot_clock()
+	# Si estaba arrastrando con fuerza suficiente, el tiro sale tal cual
+	if is_dragging and not shot_cancelled:
+		is_dragging = false
+		_active_touch_index = -1
+		aim_visual.clear_aim()
+		if camera_rig:
+			camera_rig.set_aim_tension(0.0)
+		_shoot_active_marble()
+		return
+	is_dragging = false
+	_active_touch_index = -1
+	aim_visual.clear_aim()
+	active_marble.clear_aim_charge()
+	if camera_rig:
+		camera_rig.set_aim_tension(0.0)
+	var sp := camera.unproject_position(active_marble.global_position + Vector3(0.0, 1.2, 0.0)) if camera else Vector2(360.0, 600.0)
+	if is_opening_phase and not _has_thrown_in[current_player_index]:
+		# En la tirada inicial todos deben entrar: tiro flojo automático
+		if juice:
+			juice.spawn_callout(hud, sp, "¡TIEMPO!", UiKit.CORAL)
+		var dir := Vector3(randf_range(-0.25, 0.25), 0.0, -1.0).normalized()
+		_execute_launch_velocity(dir * (max_pull * force_multiplier * 0.45))
+		return
+	if juice:
+		juice.spawn_callout(hud, sp, "¡PIERDE TURNO!", UiKit.CORAL)
+		juice.haptic(25)
+	captured_hole_this_turn = false
+	eliminated_this_turn.clear()
+	_rivals_hit_this_shot.clear()
+	state = GameState.RESOLVE_TURN
+	_resolve_turn()
+
+
+func _update_fast_forward() -> void:
+	if _shot_elapsed < FAST_FORWARD_AFTER_SEC or _active_ko_flights > 0:
+		_set_fast_forward(false)
+		return
+	if juice and juice.is_in_smash_freeze():
+		_set_fast_forward(false)
+		return
+	for m in marbles + _clones:
+		if not is_instance_valid(m) or m.is_eliminated or not m.visible:
+			continue
+		if m.is_airborne() or m.linear_velocity.length() > FAST_FORWARD_MAX_SPEED:
+			_set_fast_forward(false)
+			return
+	_set_fast_forward(true)
+
+
+func _set_fast_forward(on: bool) -> void:
+	if juice:
+		juice.base_time_scale = FAST_FORWARD_SCALE if on else 1.0
+	else:
+		Engine.time_scale = FAST_FORWARD_SCALE if on else 1.0
+
+
+## Muerte súbita: tras SUDDEN_DEATH_ROUNDS rondas, el pozo crece un poco cada turno.
+func _maybe_grow_pit() -> void:
+	if is_opening_phase:
+		return
+	var alive := _get_alive_marbles().size()
+	var start_turn := SUDDEN_DEATH_ROUNDS * maxi(alive, 2)
+	if _turns_played < start_turn:
+		return
+	var target := minf(_pit_scale + SUDDEN_DEATH_GROWTH, SUDDEN_DEATH_MAX)
+	if is_equal_approx(target, _pit_scale):
+		return
+	_set_pit_scale(target)
+	if juice and camera:
+		var sp := camera.unproject_position(hole.global_position + Vector3(0.0, 1.0, 0.0))
+		var txt := "¡MUERTE SÚBITA!" if not _sudden_death_announced else "¡EL POZO CRECE!"
+		juice.spawn_callout(hud, sp, txt, UiKit.CORAL)
+		juice.haptic(30)
+	_sudden_death_announced = true
+	if camera_rig:
+		camera_rig.shake_tier(CameraRig.ShakeTier.SMALL)
+
+
+func _set_pit_scale(k: float) -> void:
+	_pit_scale = k
+	if _base_arena_pit_r <= 0.0:
+		return
+	arena.pit_radius = _base_arena_pit_r * k
+	arena._rebuild_floor_for_pit()
+	hole.set_pit_size(_base_hole_pit_r * k, _base_hole_settle_r * k)
+	for m in marbles:
+		if is_instance_valid(m):
+			m.configure_arena_bounds(arena.half_width, arena.half_length, arena.pit_radius, arena.pit_depth, arena.pit_center, arena.mud_center, arena.mud_radius)
+			m.sleeping = false
+			if not m.is_eliminated:
+				var d := Vector2(m.global_position.x, m.global_position.z).distance_to(arena.pit_center)
+				if d <= hole.pit_radius:
+					hole.mark_inside(m)

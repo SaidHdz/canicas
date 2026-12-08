@@ -33,6 +33,7 @@ func _ready() -> void:
 	body.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	body.add_theme_constant_override("separation", 10)
 	add_child(body)
+	GameConfig.collection_changed.connect(func() -> void: _refresh_deck())
 
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 10)
@@ -110,7 +111,8 @@ func _make_card(min_size: Vector2) -> Button:
 	var v := VBoxContainer.new()
 	v.name = "V"
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	v.offset_left = 6; v.offset_top = 6; v.offset_right = -6; v.offset_bottom = -6
+	# Dentro del trazo: libre de las rayitas "//" y de la sombra (abajo/derecha)
+	v.offset_left = 12; v.offset_top = 10; v.offset_right = -16; v.offset_bottom = -20
 	v.add_theme_constant_override("separation", 2)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
@@ -138,38 +140,47 @@ func _make_card(min_size: Vector2) -> Button:
 
 
 func _fill_card(b: Button, id: String) -> void:
-	(b.get_node("V/Art") as TextureRect).texture = Tazo3D.load_character(id)
+	var owned := GameConfig.owns_tazo(id)
+	var art := b.get_node("V/Art") as TextureRect
+	art.texture = TazoIcons.get_texture(id)
+	art.modulate = Color.WHITE if owned else Color(0.15, 0.15, 0.25)
 	(b.get_node("V/Name") as Label).text = TazoDB.get_display_name(id)
-	var mat: Dictionary = TazoDB.MATERIALS[TazoDB.get_default_material(id)]
-	(b.get_node("V/Cost") as Label).text = "COSTO %d" % TazoDB.get_cost(id)
+	var mat: Dictionary = TazoDB.MATERIALS[GameConfig.get_tazo_material(id)]
+	var cost := TazoDB.get_cost(id)
+	for st in GameConfig.get_tazo_stats(id):
+		if String(st.get("type", "")) == "costo":
+			cost -= int(st.get("value", 0))
+	(b.get_node("V/Cost") as Label).text = ("COSTO %d" % maxi(10, cost)) if owned else "BLOQUEADO"
 	var tg := b.get_node("V/Tag") as PanelContainer
-	(tg.get_child(0) as Label).text = String(mat["name"])
+	(tg.get_child(0) as Label).text = String(mat["name"]) if owned else "???"
 	var sb := tg.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
 	var rc: Color = UiKit.RARITY_COLORS.get(String(mat["rarity"]), UiKit.GREY)
 	sb.bg_color = rc
-	sb.border_color = rc.darkened(0.35)
 	tg.add_theme_stylebox_override("panel", sb)
 
 
 func _style_card(b: Button, id: String, highlight: bool, dim: bool) -> void:
-	var col := TazoDB.get_color(id).darkened(0.35)
-	var sb := UiKit.box(col, 16, 0, 6 if highlight else 0, UiKit.YELLOW)
-	sb.border_width_bottom = 10 if highlight else 8
-	if not highlight:
-		sb.border_color = col.darkened(0.4)
-		sb.set_border_width_all(3)
-		sb.border_width_bottom = 8
+	var col := TazoDB.get_color(id).darkened(0.25)
+	if highlight:
+		col = col.lerp(UiKit.YELLOW, 0.5)
+	var sb := UiKit.skin_box(col, 0.0)
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	b.add_theme_stylebox_override("normal", sb)
 	b.add_theme_stylebox_override("hover", sb)
-	var sp := sb.duplicate() as StyleBoxFlat
-	sp.bg_color = col.darkened(0.2)
+	var sp := UiKit.skin_box(col.darkened(0.15), 0.0)
+	sp.content_margin_top += 3.0
+	sp.content_margin_bottom -= 3.0
 	b.add_theme_stylebox_override("pressed", sp)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	b.modulate = Color(1, 1, 1, 0.55) if dim else Color.WHITE
+	# Atenuado opaco (la transparencia dejaba ver la sombra negra y se veía borroso)
+	b.modulate = Color(0.6, 0.62, 0.7) if dim else Color.WHITE
 
 
 func _pick(id: String, card: Button) -> void:
 	UiKit.press_pop(card)
+	if not GameConfig.owns_tazo(id):
+		UiKit.toast(self, "CONSÍGUELO EN LAS BOLSAS DE BOTANA")
+		return
 	var at := _deck.find(id)
 	if at == _sel_deck_slot:
 		pass
@@ -180,7 +191,7 @@ func _pick(id: String, card: Button) -> void:
 	else:
 		_deck[_sel_deck_slot] = id
 	GameConfig.set_player_deck(slot, _deck)
-	_info.text = "%s: %s" % [TazoDB.get_display_name(id), String(TazoDB.get_info(id).get("desc", ""))]
+	_info.text = _describe(id)
 	_sel_deck_slot = (_sel_deck_slot + 1) % 3 if at < 0 else _sel_deck_slot
 	_refresh_deck()
 	deck_changed.emit(_deck.duplicate())
@@ -192,7 +203,8 @@ func _refresh_deck() -> void:
 		_fill_card(_deck_cards[i], String(_deck[i]))
 		_style_card(_deck_cards[i], String(_deck[i]), i == _sel_deck_slot, false)
 	for id in _coll_cards:
-		_style_card(_coll_cards[id], id, false, _deck.has(id))
+		_fill_card(_coll_cards[id], id)
+		_style_card(_coll_cards[id], id, false, _deck.has(id) or not GameConfig.owns_tazo(id))
 	if _info.text == "":
 		_info.text = "Toca un hueco de tu mazo y luego un Tazo para cambiarlo"
 
@@ -221,7 +233,8 @@ func _build_skin_page() -> Control:
 	srow.add_theme_constant_override("separation", 10)
 	v.add_child(srow)
 	var prev := UiKit.button("", UiKit.BLUE, 24, 80, "flecha_izq")
-	prev.custom_minimum_size = Vector2(88, 80)
+	prev.custom_minimum_size = Vector2(96, 80)
+	prev.add_theme_constant_override("icon_max_width", 36)
 	prev.pressed.connect(func() -> void: _cycle_style(-1))
 	srow.add_child(prev)
 	var info := VBoxContainer.new()
@@ -235,7 +248,8 @@ func _build_skin_page() -> Control:
 	_style_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.add_child(_style_desc)
 	var nxt := UiKit.button("", UiKit.BLUE, 24, 80, "flecha_der")
-	nxt.custom_minimum_size = Vector2(88, 80)
+	nxt.custom_minimum_size = Vector2(96, 80)
+	nxt.add_theme_constant_override("icon_max_width", 36)
 	nxt.pressed.connect(func() -> void: _cycle_style(1))
 	srow.add_child(nxt)
 
@@ -268,7 +282,14 @@ func _cycle_style(dir: int) -> void:
 	for i in GameConfig.MARBLE_STYLES.size():
 		if GameConfig.MARBLE_STYLES[i]["id"] == cur:
 			idx = i
-	var nxt: Dictionary = GameConfig.MARBLE_STYLES[posmod(idx + dir, GameConfig.MARBLE_STYLES.size())]
+	# Solo las canicas que tienes (las demás se compran en la tienda)
+	var n := GameConfig.MARBLE_STYLES.size()
+	var nxt: Dictionary = GameConfig.MARBLE_STYLES[idx]
+	for step in range(1, n + 1):
+		var cand: Dictionary = GameConfig.MARBLE_STYLES[posmod(idx + dir * step, n)]
+		if GameConfig.owns_style(String(cand["id"])):
+			nxt = cand
+			break
 	GameConfig.set_player_style(slot, String(nxt["id"]))
 	_refresh_skin()
 	skin_changed.emit(slot)
@@ -293,10 +314,13 @@ func _refresh_skin() -> void:
 	_color_name.text = "COLOR: %s" % String(GameConfig.COLOR_PRESETS[ci]["name"])
 	for i in _swatches.size():
 		var p: Dictionary = GameConfig.COLOR_PRESETS[i]
-		var sb := UiKit.box(p["primary"], 16, 0, 6 if i == ci else 3, UiKit.YELLOW if i == ci else (p["primary"] as Color).darkened(0.4))
-		sb.border_width_bottom = 10
+		var sb := UiKit.skin_box(p["primary"], 0.0)
 		for st in ["normal", "hover", "pressed"]:
 			_swatches[i].add_theme_stylebox_override(st, sb)
+		_swatches[i].texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_swatches[i].icon = UiKit.icon("check") if i == ci else null
+		_swatches[i].icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_swatches[i].add_theme_constant_override("icon_max_width", 34)
 		_swatches[i].add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 
 
@@ -319,3 +343,14 @@ func _refresh_all() -> void:
 func refresh() -> void:
 	_deck.clear()
 	_refresh_all()
+
+
+## Descripción + stats de la copia que tienes.
+func _describe(id: String) -> String:
+	var txt := "%s: %s" % [TazoDB.get_display_name(id), String(TazoDB.get_info(id).get("desc", ""))]
+	var parts: Array[String] = []
+	for st in GameConfig.get_tazo_stats(id):
+		parts.append(TazoDB.stat_text(st))
+	if not parts.is_empty():
+		txt += "  ·  " + "  ·  ".join(parts)
+	return txt

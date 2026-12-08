@@ -28,11 +28,45 @@ const DEFAULT_SLOT_NAMES := ["J1", "J2", "J3", "J4"]
 const SAVE_PATH := "user://economy.cfg"
 
 signal marbles_bank_changed(new_total: int)
+signal monedas_changed(new_total: int)
+signal collection_changed
+signal bags_changed
+signal styles_changed
+
+## Economía: CANICAS = moneda base (se ganan jugando; mejoras y tienda).
+## MONEDAS = moneda premium (abrir bolsas ya, Bolsa Familiar, skins especiales).
+const REWARD_WIN := 30
+const REWARD_KO := 5
+const REWARD_PLAY := 5
+const DUPLICATE_CANICAS := {"plastico": 5, "metal": 10, "holografico": 20, "peluche": 40}
+const MAX_BAGS := 4
+const STARTER_TAZOS := ["bombocha", "rayo", "freno", "fantasma", "dividido", "barricada"]
+const STARTER_STYLES := ["trebol", "cristalina", "cromada", "rubi"]
+## Bolsas de Botana (cofres). weights = probabilidad por material [plástico, metal, holo, peluche].
+const BAG_KINDS := {
+	"chica": {"name": "BOLSA CHICA", "icon": "bolsa_chica", "secs": 15 * 60, "tazos": 2,
+		"canicas": [20, 40], "monedas": [0, 0], "weights": [60, 30, 9, 1], "price": 120, "currency": "canicas"},
+	"mediana": {"name": "BOLSA MEDIANA", "icon": "bolsa_mediana", "secs": 2 * 3600, "tazos": 3,
+		"canicas": [60, 100], "monedas": [2, 5], "weights": [35, 40, 20, 5], "price": 350, "currency": "canicas"},
+	"familiar": {"name": "BOLSA FAMILIAR", "icon": "bolsa_familiar", "secs": 6 * 3600, "tazos": 5,
+		"canicas": [150, 250], "monedas": [8, 15], "weights": [10, 40, 35, 15], "price": 45, "currency": "monedas"},
+}
+## Skins de canica que se venden en la tienda (las demás ya vienen desbloqueadas).
+const SHOP_STYLES := {
+	"lechera": {"price": 250, "currency": "canicas"},
+	"ambar": {"price": 400, "currency": "canicas"},
+	"galaxia": {"price": 30, "currency": "monedas"},
+}
 
 var game_mode: GameMode = GameMode.VS_AI
 var player_count: int = 4
 var players: Array[Dictionary] = []
-var marbles_bank: int = 12
+var marbles_bank: int = 150
+var monedas: int = 60
+var collection: Dictionary = {}   # tazo_id -> {"material": String, "stats": Array}
+var bags: Array = []              # [{"kind": String, "ready_at": int}]  ready_at: 0 = sin abrir el candado
+var owned_styles: Array = []
+var last_gift_day: String = ""
 
 
 func _ready() -> void:
@@ -44,9 +78,16 @@ func _ready() -> void:
 func load_economy() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) != OK:
-		marbles_bank = 12
+		_new_profile()
 		return
-	marbles_bank = maxi(0, int(cfg.get_value("economy", "marbles_bank", 12)))
+	marbles_bank = maxi(0, int(cfg.get_value("economy", "marbles_bank", 150)))
+	monedas = maxi(0, int(cfg.get_value("economy", "monedas", 60)))
+	collection = cfg.get_value("economy", "collection", {})
+	bags = cfg.get_value("economy", "bags", [{"kind": "chica", "ready_at": 1}])
+	owned_styles = cfg.get_value("economy", "owned_styles", STARTER_STYLES.duplicate())
+	last_gift_day = String(cfg.get_value("economy", "last_gift_day", ""))
+	if collection.is_empty():
+		_grant_starters()
 
 	# Preferencias de partida y personalización de cada slot
 	game_mode = clampi(int(cfg.get_value("settings", "game_mode", GameMode.VS_AI)), 0, 1) as GameMode
@@ -62,11 +103,17 @@ func load_economy() -> void:
 		if _is_valid_deck(deck):
 			players[i]["deck"] = deck.duplicate()
 	_sync_control_types()
+	_ensure_used_items_owned()
 
 
 func save_economy() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("economy", "marbles_bank", marbles_bank)
+	cfg.set_value("economy", "monedas", monedas)
+	cfg.set_value("economy", "collection", collection)
+	cfg.set_value("economy", "bags", bags)
+	cfg.set_value("economy", "owned_styles", owned_styles)
+	cfg.set_value("economy", "last_gift_day", last_gift_day)
 	cfg.set_value("settings", "game_mode", int(game_mode))
 	cfg.set_value("settings", "player_count", player_count)
 	for i in range(players.size()):
@@ -254,3 +301,237 @@ func get_player_config(slot_idx: int) -> Dictionary:
 func is_slot_ai(slot_idx: int) -> bool:
 	var cfg := get_player_config(slot_idx)
 	return int(cfg.get("control", ControlType.AI)) == ControlType.AI
+
+
+# ---------------------------------------------------------------- Perfil, colección y bolsas
+
+func _new_profile() -> void:
+	marbles_bank = 150
+	monedas = 60
+	bags = [{"kind": "chica", "ready_at": 1}]  # la primera bolsa viene lista para abrir
+	owned_styles = STARTER_STYLES.duplicate()
+	_grant_starters()
+	_ensure_used_items_owned()
+
+
+func _grant_starters() -> void:
+	for id in STARTER_TAZOS:
+		if not collection.has(id):
+			collection[id] = {"material": "plastico", "stats": []}
+
+
+## Lo que ya está en un mazo o puesto en una canica nunca queda bloqueado.
+func _ensure_used_items_owned() -> void:
+	for p in players:
+		for id in p.get("deck", []):
+			if TazoDB.exists(String(id)) and not collection.has(String(id)):
+				collection[String(id)] = {"material": "plastico", "stats": []}
+		var st := String(p.get("style_id", ""))
+		if st != "" and not owned_styles.has(st):
+			owned_styles.append(st)
+
+
+func owns_tazo(id: String) -> bool:
+	return collection.has(id)
+
+
+func get_tazo_material(id: String) -> String:
+	if collection.has(id):
+		return String(collection[id].get("material", "plastico"))
+	return TazoDB.get_default_material(id)
+
+
+func get_tazo_stats(id: String) -> Array:
+	return collection[id].get("stats", []) if collection.has(id) else []
+
+
+## Suma los stats de un mazo: {"costo": {id: n}, "carga": %, "fuerza": %, "arranque": n}
+func get_deck_mods(deck: Array) -> Dictionary:
+	var mods := {"costo": {}, "carga": 0, "fuerza": 0, "arranque": 0}
+	for id in deck:
+		for st in get_tazo_stats(String(id)):
+			var t := String(st.get("type", ""))
+			var v := int(st.get("value", 0))
+			if t == "costo":
+				mods["costo"][String(id)] = int(mods["costo"].get(String(id), 0)) + v
+			elif mods.has(t):
+				mods[t] = int(mods[t]) + v
+	return mods
+
+
+func get_currency(currency: String) -> int:
+	return monedas if currency == "monedas" else marbles_bank
+
+
+func spend(currency: String, amount: int) -> bool:
+	if get_currency(currency) < amount:
+		return false
+	if currency == "monedas":
+		add_monedas(-amount)
+	else:
+		add_won_marbles(-amount)
+	return true
+
+
+func add_monedas(amount: int) -> void:
+	if amount == 0:
+		return
+	monedas = maxi(0, monedas + amount)
+	save_economy()
+	monedas_changed.emit(monedas)
+
+
+# --- Bolsas en las ranuras de Inicio (con temporizador, una a la vez)
+
+func add_bag(kind: String) -> bool:
+	if bags.size() >= MAX_BAGS or not BAG_KINDS.has(kind):
+		return false
+	bags.append({"kind": kind, "ready_at": 0})
+	save_economy()
+	bags_changed.emit()
+	return true
+
+
+static func now() -> int:
+	return int(Time.get_unix_time_from_system())
+
+
+## "lista", "abriendo" (corre el tiempo) o "cerrada" (no ha empezado)
+func bag_state(i: int) -> String:
+	var at := int(bags[i].get("ready_at", 0))
+	if at == 0:
+		return "cerrada"
+	return "lista" if now() >= at else "abriendo"
+
+
+func bag_remaining(i: int) -> int:
+	return maxi(0, int(bags[i].get("ready_at", 0)) - now())
+
+
+func is_any_bag_unlocking() -> bool:
+	for i in bags.size():
+		if bag_state(i) == "abriendo":
+			return true
+	return false
+
+
+func start_bag_timer(i: int) -> bool:
+	if i < 0 or i >= bags.size() or bag_state(i) != "cerrada" or is_any_bag_unlocking():
+		return false
+	bags[i]["ready_at"] = now() + int(BAG_KINDS[bags[i]["kind"]]["secs"])
+	save_economy()
+	bags_changed.emit()
+	return true
+
+
+## Monedas para abrir ya: 1 por cada 6 minutos que falten (mínimo 1)
+func bag_speedup_cost(i: int) -> int:
+	var secs := bag_remaining(i) if bag_state(i) == "abriendo" else int(BAG_KINDS[bags[i]["kind"]]["secs"])
+	return maxi(1, int(ceil(float(secs) / 360.0)))
+
+
+func speed_up_bag(i: int) -> bool:
+	if bag_state(i) == "lista":
+		return true
+	if not spend("monedas", bag_speedup_cost(i)):
+		return false
+	bags[i]["ready_at"] = 1
+	save_economy()
+	bags_changed.emit()
+	return true
+
+
+## Saca la bolsa i de su ranura y devuelve lo que traía (ya aplicado al perfil).
+func open_bag_slot(i: int) -> Dictionary:
+	if i < 0 or i >= bags.size() or bag_state(i) != "lista":
+		return {}
+	var kind := String(bags[i]["kind"])
+	bags.remove_at(i)
+	bags_changed.emit()
+	return open_bag(kind)
+
+
+## Abre una bolsa (de ranura o comprada en la tienda): Tazos con material y stats, canicas, monedas.
+func open_bag(kind: String) -> Dictionary:
+	var info: Dictionary = BAG_KINDS.get(kind, BAG_KINDS["chica"])
+	var result := {"kind": kind, "tazos": [], "canicas": 0, "monedas": 0}
+	var ids: Array = TazoDB.TAZOS.keys()
+	for k in int(info["tazos"]):
+		var id := String(ids.pick_random())
+		var mat := _roll_material(info["weights"])
+		var entry := {"id": id, "material": mat, "stats": TazoDB.roll_stats(mat), "result": "nuevo", "canicas": 0}
+		if not collection.has(id):
+			collection[id] = {"material": mat, "stats": entry["stats"]}
+		elif TazoDB.material_rank(mat) > TazoDB.material_rank(get_tazo_material(id)):
+			entry["result"] = "mejora"
+			collection[id] = {"material": mat, "stats": entry["stats"]}
+		else:
+			entry["result"] = "repetido"
+			entry["canicas"] = int(DUPLICATE_CANICAS.get(mat, 5))
+			result["canicas"] += int(entry["canicas"])
+		result["tazos"].append(entry)
+	var cr: Array = info["canicas"]
+	var mr: Array = info["monedas"]
+	result["canicas"] += randi_range(int(cr[0]), int(cr[1]))
+	result["monedas"] = randi_range(int(mr[0]), int(mr[1]))
+	marbles_bank += int(result["canicas"])
+	monedas += int(result["monedas"])
+	save_economy()
+	marbles_bank_changed.emit(marbles_bank)
+	monedas_changed.emit(monedas)
+	collection_changed.emit()
+	return result
+
+
+func _roll_material(weights: Array) -> String:
+	var total := 0.0
+	for w in weights:
+		total += float(w)
+	var r := randf() * total
+	for i in weights.size():
+		r -= float(weights[i])
+		if r <= 0.0:
+			return String(TazoDB.MATERIAL_ORDER[i])
+	return "plastico"
+
+
+## Al ganar: bolsa al azar si hay ranura libre (70% chica, 25% mediana, 5% familiar)
+func grant_win_bag() -> String:
+	var roll := randf()
+	var kind := "chica" if roll < 0.70 else ("mediana" if roll < 0.95 else "familiar")
+	return kind if add_bag(kind) else ""
+
+
+# --- Skins y regalo diario
+
+func owns_style(style_id: String) -> bool:
+	return owned_styles.has(style_id)
+
+
+func buy_style(style_id: String) -> bool:
+	if owns_style(style_id) or not SHOP_STYLES.has(style_id):
+		return false
+	var offer: Dictionary = SHOP_STYLES[style_id]
+	if not spend(String(offer["currency"]), int(offer["price"])):
+		return false
+	owned_styles.append(style_id)
+	save_economy()
+	styles_changed.emit()
+	return true
+
+
+func _today() -> String:
+	var d := Time.get_date_dict_from_system()
+	return "%04d-%02d-%02d" % [d["year"], d["month"], d["day"]]
+
+
+func can_claim_gift() -> bool:
+	return last_gift_day != _today()
+
+
+func claim_gift() -> int:
+	if not can_claim_gift():
+		return 0
+	last_gift_day = _today()
+	add_won_marbles(25)
+	return 25

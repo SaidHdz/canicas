@@ -31,6 +31,9 @@ const BG := Color(0.17, 0.14, 0.20)
 
 
 static func icon(name: String) -> Texture2D:
+	var svg := ICON_DIR + name + ".svg"
+	if ResourceLoader.exists(svg):
+		return load(svg) as Texture2D
 	return load(ICON_DIR + name + ".png") as Texture2D
 
 
@@ -62,8 +65,9 @@ static func button(text: String, bg: Color, size: int = 24, min_h: float = MIN_T
 	b.add_theme_color_override("font_outline_color", NAVY)
 	b.add_theme_constant_override("outline_size", 8)
 	b.add_theme_constant_override("h_separation", 10)
-	# Siempre limitar el ícono (también si se asigna después)
-	b.add_theme_constant_override("icon_max_width", int(min(min_h * 0.62, 56.0)))
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	# Siempre limitar el ícono (también si se asigna después): cabe en el alto útil
+	b.add_theme_constant_override("icon_max_width", int(clampf(min_h - (40.0 if min_h >= 92.0 else 30.0), 24.0, 56.0)))
 	if icon_name != "":
 		b.icon = icon(icon_name)
 	style_button(b, bg)
@@ -76,6 +80,24 @@ static func button(text: String, bg: Color, size: int = 24, min_h: float = MIN_T
 ## no se vea gordo en botones chicos.
 const SKIN_BIG := preload("res://assets/ui/buttons/btn_ancho.png")     # 120 px de alto
 const SKIN_SMALL := preload("res://assets/ui/buttons/btn_ancho_s.png") # 64 px de alto
+const SKIN_SQUARE := preload("res://assets/ui/buttons/btn_cuadro.png")  # 118x120, tarjetas y paneles
+
+
+## Trazo de plumón (mismo estilo que los botones) para tarjetas, paneles y muestras de color.
+## Opaco a propósito: con transparencia la sombra negra se transparenta y se ve borroso.
+static func skin_box(tint: Color, pad: float = 10.0) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = SKIN_SQUARE
+	sb.texture_margin_left = 28.0
+	sb.texture_margin_right = 32.0
+	sb.texture_margin_top = 28.0
+	sb.texture_margin_bottom = 36.0
+	sb.modulate_color = Color(tint, 1.0)
+	sb.content_margin_left = 12.0 + pad
+	sb.content_margin_right = 16.0 + pad
+	sb.content_margin_top = 10.0 + pad
+	sb.content_margin_bottom = 18.0 + pad
+	return sb
 
 
 static func _skin_box(b: Button, tint: Color, pressed: bool) -> StyleBoxTexture:
@@ -88,10 +110,14 @@ static func _skin_box(b: Button, tint: Color, pressed: bool) -> StyleBoxTexture:
 	sb.texture_margin_top = 30.0 * k
 	sb.texture_margin_bottom = 40.0 * k
 	sb.modulate_color = tint
-	sb.content_margin_left = 16
-	sb.content_margin_right = 20
-	sb.content_margin_top = 8.0 + (4.0 if pressed else 0.0)
-	sb.content_margin_bottom = 16.0 - (4.0 if pressed else 0.0)
+	# Márgenes internos: el trazo mide ~8 px y la sombra ocupa abajo/derecha,
+	# así ícono y texto nunca tocan el contorno.
+	var press := 4.0 if pressed else 0.0
+	# a la izquierda también dejamos libre la zona de las rayitas "//"
+	sb.content_margin_left = 40.0 if big else 28.0
+	sb.content_margin_right = 28.0 * (1.0 if big else 0.85)
+	sb.content_margin_top = (16.0 if big else 12.0) + press
+	sb.content_margin_bottom = (24.0 if big else 18.0) - press
 	return sb
 
 
@@ -103,6 +129,19 @@ static func style_button(b: Button, bg: Color, _radius: int = 18) -> void:
 	b.add_theme_stylebox_override("disabled", _skin_box(b, GREY, false))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.05))
+
+
+## Botón con ícono arriba y texto abajo (pestañas, ranuras). El ícono se ajusta al alto
+## libre que deja el texto para que nada choque con el borde.
+static func button_vertical(text: String, bg: Color, size: int, min_h: float, icon_name: String) -> Button:
+	var b := button(text, bg, size, min_h, icon_name)
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.add_theme_constant_override("h_separation", 2)
+	var usable := min_h - (40.0 if min_h >= 92.0 else 30.0)
+	var icon_px := usable - (float(size) * 0.95 if text != "" else 0.0) + 4.0
+	b.add_theme_constant_override("icon_max_width", int(clampf(icon_px, 20.0, 64.0)))
+	return b
 
 
 static func box(bg: Color, radius: int = 18, pad: float = 14.0, border: int = 0, border_col: Color = NAVY) -> StyleBoxFlat:
@@ -117,17 +156,28 @@ static func box(bg: Color, radius: int = 18, pad: float = 14.0, border: int = 0,
 
 static func panel(bg: Color = PANEL, radius: int = 18, pad: float = 14.0) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", box(bg, radius, pad))
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	# Translúcido -> se mezcla con el cielo en un tono opaco equivalente
+	var tint := bg if bg.a >= 0.99 else Color(0.27, 0.42, 0.95).lerp(Color(bg, 1.0), bg.a)
+	p.add_theme_stylebox_override("panel", skin_box(tint, pad - 6.0 + radius * 0.0))
 	return p
 
 
 ## Píldora de moneda: ícono que sobresale a la izquierda + cantidad sobre fondo oscuro.
 static func currency_pill(icon_name: String, text: String) -> Control:
 	var root := Control.new()
-	root.custom_minimum_size = Vector2(190, 58)
+	root.custom_minimum_size = Vector2(170, 58)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var pill := PanelContainer.new()
-	pill.add_theme_stylebox_override("panel", box(Color(NAVY, 0.85), 14, 0))
+	var psb := StyleBoxTexture.new()
+	psb.texture = SKIN_SMALL
+	psb.texture_margin_left = 16.0
+	psb.texture_margin_right = 18.0
+	psb.texture_margin_top = 16.0
+	psb.texture_margin_bottom = 21.0
+	psb.modulate_color = Color(0.14, 0.17, 0.42)
+	pill.add_theme_stylebox_override("panel", psb)
+	pill.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	pill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pill.offset_left = 26
 	pill.offset_top = 8
@@ -160,8 +210,9 @@ static func tag(text: String, bg: Color, size: int = 16) -> PanelContainer:
 	sb.content_margin_right = 10
 	sb.content_margin_top = 2
 	sb.content_margin_bottom = 4
+	sb.set_border_width_all(2)
 	sb.border_width_bottom = 4
-	sb.border_color = bg.darkened(0.35)
+	sb.border_color = Color(0.05, 0.04, 0.05)
 	p.add_theme_stylebox_override("panel", sb)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(label(text, size, Color.WHITE, 6))

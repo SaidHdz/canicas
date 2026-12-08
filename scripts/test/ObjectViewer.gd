@@ -66,6 +66,7 @@ func _build_ui() -> void:
 	_ui_root = Control.new()
 	_ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	layer.add_child(_ui_root)
 	var m := GameConfig.get_safe_margins(get_viewport(), 16.0, 40.0, 16.0, 24.0)
 

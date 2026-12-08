@@ -26,6 +26,22 @@ func _ready() -> void:
 		rim_mesh.visible = false
 
 
+## Muerte súbita: cambia el tamaño del pozo (la forma se duplica para no tocar la del .tscn).
+func set_pit_size(radius: float, settle: float) -> void:
+	pit_radius = radius
+	settle_radius = settle
+	if collision_shape and collision_shape.shape is CylinderShape3D:
+		if not collision_shape.has_meta("own_shape"):
+			collision_shape.shape = collision_shape.shape.duplicate()
+			collision_shape.set_meta("own_shape", true)
+		(collision_shape.shape as CylinderShape3D).radius = radius
+
+
+## Una canica que ya estaba quieta dentro del pozo no se corona sola al crecer el pozo.
+func mark_inside(m: Marble) -> void:
+	_inside_pit_ids[m.get_instance_id()] = true
+
+
 func reset_for_round() -> void:
 	capture_enabled = true
 	capture_locked_this_shot = false

@@ -4,7 +4,6 @@
 [ext_resource type="Script" uid="uid://c87ftyuoroquk" path="res://scripts/Arena.gd" id="2_arena"]
 [ext_resource type="Script" uid="uid://36rwkckidxxr" path="res://scripts/Hole.gd" id="3_hole"]
 [ext_resource type="Script" uid="uid://b62clyanskd41" path="res://scripts/AimVisual.gd" id="4_aim"]
-[ext_resource type="Texture2D" uid="uid://undsd7ivkas0" path="res://assets/textures/grid_512x512/grid_black_512x512.png" id="5_bg_tex"]
 [ext_resource type="Theme" path="res://assets/ui/pixel_theme.tres" id="6_theme"]
 [ext_resource type="Script" uid="uid://bxat4f0mvapep" path="res://scripts/CameraRig.gd" id="7_camrig"]
 [ext_resource type="Script" uid="uid://bbpa45oj1vct4" path="res://scripts/JuiceManager.gd" id="8_juice"]
@@ -15,10 +14,10 @@
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
-background_color = Color(0.09, 0.08, 0.12, 1)
+background_color = Color(0.29, 0.56, 1, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.9, 0.88, 0.86, 1)
-ambient_light_energy = 0.5
+ambient_light_color = Color(1, 0.95, 0.9, 1)
+ambient_light_energy = 0.62
 tonemap_mode = 2
 glow_intensity = 0.28
 glow_bloom = 0.06
@@ -28,10 +27,8 @@ glow_hdr_threshold = 1.05
 size = Vector2(420, 420)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bg"]
-albedo_color = Color(0.24, 0.23, 0.29, 1)
-albedo_texture = ExtResource("5_bg_tex")
-roughness = 0.98
-uv1_scale = Vector3(84, 84, 1)
+shading_mode = 0
+albedo_color = Color(0.45, 0.72, 0.36, 1)
 
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_hole"]
 height = 2.5
@@ -45,8 +42,8 @@ environment = SubResource("Environment_main")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=262961299]
 transform = Transform3D(0.866025, -0.383022, 0.321394, 0, 0.642788, 0.766044, -0.5, -0.663414, 0.55667, 0, 26, 0)
-light_color = Color(1, 0.97, 0.92, 1)
-light_energy = 0.98
+light_color = Color(1, 0.95, 0.86, 1)
+light_energy = 1.05
 
 [node name="CameraRig" type="Node3D" parent="." unique_id=587695397]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.25)

@@ -1,6 +1,9 @@
 extends Node3D
 class_name JuiceManager
 
+## Velocidad de fondo (cámara rápida del tiro). Hitstop/smash/slow-mo la pisan.
+var base_time_scale: float = 1.0
+
 const HITSTOP_TIME_SCALE := 0.022
 const SMASH_TIME_SCALE := 0.05
 const HITSTOP_COOLDOWN_USEC := 75000
@@ -276,6 +279,7 @@ func reset_state() -> void:
 	_hitstop_end_usec = 0
 	_smash_freeze_end_usec = 0
 	_slowmo_end_usec = 0
+	base_time_scale = 1.0
 	Engine.time_scale = 1.0
 	if _killscreen_rect:
 		_killscreen_rect.visible = false
@@ -320,8 +324,8 @@ func _process(delta: float) -> void:
 		Engine.time_scale = SMASH_TIME_SCALE
 	elif slowmo_active:
 		Engine.time_scale = _slowmo_scale
-	elif Engine.time_scale != 1.0:
-		Engine.time_scale = 1.0
+	elif Engine.time_scale != base_time_scale:
+		Engine.time_scale = base_time_scale
 
 	if _killscreen_rect:
 		if smash_active:

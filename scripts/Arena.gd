@@ -27,8 +27,16 @@ var powerups_container: Node3D = null
 
 var _outline_round_mat: ShaderMaterial = null
 var _outline_box_mat: ShaderMaterial = null
+var _outline_cap_mat: ShaderMaterial = null
+var _outline_rock_mat: ShaderMaterial = null
 var _bottlecap_mats: Array[ShaderMaterial] = []
 var _bottlecap_white_mat: ShaderMaterial = null
+var _bottlecap_print_mats: Array[ShaderMaterial] = []
+var _rock_meshes: Array[ArrayMesh] = []
+var _shared_cap_print_mesh: CylinderMesh = null
+const CAP_COLORS: Array[Color] = [
+	Color(1.0, 0.39, 0.38), Color(1.0, 0.78, 0.16), Color(0.43, 0.71, 0.94), Color(0.59, 0.82, 0.31),
+]
 var _rock_mat: ShaderMaterial = null
 var _brake_bag_mat: ShaderMaterial = null
 
@@ -36,6 +44,7 @@ var _phys_bumper: PhysicsMaterial = null
 var _phys_rock: PhysicsMaterial = null
 var _phys_brake: PhysicsMaterial = null
 var _shared_cap_mesh: CylinderMesh = null
+var _crimped_cap_mesh: ArrayMesh = null
 var _shared_cap_top_mesh: CylinderMesh = null
 var _shared_rock_mesh: SphereMesh = null
 var _shared_box_mesh: BoxMesh = null
@@ -198,19 +207,27 @@ func _init_shared_obstacle_materials() -> void:
 	_outline_round_mat.set_shader_parameter("outline_color", Color(0.07, 0.06, 0.11, 1.0))
 	_outline_round_mat.set_shader_parameter("outline_width", 0.048)
 
+	_outline_cap_mat = _outline_round_mat.duplicate() as ShaderMaterial
+	_outline_cap_mat.set_shader_parameter("radial", true)
+	_outline_cap_mat.set_shader_parameter("radial_center_y", 0.2)
+	_outline_cap_mat.set_shader_parameter("outline_width", 0.11)
+	_outline_rock_mat = _outline_round_mat.duplicate() as ShaderMaterial
+	_outline_rock_mat.set_shader_parameter("radial", true)
+	_outline_rock_mat.set_shader_parameter("outline_width", 0.07)
+
 	_outline_box_mat = ShaderMaterial.new()
 	_outline_box_mat.shader = BOX_OUTLINE_SHADER
 	_outline_box_mat.set_shader_parameter("outline_color", Color(0.07, 0.06, 0.11, 1.0))
-	_outline_box_mat.set_shader_parameter("outline_width", 0.048)
+	_outline_box_mat.set_shader_parameter("outline_width", 0.075)
 
-	_bottlecap_mats = [
-		_make_solid_toon(Color(0.90, 0.18, 0.20), 0.16, _outline_round_mat), # Classic Red Cola Cap
-		_make_solid_toon(Color(0.95, 0.72, 0.14), 0.16, _outline_round_mat), # Gold Soda Cap
-		_make_solid_toon(Color(0.18, 0.52, 0.92), 0.16, _outline_round_mat), # Cobalt Blue Cap
-	]
-	_bottlecap_white_mat = _make_solid_toon(Color(0.96, 0.94, 0.88), 0.05, null)
-	_rock_mat = _make_solid_toon(Color(0.50, 0.47, 0.46), 0.0, _outline_round_mat)
-	_brake_bag_mat = _make_box_toon_material(Color(0.42, 0.46, 0.28, 1.0), _outline_box_mat)
+	# Paleta de marca (coral, amarillo, cielo, lima): corcholatas con estampado al centro
+	for c in CAP_COLORS:
+		_bottlecap_mats.append(_make_solid_toon(c, 0.14, _outline_cap_mat))
+		_bottlecap_print_mats.append(_make_solid_toon(c.darkened(0.08), 0.0, null))
+	_bottlecap_white_mat = _make_solid_toon(Color(0.97, 0.93, 0.88), 0.05, null)
+	_rock_mat = _make_solid_toon(Color(0.70, 0.67, 0.78), 0.06, _outline_rock_mat)
+	_rock_mat.set_shader_parameter("shadow_tint", 0.62)
+	_brake_bag_mat = _make_box_toon_material(Color(0.50, 0.60, 0.30, 1.0), _outline_box_mat)
 
 	# Shared PhysicsMaterials & Meshes (reused every round with zero GPU RID churn)
 	_phys_bumper = PhysicsMaterial.new()
@@ -225,23 +242,27 @@ func _init_shared_obstacle_materials() -> void:
 	_phys_brake.bounce = 0.12
 	_phys_brake.friction = 0.65
 
-	_shared_cap_mesh = CylinderMesh.new()
-	_shared_cap_mesh.top_radius = 0.80
-	_shared_cap_mesh.bottom_radius = 0.90
-	_shared_cap_mesh.height = 0.42
-	_shared_cap_mesh.radial_segments = 14
+	_shared_cap_mesh = null
+	_crimped_cap_mesh = _build_crimped_cap_mesh()
+	_shared_cap_print_mesh = CylinderMesh.new()
+	_shared_cap_print_mesh.top_radius = 0.30
+	_shared_cap_print_mesh.bottom_radius = 0.30
+	_shared_cap_print_mesh.height = 0.02
+	_shared_cap_print_mesh.radial_segments = 20
 
 	_shared_cap_top_mesh = CylinderMesh.new()
 	_shared_cap_top_mesh.top_radius = 0.56
 	_shared_cap_top_mesh.bottom_radius = 0.56
 	_shared_cap_top_mesh.height = 0.05
-	_shared_cap_top_mesh.radial_segments = 14
+	_shared_cap_top_mesh.radial_segments = 24
 
 	_shared_rock_mesh = SphereMesh.new()
 	_shared_rock_mesh.radius = 1.0
 	_shared_rock_mesh.height = 1.35
-	_shared_rock_mesh.radial_segments = 7
-	_shared_rock_mesh.rings = 4
+	_shared_rock_mesh.radial_segments = 9
+	_shared_rock_mesh.rings = 5
+	for seed in range(4):
+		_rock_meshes.append(_build_rock_mesh(seed))
 
 	_shared_box_mesh = BoxMesh.new()
 	_shared_box_mesh.size = Vector3.ONE
@@ -286,13 +307,22 @@ func _spawn_corcholata(xz: Vector2) -> void:
 	visual_root.name = "BumperVisual"
 	body.add_child(visual_root)
 
+	var ci := randi() % _bottlecap_mats.size()
 	var cap_inst := MeshInstance3D.new()
-	cap_inst.mesh = _shared_cap_mesh
-	cap_inst.position.y = 0.21
+	cap_inst.mesh = _crimped_cap_mesh
+	cap_inst.position.y = 0.0
 	cap_inst.scale = Vector3(cap_scale, 1.0, cap_scale)
 	cap_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	cap_inst.material_override = _bottlecap_mats[randi() % _bottlecap_mats.size()]
+	cap_inst.material_override = _bottlecap_mats[ci]
 	visual_root.add_child(cap_inst)
+
+	var print_inst := MeshInstance3D.new()
+	print_inst.mesh = _shared_cap_print_mesh
+	print_inst.position.y = 0.465
+	print_inst.scale = Vector3(cap_scale, 1.0, cap_scale)
+	print_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	print_inst.material_override = _bottlecap_print_mats[ci]
+	visual_root.add_child(print_inst)
 
 	var top_inst := MeshInstance3D.new()
 	top_inst.mesh = _shared_cap_top_mesh
@@ -329,7 +359,7 @@ func _spawn_rock(xz: Vector2) -> void:
 	body.add_child(col)
 
 	var rock_inst := MeshInstance3D.new()
-	rock_inst.mesh = _shared_rock_mesh
+	rock_inst.mesh = _rock_meshes[randi() % _rock_meshes.size()] if not _rock_meshes.is_empty() else _shared_rock_mesh
 	rock_inst.position.y = r_rad * 0.36
 	rock_inst.scale = Vector3(r_rad * randf_range(0.95, 1.16), r_rad * randf_range(0.68, 0.86), r_rad * randf_range(0.86, 1.12))
 	rock_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -439,9 +469,10 @@ func _build_surrounding_boxes() -> void:
 	_boxes_container.name = "BorderBoxes"
 	add_child(_boxes_container)
 
-	var mat_a := _make_box_toon_material(Color(0.56, 0.40, 0.28, 1.0), _outline_box_mat)
-	var mat_b := _make_box_toon_material(Color(0.42, 0.40, 0.52, 1.0), _outline_box_mat)
-	var mat_corner := _make_box_toon_material(Color(0.32, 0.27, 0.40, 1.0), _outline_box_mat)
+	# Bardas en la paleta de la marca (crema / coral, esquinas azul marino)
+	var mat_a := _make_box_toon_material(Color(0.97, 0.90, 0.84, 1.0), _outline_box_mat)
+	var mat_b := _make_box_toon_material(Color(1.0, 0.47, 0.43, 1.0), _outline_box_mat)
+	var mat_corner := _make_box_toon_material(Color(0.30, 0.36, 0.85, 1.0), _outline_box_mat)
 
 	var xf_a: Array[Transform3D] = []
 	var xf_b: Array[Transform3D] = []
@@ -507,12 +538,8 @@ func _make_box_toon_material(tint: Color, outline_mat: ShaderMaterial) -> Shader
 	m.set_shader_parameter("ink_rim_darkness", 0.22)
 	m.set_shader_parameter("shadow_tint", 0.54)
 	m.set_shader_parameter("uv_scale", Vector2(1.0, 1.0))
-	var tex_path := "res://assets/textures/checker_512x512/checker_white_512x512.png"
-	if ResourceLoader.exists(tex_path):
-		m.set_shader_parameter("use_texture", true)
-		m.set_shader_parameter("albedo_tex", load(tex_path))
-	else:
-		m.set_shader_parameter("use_texture", false)
+	m.set_shader_parameter("use_texture", false)
+	m.set_shader_parameter("shadow_tint", 0.66)
 	m.set_shader_parameter("tint_color", tint)
 	return m
 
@@ -591,3 +618,51 @@ func remove_obstacle(body: Node3D) -> void:
 		tw.tween_callback(body.queue_free)
 	else:
 		body.queue_free()
+
+
+# ---------------------------------------------------------------- Mallas de obstáculos
+
+## Corcholata con borde ondulado (las "muelas" de una tapa de refresco), caras planas.
+func _build_crimped_cap_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var n := 42
+	var h := 0.42
+	var ring_b: Array[Vector3] = []
+	var ring_t: Array[Vector3] = []
+	for i in range(n):
+		var a := TAU * float(i) / float(n)
+		var r_b := 0.90 if i % 2 == 0 else 0.81
+		var r_t := 0.84 if i % 2 == 0 else 0.77
+		ring_b.append(Vector3(cos(a) * r_b, 0.0, sin(a) * r_b))
+		ring_t.append(Vector3(cos(a) * r_t, h, sin(a) * r_t))
+	for i in range(n):
+		var j := (i + 1) % n
+		st.add_vertex(ring_b[i]); st.add_vertex(ring_t[j]); st.add_vertex(ring_t[i])
+		st.add_vertex(ring_b[i]); st.add_vertex(ring_b[j]); st.add_vertex(ring_t[j])
+		st.add_vertex(Vector3(0.0, h, 0.0)); st.add_vertex(ring_t[i]); st.add_vertex(ring_t[j])
+	st.generate_normals()
+	return st.commit()
+
+
+## Piedra irregular: esfera de pocos polígonos deformada con ruido (caras planas, look cel).
+func _build_rock_mesh(seed: int) -> ArrayMesh:
+	var noise := FastNoiseLite.new()
+	noise.seed = 1337 + seed * 97
+	noise.frequency = 1.1
+	var arrays := _shared_rock_mesh.get_mesh_arrays()
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for k in range(idx.size()):
+		var v := verts[idx[k]]
+		var dir := v.normalized() if v.length() > 0.001 else Vector3.UP
+		var d := 1.0 + noise.get_noise_3dv(dir * 1.7) * 0.32
+		var out := v * d
+		out.y = maxf(out.y, -0.3)  # base aplanada, asentada en la tierra
+		st.add_vertex(out)
+	st.generate_normals()
+	return st.commit()

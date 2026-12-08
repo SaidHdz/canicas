@@ -19,7 +19,7 @@ const SPOT_X := [-12.0, 0.0, 12.0]
 ## Altura/encuadre de cada set (la UI tapa la parte baja de la pantalla)
 const CAM_LOOK_Y := [-0.6, -0.9, -1.6]
 const CAM_DIST := 15.0
-const TAB_BAR_H := 120.0
+const TAB_BAR_H := 144.0
 const TOP_BAR_H := 76.0
 const SWIPE_MIN := 90.0
 
@@ -69,8 +69,8 @@ func _build_stage() -> void:
 	add_child(_cam)
 	UiKit.add_gradient_background(_cam)
 
-	# TIENDA: dos bolsas BotoanaZ
-	for i in 2:
+	# TIENDA: la tienda ocupa toda la pantalla (lista por secciones); sin bolsas 3D detrás
+	for i in 0:
 		var bag := BotanaBag.new()
 		bag.flavor = "chile" if i == 0 else "queso"
 		bag.position = Vector3(SPOT_X[0] + (-1.6 if i == 0 else 1.6), 2.1, 0.0)
@@ -177,6 +177,8 @@ func _build_ui() -> void:
 	_ui = Control.new()
 	_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# El proyecto filtra en "nearest" (fuente pixel del HUD): la UI del menú va suavizada
+	_ui.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	layer.add_child(_ui)
 
 	_pager = Control.new()
@@ -208,6 +210,11 @@ func _build_ui() -> void:
 	_pill = UiKit.currency_pill("canica", str(GameConfig.marbles_bank))
 	top.add_child(_pill)
 	GameConfig.marbles_bank_changed.connect(func(v: int) -> void: (_pill.get_node("Amount") as Label).text = str(v))
+	var coin_pill := UiKit.currency_pill("moneda", str(GameConfig.monedas))
+	coin_pill.custom_minimum_size.x = 150
+	top.add_child(coin_pill)
+	GameConfig.monedas_changed.connect(func(v: int) -> void: (coin_pill.get_node("Amount") as Label).text = str(v))
+	GameConfig.collection_changed.connect(func() -> void: _rebuild_deck_tazos(GameConfig.get_player_deck(0)))
 
 	# Barra inferior de pestañas (fondo marino, pestaña activa resaltada)
 	var bar_bg := Panel.new()
@@ -223,12 +230,9 @@ func _build_ui() -> void:
 	bar.add_theme_constant_override("separation", 8)
 	_ui.add_child(bar)
 	for i in TAB_NAMES.size():
-		var b := UiKit.button(TAB_NAMES[i], UiKit.PANEL_SOLID, 20, TAB_BAR_H - 28.0, TAB_ICONS[i])
+		var b := UiKit.button_vertical(TAB_NAMES[i], UiKit.PANEL_SOLID, 20, TAB_BAR_H - 28.0, TAB_ICONS[i])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.size_flags_stretch_ratio = 1.25 if i == 1 else 1.0
-		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.add_theme_constant_override("icon_max_width", 44)
 		var idx := i
 		b.pressed.connect(func() -> void: _go_to(idx))
 		bar.add_child(b)
@@ -261,7 +265,7 @@ func _go_to(i: int, animate: bool = true) -> void:
 	var vp := get_viewport().get_visible_rect().size
 	for k in _tab_btns.size():
 		UiKit.style_button(_tab_btns[k], UiKit.YELLOW if k == tab else UiKit.PANEL_SOLID)
-		_tab_btns[k].add_theme_font_size_override("font_size", 22 if k == tab else 18)
+		_tab_btns[k].add_theme_font_size_override("font_size", 20)
 	_title.text = TAB_TITLES[tab]
 	if tab == 1:
 		(_screens[1] as HomeScreen).refresh()

@@ -1,50 +1,175 @@
 extends Control
 class_name ShopScreen
-## Pestaña izquierda: tienda (placeholder). Arriba se ven las bolsas BotoanaZ en 3D.
+## Pestaña izquierda: tienda por secciones al estilo Clash Royale.
+## Regalo diario · Bolsas de Botana (se abren al comprar) · Canicas (skins) · Monedas (pagos: pendiente).
 
-const OFFERS := [
-	{"name": "Bolsa Chile y Limón", "desc": "1 Tazo al azar", "price": 100, "icon": "bolsa", "tag": "BÁSICA", "tag_col": "BASICO"},
-	{"name": "Bolsa Queso Nacho", "desc": "3 Tazos, 1 Metal o mejor", "price": 250, "icon": "bolsa", "tag": "RARA", "tag_col": "RARO"},
-	{"name": "Oferta del día", "desc": "Skin de canica", "price": 400, "icon": "skin", "tag": "ÉPICA", "tag_col": "EPICO"},
+const COIN_PACKS := [
+	{"amount": 80, "price": "$19", "icon": "moneda"},
+	{"amount": 500, "price": "$99", "icon": "monedas_pila"},
+	{"amount": 1200, "price": "$199", "icon": "monedas_monton"},
 ]
+
+var _list: VBoxContainer
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var list := VBoxContainer.new()
-	list.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	list.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	list.add_theme_constant_override("separation", 12)
-	add_child(list)
-	list.add_child(UiKit.label("OFERTAS", 30, Color.WHITE, 8))
-	for o in OFFERS:
-		list.add_child(_offer_row(o))
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
+	_list = VBoxContainer.new()
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list.add_theme_constant_override("separation", 12)
+	scroll.add_child(_list)
+	GameConfig.styles_changed.connect(_rebuild)
+	GameConfig.marbles_bank_changed.connect(func(_v: int) -> void: _rebuild())
+	GameConfig.monedas_changed.connect(func(_v: int) -> void: _rebuild())
+	_rebuild()
 
 
-func _offer_row(o: Dictionary) -> Control:
-	var p := UiKit.panel(UiKit.PANEL, 20, 12)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	p.add_child(row)
+func _rebuild() -> void:
+	for c in _list.get_children():
+		c.queue_free()
+
+	# Regalo diario
+	_list.add_child(_section("REGALO DEL DÍA"))
+	var gift := UiKit.panel(UiKit.PANEL, 20, 12)
+	var gh := HBoxContainer.new()
+	gh.add_theme_constant_override("separation", 14)
+	gift.add_child(gh)
+	gh.add_child(_icon("regalo", 96))
+	var gi := VBoxContainer.new()
+	gi.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gi.alignment = BoxContainer.ALIGNMENT_CENTER
+	gi.add_child(UiKit.label("25 CANICAS GRATIS", 26, Color.WHITE, 7))
+	gi.add_child(UiKit.label("Vuelve mañana por más", 18, UiKit.CREAM, 5))
+	gh.add_child(gi)
+	var can := GameConfig.can_claim_gift()
+	var gb := UiKit.button("GRATIS" if can else "MAÑANA", UiKit.GREEN if can else UiKit.GREY, 24, 76)
+	gb.custom_minimum_size = Vector2(170, 76)
+	gb.disabled = not can
+	gb.pressed.connect(func() -> void:
+		if GameConfig.claim_gift() > 0:
+			UiKit.toast(self, "+25 CANICAS"))
+	gh.add_child(gb)
+	_list.add_child(gift)
+
+	# Bolsas de Botana
+	_list.add_child(_section("BOLSAS DE BOTANA"))
+	var bags_row := _row()
+	for kind in ["chica", "mediana", "familiar"]:
+		var info: Dictionary = GameConfig.BAG_KINDS[kind]
+		var desc := "%d TAZOS" % int(info["tazos"])
+		bags_row.add_child(_card(String(info["icon"]), String(info["name"]).replace("BOLSA ", ""), desc,
+			int(info["price"]), String(info["currency"]), false, func() -> void: _buy_bag(kind)))
+	_list.add_child(bags_row)
+
+	# Canicas (skins)
+	_list.add_child(_section("CANICAS"))
+	var st_row := _row()
+	for sid in GameConfig.SHOP_STYLES.keys():
+		var offer: Dictionary = GameConfig.SHOP_STYLES[sid]
+		var name := String(sid).to_upper()
+		for s in GameConfig.MARBLE_STYLES:
+			if s["id"] == sid:
+				name = String(s["name"])
+		var owned := GameConfig.owns_style(String(sid))
+		st_row.add_child(_card("bolsa_canicas", name, "SKIN", int(offer["price"]), String(offer["currency"]), owned,
+			func() -> void: _buy_style(String(sid))))
+	_list.add_child(st_row)
+
+	# Monedas (dinero real: pendiente)
+	_list.add_child(_section("MONEDAS"))
+	var c_row := _row()
+	for pack in COIN_PACKS:
+		var card := _card(String(pack["icon"]), "%d" % int(pack["amount"]), "MONEDAS", 0, "", false,
+			func() -> void: UiKit.toast(self, "PAGOS: PRÓXIMAMENTE"))
+		var b := card.get_node("V/Buy") as Button
+		b.text = String(pack["price"])
+		b.icon = null
+		c_row.add_child(card)
+	_list.add_child(c_row)
+	var pad := Control.new()
+	pad.custom_minimum_size = Vector2(0, 16)
+	_list.add_child(pad)
+
+
+func _section(text: String) -> Control:
+	var l := UiKit.label(text, 30, UiKit.YELLOW, 9)
+	return l
+
+
+func _row() -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	return h
+
+
+func _icon(name: String, px: float) -> TextureRect:
 	var ic := TextureRect.new()
-	ic.texture = UiKit.icon(String(o["icon"]))
-	ic.custom_minimum_size = Vector2(84, 84)
+	ic.texture = UiKit.icon(name)
+	ic.custom_minimum_size = Vector2(px, px)
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	row.add_child(ic)
-	var info := VBoxContainer.new()
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.alignment = BoxContainer.ALIGNMENT_CENTER
-	info.add_theme_constant_override("separation", 4)
-	row.add_child(info)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 8)
-	head.add_child(UiKit.tag(String(o["tag"]), UiKit.RARITY_COLORS[o["tag_col"]], 16))
-	info.add_child(head)
-	info.add_child(UiKit.label(String(o["name"]), 26, Color.WHITE, 7))
-	info.add_child(UiKit.label(String(o["desc"]), 18, UiKit.CREAM, 5))
-	var buy := UiKit.button(str(o["price"]), UiKit.GREEN, 28, 76, "canica")
-	buy.custom_minimum_size = Vector2(150, 76)
-	buy.pressed.connect(func() -> void: UiKit.toast(self, "¡PRÓXIMAMENTE!"))
-	row.add_child(buy)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return ic
+
+
+## Tarjeta vertical: ícono, nombre, detalle y botón de precio (verde si alcanza, gris si no).
+func _card(icon: String, title: String, sub: String, price: int, currency: String, owned: bool, on_buy: Callable) -> Control:
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.add_theme_stylebox_override("panel", UiKit.skin_box(UiKit.PANEL_SOLID, 2.0))
+	var v := VBoxContainer.new()
+	v.name = "V"
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 4)
+	p.add_child(v)
+	v.add_child(_icon(icon, 104))
+	var t := UiKit.label(title, 22, Color.WHITE, 7)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	var s := UiKit.label(sub, 16, UiKit.CREAM, 5)
+	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(s)
+	var afford := currency == "" or GameConfig.get_currency(currency) >= price
+	var b: Button
+	if owned:
+		b = UiKit.button("TIENES", UiKit.GREY, 20, 60, "check")
+		b.disabled = true
+	else:
+		b = UiKit.button(str(price), UiKit.GREEN if afford else UiKit.GREY, 22, 60,
+			"moneda" if currency == "monedas" else ("canica" if currency == "canicas" else ""))
+		b.pressed.connect(on_buy)
+	b.name = "Buy"
+	v.add_child(b)
 	return p
+
+
+func _buy_bag(kind: String) -> void:
+	var info: Dictionary = GameConfig.BAG_KINDS[kind]
+	var cur := String(info["currency"])
+	var price := int(info["price"])
+	if not GameConfig.spend(cur, price):
+		UiKit.toast(self, "FALTAN %d %s" % [price - GameConfig.get_currency(cur), cur.to_upper()])
+		return
+	var result := GameConfig.open_bag(kind)
+	BagOpener.open(_overlay_parent(), result)
+
+
+func _buy_style(sid: String) -> void:
+	var offer: Dictionary = GameConfig.SHOP_STYLES[sid]
+	var cur := String(offer["currency"])
+	if GameConfig.buy_style(sid):
+		UiKit.toast(self, "¡CANICA NUEVA! PÓNTELA EN MAZO")
+	else:
+		UiKit.toast(self, "FALTAN %d %s" % [int(offer["price"]) - GameConfig.get_currency(cur), cur.to_upper()])
+
+
+## La capa de UI completa del menú (para que la pantalla de abrir bolsa tape todo).
+func _overlay_parent() -> Control:
+	var n: Node = self
+	while n.get_parent() is Control:
+		n = n.get_parent()
+	return n as Control

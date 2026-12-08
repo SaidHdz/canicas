@@ -29,7 +29,7 @@ var _model: Node3D = null
 ## Si no existe, usa la mascota de BotoanaZ (y si tampoco existe, un emblema provisional).
 func setup(p_tazo_id: String, p_material_id: String = "", p_character_id: String = "") -> void:
 	tazo_id = p_tazo_id
-	material_id = p_material_id if p_material_id != "" else TazoDB.get_default_material(p_tazo_id)
+	material_id = p_material_id if p_material_id != "" else GameConfig.get_tazo_material(p_tazo_id)
 	character_id = p_character_id if p_character_id != "" else p_tazo_id
 	character_texture = load_character(character_id)
 	if is_inside_tree():

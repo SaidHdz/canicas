@@ -11,6 +11,7 @@ from PIL import Image, ImageFilter
 ROOT = Path(__file__).resolve().parents[1] / "assets/ui/game_icons"
 SHEETS = {
     "iconos-b1.png": ["canica", "bolsa", "tienda", "mazo", "jugar", "skin", "vs_ia", "jugadores", "candado"],
+    "iconos-b3.png": ["moneda", "monedas_pila", "monedas_monton", "bolsa_chica", "bolsa_mediana", "bolsa_familiar", "reloj", "regalo", "bolsa_canicas"],
     "iconos-b2.png": ["check", "flecha_izq", "flecha_der", "cambiar", "adrenalina", "trofeo", "ajustes", "cerrar", "estrella"],
 }
 OUT = 256

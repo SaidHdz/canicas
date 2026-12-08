@@ -8,6 +8,10 @@ signal config_changed
 
 var _mode_btn: Button
 var _count_btn: Button
+var _slots: Array[Button] = []
+var _armed_speedup: int = -1
+var _armed_until: int = 0
+var _tick: float = 0.0
 
 
 func _ready() -> void:
@@ -24,16 +28,15 @@ func _ready() -> void:
 	var bags := HBoxContainer.new()
 	bags.add_theme_constant_override("separation", 10)
 	bag_panel.add_child(bags)
-	for i in 4:
-		var full := i == 0
-		var b := UiKit.button("LISTA" if full else "", UiKit.CORAL if full else UiKit.PANEL_SOLID, 18, 96, "bolsa" if full else "")
+	for i in GameConfig.MAX_BAGS:
+		var b := UiKit.button_vertical("0:00", UiKit.PANEL_SOLID, 18, 122, "bolsa")
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		if not full:
-			b.modulate = Color(1, 1, 1, 0.55)
-		b.pressed.connect(func() -> void: UiKit.toast(self, "¡PRÓXIMAMENTE!"))
+		b.clip_text = false
+		b.pressed.connect(_on_bag_slot.bind(i))
 		bags.add_child(b)
+		_slots.append(b)
+	GameConfig.bags_changed.connect(_refresh_bags)
+	_refresh_bags()
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
@@ -71,3 +74,79 @@ func _on_count() -> void:
 	GameConfig.set_player_count(2 if GameConfig.player_count >= 4 else GameConfig.player_count + 1)
 	refresh()
 	config_changed.emit()
+
+
+# ---------------------------------------------------------------- Bolsas por abrir
+
+func _process(delta: float) -> void:
+	_tick += delta
+	if _tick >= 1.0:
+		_tick = 0.0
+		if GameConfig.is_any_bag_unlocking():
+			_refresh_bags()
+
+
+static func _fmt_time(secs: int) -> String:
+	if secs >= 3600:
+		return "%dh %02dm" % [secs / 3600, (secs % 3600) / 60]
+	return "%d:%02d" % [secs / 60, secs % 60]
+
+
+func _refresh_bags() -> void:
+	for i in _slots.size():
+		var b := _slots[i]
+		if i >= GameConfig.bags.size():
+			b.text = ""
+			b.icon = null
+			UiKit.style_button(b, UiKit.PANEL_SOLID.lerp(UiKit.BLUE, 0.18))
+			continue
+		var kind := String(GameConfig.bags[i]["kind"])
+		b.icon = UiKit.icon(String(GameConfig.BAG_KINDS[kind]["icon"]))
+		match GameConfig.bag_state(i):
+			"lista":
+				b.text = "¡ABRIR!"
+				UiKit.style_button(b, UiKit.GREEN)
+			"abriendo":
+				b.text = _fmt_time(GameConfig.bag_remaining(i))
+				UiKit.style_button(b, UiKit.YELLOW if _armed_speedup == i else UiKit.BLUE)
+			_:
+				b.text = _fmt_time(int(GameConfig.BAG_KINDS[kind]["secs"]))
+				UiKit.style_button(b, UiKit.PURPLE)
+
+
+func _on_bag_slot(i: int) -> void:
+	if i >= GameConfig.bags.size():
+		UiKit.toast(self, "GANA PARTIDAS PARA CONSEGUIR BOLSAS")
+		return
+	match GameConfig.bag_state(i):
+		"lista":
+			var result := GameConfig.open_bag_slot(i)
+			if not result.is_empty():
+				BagOpener.open(_overlay_parent(), result)
+		"abriendo":
+			# Dos toques para gastar monedas (evita compras por accidente)
+			var cost := GameConfig.bag_speedup_cost(i)
+			if _armed_speedup == i and Time.get_ticks_msec() < _armed_until:
+				_armed_speedup = -1
+				if GameConfig.speed_up_bag(i):
+					_refresh_bags()
+				else:
+					UiKit.toast(self, "FALTAN %d MONEDAS" % (cost - GameConfig.monedas))
+			else:
+				_armed_speedup = i
+				_armed_until = Time.get_ticks_msec() + 3000
+				UiKit.toast(self, "TOCA OTRA VEZ: ABRIR YA POR %d MONEDAS" % cost)
+				_refresh_bags()
+		_:
+			if GameConfig.start_bag_timer(i):
+				UiKit.toast(self, "¡SE ESTÁ ABRIENDO!")
+			else:
+				UiKit.toast(self, "YA SE ESTÁ ABRIENDO OTRA BOLSA")
+	_refresh_bags()
+
+
+func _overlay_parent() -> Control:
+	var n: Node = self
+	while n.get_parent() is Control:
+		n = n.get_parent()
+	return n as Control

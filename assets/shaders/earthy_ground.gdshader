@@ -1,13 +1,18 @@
 shader_type spatial;
 render_mode diffuse_toon, specular_disabled;
+// Tierra estilo garabato de marca: colores planos a 2 tonos, piedritas y rayitas "//" de plumón,
+// pozo con contorno de tinta y lodo húmedo con brillos.
 
 uniform sampler2D grid_tex : source_color, filter_linear_mipmap, repeat_enable;
-uniform vec4 earth_light : source_color = vec4(0.59, 0.46, 0.34, 1.0);
-uniform vec4 earth_mid : source_color = vec4(0.53, 0.41, 0.30, 1.0);
-uniform vec4 earth_dark : source_color = vec4(0.47, 0.36, 0.26, 1.0);
-uniform vec4 pit_bottom_color : source_color = vec4(0.17, 0.11, 0.08, 1.0);
-uniform vec4 pit_lip_color : source_color = vec4(0.66, 0.53, 0.39, 1.0);
-uniform vec4 mud_color : source_color = vec4(0.30, 0.21, 0.15, 1.0);
+uniform vec4 earth_light : source_color = vec4(0.93, 0.74, 0.50, 1.0);
+uniform vec4 earth_mid : source_color = vec4(0.87, 0.67, 0.44, 1.0);
+uniform vec4 earth_dark : source_color = vec4(0.78, 0.57, 0.37, 1.0);
+uniform vec4 ink_color : source_color = vec4(0.12, 0.07, 0.07, 1.0);
+uniform vec4 pit_bottom_color : source_color = vec4(0.30, 0.17, 0.14, 1.0);
+uniform vec4 pit_wall_color : source_color = vec4(0.55, 0.34, 0.24, 1.0);
+uniform vec4 pit_lip_color : source_color = vec4(0.98, 0.84, 0.62, 1.0);
+uniform vec4 mud_color : source_color = vec4(0.42, 0.26, 0.20, 1.0);
+uniform vec4 mud_shine : source_color = vec4(0.62, 0.42, 0.34, 1.0);
 uniform vec2 pit_center = vec2(0.0, 0.0);
 uniform float pit_radius : hint_range(0.5, 4.0) = 1.15;
 uniform float pit_depth = 0.52;
@@ -67,47 +72,105 @@ void vertex() {
 	v_local_pos = VERTEX;
 }
 
+// Distancia a un segmento (para las rayitas de plumón)
+float seg_d(vec2 p, vec2 a, vec2 b) {
+	vec2 pa = p - a;
+	vec2 ba = b - a;
+	float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+	return length(pa - ba * h);
+}
+
 void fragment() {
 	vec2 wp = v_local_pos.xz;
 	float r_pit = length(wp - pit_center);
+	float aa = fwidth(wp.x) * 1.2;
 
-	float macro = fbm(wp * 0.40);
-	float pebbles = vnoise(wp * 3.8);
-	float grain = hash21(floor(wp * 22.0));
+	// Manchas grandes de tierra con borde duro (2 tonos, sin degradado)
+	float macro = fbm(wp * 0.22 + 3.1);
+	float patch2 = fbm(wp * 0.55 + 11.7);
+	vec3 soil = earth_mid.rgb;
+	float am = fwidth(macro) * 1.2;
+	float ap = fwidth(patch2) * 1.2;
+	soil = mix(soil, earth_dark.rgb, smoothstep(0.50 - am, 0.50 + am, macro));
+	soil = mix(soil, earth_light.rgb, smoothstep(0.62 - ap, 0.62 + ap, patch2) * 0.85);
 
-	vec3 soil = mix(earth_dark.rgb, earth_mid.rgb, smoothstep(0.25, 0.65, macro));
-	soil = mix(soil, earth_light.rgb, smoothstep(0.55, 0.85, macro * 0.7 + pebbles * 0.3));
-	soil = mix(soil, earth_dark.rgb * 0.88, step(0.96, grain) * 0.35);
-	soil = mix(soil, pit_lip_color.rgb, step(0.978, pebbles) * 0.22);
+	// Garabatos por celda: piedritas con contorno, rayitas "//" y alguna "x"
+	vec2 cell_sz = vec2(1.6);
+	vec2 cid = floor(wp / cell_sz);
+	vec2 cuv = (wp - cid * cell_sz);
+	float rnd = hash21(cid + 7.3);
+	float rnd2 = hash21(cid + 19.1);
+	vec2 jitter = vec2(hash21(cid + 2.0), hash21(cid + 5.0)) * 0.9 + 0.35;
+	if (rnd < 0.30) {
+		// piedrita ovalada
+		vec2 q = cuv - jitter;
+		float ang = rnd2 * 6.283;
+		q = mat2(vec2(cos(ang), sin(ang)), vec2(-sin(ang), cos(ang))) * q;
+		float rr = 0.07 + rnd2 * 0.08;
+		float d = length(q / vec2(1.0, 0.68)) - rr;
+		soil = mix(soil, pit_lip_color.rgb, 1.0 - smoothstep(-aa, aa, d));
+		soil = mix(soil, ink_color.rgb, 1.0 - smoothstep(0.022 - aa, 0.022 + aa, abs(d)));
+	} else if (rnd < 0.42) {
+		// rayitas "//"
+		vec2 q = cuv - jitter;
+		float d1 = seg_d(q, vec2(-0.10, -0.12), vec2(0.0, 0.12));
+		float d2 = seg_d(q, vec2(0.06, -0.12), vec2(0.16, 0.12));
+		float d = min(d1, d2);
+		soil = mix(soil, earth_dark.rgb * 0.72, 1.0 - smoothstep(0.025 - aa, 0.025 + aa, d));
+	} else if (rnd < 0.47) {
+		// "x"
+		vec2 q = cuv - jitter;
+		float d = min(seg_d(q, vec2(-0.09, -0.09), vec2(0.09, 0.09)), seg_d(q, vec2(-0.09, 0.09), vec2(0.09, -0.09)));
+		soil = mix(soil, earth_dark.rgb * 0.72, 1.0 - smoothstep(0.022 - aa, 0.022 + aa, d));
+	}
 
-	vec3 g_tex = texture(grid_tex, wp * 0.125).rgb;
-	soil = mix(soil, soil * (0.90 + g_tex * 0.16), 0.22);
-
-	// Mud / Heavy Wet Sand Braking Patch (organic wavy edge + crisp cel outline)
-	float mud_wave = sin(atan(wp.y - mud_center.y, wp.x - mud_center.x) * 5.0) * 0.14;
+	// Lodo: chocolate húmedo con brillos, burbujas y contorno de tinta
+	float mud_ang = atan(wp.y - mud_center.y, wp.x - mud_center.x);
+	float mud_wave = sin(mud_ang * 5.0) * 0.14 + sin(mud_ang * 3.0 + 1.3) * 0.08;
 	float r_mud = length(wp - mud_center) + mud_wave;
-	if (r_mud < mud_radius + 0.08) {
-		float mud_fill = 1.0 - smoothstep(mud_radius - 0.05, mud_radius + 0.02, r_mud);
-		float mud_rim = exp(-pow((r_mud - mud_radius) / 0.05, 2.0));
-		soil = mix(soil, mud_color.rgb, mud_fill * 0.88);
-		soil = mix(soil, vec3(0.16, 0.11, 0.08), mud_rim * 0.65);
+	if (r_mud < mud_radius + 0.15) {
+		float inside = 1.0 - smoothstep(mud_radius - aa, mud_radius + aa, r_mud);
+		vec3 mud = mud_color.rgb;
+		float wet = fbm(wp * 1.3 + 4.0);
+		float aw = fwidth(wet) * 1.2;
+		mud = mix(mud, mud_shine.rgb, smoothstep(0.60 - aw, 0.60 + aw, wet));
+		// brillos curvos blancos
+		vec2 mq = (wp - mud_center) / mud_radius;
+		float shine = abs(length(mq - vec2(-0.22, -0.25)) - 0.42);
+		float shine_mask = step(0.0, -mq.x - mq.y * 0.2) * step(mq.y, 0.05);
+		mud = mix(mud, vec3(0.95, 0.88, 0.82), (1.0 - smoothstep(0.035 - aa, 0.035 + aa, shine)) * shine_mask * 0.85);
+		// burbujas
+		vec2 bc = floor(wp / 0.7);
+		float bh = hash21(bc + 3.3);
+		if (bh < 0.25) {
+			vec2 bp = wp - (bc + vec2(0.5)) * 0.7;
+			float br = 0.06 + bh * 0.2;
+			mud = mix(mud, ink_color.rgb, (1.0 - smoothstep(0.018 - aa, 0.018 + aa, abs(length(bp) - br))) * 0.8);
+		}
+		soil = mix(soil, mud, inside);
+		float ring = 1.0 - smoothstep(0.06 - aa, 0.06 + aa, abs(r_mud - mud_radius));
+		soil = mix(soil, ink_color.rgb, ring);
 	}
 
-	// Starting throw line ("LA RAYA") near South end so players see the shared launch zone
-	float raya_mask = (1.0 - smoothstep(0.04, 0.08, abs(wp.y - raya_z))) * step(abs(wp.x), 6.5);
-	soil = mix(soil, vec3(0.86, 0.78, 0.64), raya_mask * 0.55);
+	// "LA RAYA": línea de gis discontinua
+	float dash = step(0.45, fract(wp.x * 0.9));
+	float raya_mask = (1.0 - smoothstep(0.09 - aa, 0.09 + aa, abs(wp.y - raya_z))) * step(abs(wp.x), 6.5) * dash;
+	soil = mix(soil, vec3(0.99, 0.96, 0.90), raya_mask);
 
-	// Raised packed-dirt lip + crisp dark rim ring + deep shaded Pozo interior at dynamic pit_center
-	float lip_band = exp(-pow((r_pit - pit_radius * 1.04) / 0.22, 2.0));
-	soil = mix(soil, pit_lip_color.rgb, lip_band * 0.60);
-
-	float rim_ink = exp(-pow((r_pit - pit_radius) / 0.055, 2.0));
-	soil = mix(soil, vec3(0.18, 0.12, 0.09), rim_ink * 0.75);
-
-	if (r_pit < pit_radius) {
-		float depth_t = 1.0 - clamp(r_pit / pit_radius, 0.0, 1.0);
-		soil = mix(soil, pit_bottom_color.rgb, smoothstep(0.0, 0.82, depth_t) * 0.90);
+	// Pozo: bordo claro, contorno de tinta grueso y 3 tonos de profundidad (cel)
+	float pit_wob = sin(atan(wp.y - pit_center.y, wp.x - pit_center.x) * 7.0) * 0.03;
+	float rp = r_pit + pit_wob;
+	float lip = 1.0 - smoothstep(0.22 - aa, 0.22 + aa, abs(rp - pit_radius * 1.08));
+	soil = mix(soil, pit_lip_color.rgb, lip * 0.9);
+	if (rp < pit_radius) {
+		float t = rp / pit_radius;
+		vec3 pit_col = pit_wall_color.rgb;
+		pit_col = mix(pit_col, mix(pit_wall_color.rgb, pit_bottom_color.rgb, 0.5), step(t, 0.72));
+		pit_col = mix(pit_col, pit_bottom_color.rgb, step(t, 0.42));
+		soil = pit_col;
 	}
+	float rim_ink = 1.0 - smoothstep(0.07 - aa, 0.07 + aa, abs(rp - pit_radius));
+	soil = mix(soil, ink_color.rgb, rim_ink);
 
 	ALBEDO = soil;
 	ROUGHNESS = 1.0;
@@ -117,6 +180,6 @@ void fragment() {
 void light() {
 	float ndotl = dot(NORMAL, LIGHT);
 	float band = smoothstep(-0.05, 0.08, ndotl) * smoothstep(0.35, 0.65, ATTENUATION);
-	float shade = mix(0.68, 1.0, band);
+	float shade = mix(0.80, 1.0, band);
 	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * shade * 0.32;
 }

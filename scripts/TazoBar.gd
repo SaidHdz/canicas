@@ -38,6 +38,9 @@ class TazoChip extends Control:
 	var _cost_label: Label = null
 	var _time: float = 0.0
 	var _press_tween: Tween = null
+	var _art: Texture2D = null
+	var _cost: int = 0
+	var _material: String = ""
 
 	func _init(p_slot: int) -> void:
 		slot_idx = p_slot
@@ -45,13 +48,14 @@ class TazoChip extends Control:
 		size = Vector2(CHIP_SIZE, CHIP_SIZE)
 		pivot_offset = size * 0.5
 		mouse_filter = Control.MOUSE_FILTER_STOP
-		_name_label = _make_label(10, Vector2(0.0, 34.0))
-		_cost_label = _make_label(14, Vector2(0.0, 58.0))
+		_name_label = _make_label(15, Vector2(0.0, CHIP_SIZE - 24.0))
+		_cost_label = _make_label(18, Vector2(CHIP_SIZE * 0.5 - 6.0, -6.0))
+		_cost_label.size = Vector2(CHIP_SIZE * 0.5 + 10.0, 24.0)
 
 	func _make_label(font_size: int, pos: Vector2) -> Label:
 		var l := Label.new()
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		l.add_theme_font_override("font", PIXEL_FONT)
+		l.add_theme_font_override("font", UiKit.FONT)
 		l.add_theme_font_size_override("font_size", font_size)
 		l.add_theme_color_override("font_color", Color(1.0, 0.98, 0.92))
 		l.add_theme_color_override("font_outline_color", INK)
@@ -72,14 +76,15 @@ class TazoChip extends Control:
 		interactive = p_interactive
 		_name_label.text = TazoDB.get_display_name(p_id)
 		# Nombres largos (BARRICADA, TERREMOTO) bajan a 8 px para caber en el chip
-		_name_label.add_theme_font_size_override("font_size", 10 if _name_label.text.length() <= 8 else 8)
+		_name_label.add_theme_font_size_override("font_size", 15 if _name_label.text.length() <= 8 else 12)
 		# Palabras en 10 px (la fuente pixel es ancha); el costo numérico más grande
 		if used:
-			_set_cost_text("USADO", 10)
+			_set_cost_text("USADO", 14)
 		elif is_ready:
-			_set_cost_text("LISTO", 10)
+			_set_cost_text("LISTO", 15)
 		else:
-			_set_cost_text(str(TazoDB.get_cost(p_id)), 14)
+			_set_cost_text(str(_cost), 18)
+		_art = TazoIcons.get_texture(p_id, _material)
 		# Brillo completo solo si de verdad lo puedes tocar ahora
 		modulate.a = 1.0 if interactive and not used else 0.62
 		if became_ready:
@@ -122,22 +127,24 @@ class TazoChip extends Control:
 			accept_event()
 
 	func _draw() -> void:
-		var c := size * 0.5
-		var r := CHIP_SIZE * 0.5 - 6.0
-		# Sombra dura estilo cómic
-		draw_circle(c + Vector2(3.0, 5.0), r + 2.0, INK)
+		var c := size * 0.5 - Vector2(0.0, 6.0)
+		var r := CHIP_SIZE * 0.5 - 10.0
 		# Aro dorado pulsante cuando está listo (forma + movimiento, no solo color)
 		if is_ready and interactive and not used:
 			var glow := 4.0 + 2.0 * sin(_time * 7.0)
-			draw_circle(c, r + 2.0 + glow, GOLD)
-		var fill := accent if (is_ready and not used) else accent.lerp(Color(0.30, 0.29, 0.36), 0.62)
-		draw_circle(c, r, fill)
-		# Disco interior (look de tazo)
-		draw_circle(c, r * 0.62, fill.darkened(0.18))
+			draw_circle(c, r + 4.0 + glow, GOLD)
+			draw_arc(c, r + 4.0 + glow, 0.0, TAU, 48, INK, 3.0, true)
+		# El Tazo real (modelo 3D con su material)
+		if _art:
+			var side := r * 2.5
+			var tint := Color.WHITE if (is_ready and not used) else Color(0.55, 0.55, 0.62)
+			draw_texture_rect(_art, Rect2(c - Vector2(side, side) * 0.5, Vector2(side, side)), false, tint)
+		else:
+			draw_circle(c, r, accent)
 		# Aro de progreso de Adrenalina
 		if not is_ready and not used and progress > 0.0:
-			draw_arc(c, r - 4.0, -PI * 0.5, -PI * 0.5 + TAU * progress, 40, accent.lightened(0.25), 6.0, true)
-		draw_arc(c, r, 0.0, TAU, 48, INK, 4.0, true)
+			draw_arc(c, r + 3.0, -PI * 0.5, -PI * 0.5 + TAU * progress, 40, INK, 9.0, true)
+			draw_arc(c, r + 3.0, -PI * 0.5, -PI * 0.5 + TAU * progress, 40, GOLD, 5.0, true)
 
 
 var _chips: Array[TazoChip] = []
@@ -160,7 +167,7 @@ func _ready() -> void:
 
 	_meter_label = Label.new()
 	_meter_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_meter_label.add_theme_font_override("font", PIXEL_FONT)
+	_meter_label.add_theme_font_override("font", UiKit.FONT)
 	_meter_label.add_theme_font_size_override("font_size", 11)
 	_meter_label.add_theme_color_override("font_color", Color(1.0, 0.98, 0.92))
 	_meter_label.add_theme_color_override("font_outline_color", INK)
@@ -188,7 +195,9 @@ func refresh(viewer: Marble, interactive: bool, used_tazo_id: String) -> void:
 			continue
 		chip.visible = true
 		var id := String(viewer.deck[i])
-		var cost := TazoDB.get_cost(id)
+		var cost := viewer.tazo_cost(id)
+		chip._cost = cost
+		chip._material = "" if viewer.is_bot else GameConfig.get_tazo_material(id)
 		_costs.append(cost)
 		var can_use := viewer.can_afford_tazo(id) and viewer.is_tazo_usable(id) and not viewer.is_eliminated
 		chip.set_state(id, float(_adrenaline) / float(cost), can_use, id == used_tazo_id, interactive)
@@ -218,7 +227,7 @@ func _on_chip_tapped(chip: TazoChip) -> void:
 		tazo_denied.emit(chip.slot_idx, "ESPERA TU TURNO")
 	elif not chip.is_ready:
 		chip.shake()
-		var falta := TazoDB.get_cost(chip.tazo_id) - _adrenaline
+		var falta := chip._cost - _adrenaline
 		tazo_denied.emit(chip.slot_idx, "FALTAN %d" % falta if falta > 0 else "NO DISPONIBLE")
 	else:
 		chip._pop(1.12)

@@ -256,21 +256,41 @@ func get_ground_collision_mask() -> int:
 	return LAYER_MAIN if ghost_active else (LAYER_MAIN | LAYER_SOLID_OBSTACLES)
 
 
+## Stats de los Tazos del mazo (colección). Los bots juegan sin ellos.
+var tazo_cost_mods: Dictionary = {}
+var is_bot: bool = false
+var adrenaline_mult: float = 1.0
+var shot_power_mult: float = 1.0
+
+
+func apply_deck_mods(mods: Dictionary) -> void:
+	tazo_cost_mods = mods.get("costo", {})
+	adrenaline_mult = 1.0 + float(mods.get("carga", 0)) / 100.0
+	shot_power_mult = 1.0 + float(mods.get("fuerza", 0)) / 100.0
+	adrenaline = clampi(int(mods.get("arranque", 0)), 0, TazoDB.ADRENALINE_MAX)
+
+
+func tazo_cost(tazo_id: String) -> int:
+	return maxi(10, TazoDB.get_cost(tazo_id) - int(tazo_cost_mods.get(tazo_id, 0)))
+
+
 func add_adrenaline(amount: int) -> int:
 	var before := adrenaline
+	if amount > 0:
+		amount = int(round(float(amount) * adrenaline_mult))
 	adrenaline = clampi(adrenaline + amount, 0, TazoDB.ADRENALINE_MAX)
 	return adrenaline - before
 
 
 func can_afford_tazo(tazo_id: String) -> bool:
-	return adrenaline >= TazoDB.get_cost(tazo_id)
+	return adrenaline >= tazo_cost(tazo_id)
 
 
 ## Activa un Tazo para el tiro actual. Devuelve false si no se puede usar ahora.
 func activate_tazo(tazo_id: String) -> bool:
 	if is_eliminated or not can_afford_tazo(tazo_id) or not is_tazo_usable(tazo_id):
 		return false
-	adrenaline -= TazoDB.get_cost(tazo_id)
+	adrenaline -= tazo_cost(tazo_id)
 	match tazo_id:
 		"bombocha":
 			grant_bombocha()

@@ -5,6 +5,19 @@ const MARBLE_R := 0.58
 const SIM_DT := 0.038
 const SIM_STEPS := 96
 const WALL_BOUNCE := 0.81
+# Imperfección humana de la IA
+const AIM_SIGMA := 0.045      # rad, error normal de puntería
+const POWER_SIGMA := 0.08     # error relativo de fuerza
+const FUMBLE_CHANCE := 0.12   # tiros que "se le van"
+const FUMBLE_SIGMA := 0.13
+const BANK_PENALTY := 22.0    # castiga carambolas de barda: un humano rara vez las calcula
+
+
+static func _sum_weights(w: Array, n: int) -> float:
+	var t := 0.0
+	for i in range(n):
+		t += float(w[i])
+	return t
 
 
 static func _speed_to_reach_distance(dist: float) -> float:
@@ -26,18 +39,38 @@ static func compute_shot_velocity(
 
 	var candidates := _generate_candidate_velocities(shooter, start_xz, all_marbles, arena, is_opening_throw)
 
-	var best_vel := Vector2(0.0, -16.0)
-	var best_score := -999999.0
-
+	# Puntúa todos los candidatos y no siempre elige el mejor: un humano duda y se equivoca
+	var scored: Array = []
 	for cand_v in candidates:
-		var sc := _simulate_and_score(shooter, start_xz, cand_v, all_marbles, arena, is_opening_throw)
-		if sc > best_score:
-			best_score = sc
-			best_vel = cand_v
+		scored.append([_simulate_and_score(shooter, start_xz, cand_v, all_marbles, arena, is_opening_throw), cand_v])
+	scored.sort_custom(func(a, b): return a[0] > b[0])
 
-	# Subtle human-like touch variance so AI feels skillful & organic, not robotic
-	var final_dir := best_vel.normalized().rotated(randf_range(-0.028, 0.028))
-	var final_spd := best_vel.length() * randf_range(0.97, 1.03)
+	var best_vel := Vector2(0.0, -16.0)
+	if not scored.is_empty():
+		var best_score: float = scored[0][0]
+		var pool: Array = []
+		for item in scored:
+			if pool.size() >= 4 or float(item[0]) < best_score - 45.0:
+				break
+			pool.append(item)
+		var weights := [0.55, 0.25, 0.13, 0.07]
+		var roll := randf() * _sum_weights(weights, pool.size())
+		var pick := 0
+		for i in range(pool.size()):
+			roll -= weights[i]
+			if roll <= 0.0:
+				pick = i
+				break
+		best_vel = pool[pick][1]
+
+	# Pulso humano: error de ángulo y de fuerza; de vez en cuando un tiro se le va
+	var ang_sigma := AIM_SIGMA
+	var pow_sigma := POWER_SIGMA
+	if randf() < FUMBLE_CHANCE:
+		ang_sigma = FUMBLE_SIGMA
+		pow_sigma = POWER_SIGMA * 2.0
+	var final_dir := best_vel.normalized().rotated(clampf(randfn(0.0, ang_sigma), -0.35, 0.35))
+	var final_spd := best_vel.length() * clampf(1.0 + randfn(0.0, pow_sigma), 0.7, 1.3)
 	if is_opening_throw:
 		# Account for 0.78x throw scaling in Main._execute_launch_velocity + initial hop landing
 		final_spd = clampf(final_spd / 0.78, 10.5, 31.0)
@@ -245,6 +278,7 @@ static func _simulate_and_score(
 	var max_hit_speed := 0.0
 	var shooter_left_pit := shooter.has_left_pit_since_matona
 	var min_dist_to_pit := 999.0
+	var wall_hits := 0
 
 	for _step in range(SIM_STEPS):
 		var spd := vel.length()
@@ -255,6 +289,8 @@ static func _simulate_and_score(
 		pos += vel * SIM_DT
 
 		# Wall rebounds (WALL_BOUNCE matches Jolt 0.92 * 0.88)
+		if pos.x < -hw or pos.x > hw or pos.y < -hl or pos.y > hl:
+			wall_hits += 1
 		if pos.x < -hw:
 			pos.x = -hw
 			vel.x = absf(vel.x) * WALL_BOUNCE
@@ -369,7 +405,7 @@ static func _simulate_and_score(
 	var settled_in_pit := (final_dist_pit <= 0.68 and final_spd <= 4.2)
 	var carambola := (hit_rivals.size() >= 2)
 
-	var score := powerup_bonus
+	var score := powerup_bonus - float(wall_hits) * BANK_PENALTY
 
 	if sim_is_matona and not is_opening_throw:
 		# Matona AI: NEVER drown in the Pozo! Hunt 1HP rivals & Carambolas!

@@ -124,3 +124,40 @@ static func random_deck() -> Array:
 	var ids: Array = TAZOS.keys()
 	ids.shuffle()
 	return ids.slice(0, 3)
+
+
+# ---------------------------------------------------------------- Stats de cada copia (colección)
+
+## Stats extra al azar. Cada material da tantos como su "substats" (Plástico 0 … Peluche 3).
+## Valores [mín, máx] para Metal; Holográfico y Peluche suben el rango.
+const STAT_TYPES := {
+	"costo": {"label": "-%d COSTO", "range": [4, 8]},          # este Tazo cuesta menos Adrenalina
+	"carga": {"label": "+%d%% ADRENALINA", "range": [5, 10]},  # ganas más Adrenalina (todo el mazo)
+	"fuerza": {"label": "+%d%% FUERZA", "range": [2, 4]},      # tus tiros salen más fuertes
+	"arranque": {"label": "EMPIEZAS +%d", "range": [6, 12]},   # Adrenalina al empezar la partida
+}
+
+
+static func material_rank(material_id: String) -> int:
+	return maxi(0, MATERIAL_ORDER.find(material_id))
+
+
+static func roll_stats(material_id: String) -> Array:
+	var n := int(MATERIALS.get(material_id, MATERIALS["plastico"])["substats"])
+	var types: Array = STAT_TYPES.keys()
+	types.shuffle()
+	var tier_bonus := 1.0 + 0.35 * float(maxi(0, material_rank(material_id) - 1))
+	var out: Array = []
+	for i in range(mini(n, types.size())):
+		var t := String(types[i])
+		var r: Array = STAT_TYPES[t]["range"]
+		var v := int(round(randf_range(float(r[0]), float(r[1])) * tier_bonus))
+		out.append({"type": t, "value": v})
+	return out
+
+
+static func stat_text(stat: Dictionary) -> String:
+	var t := String(stat.get("type", ""))
+	if not STAT_TYPES.has(t):
+		return ""
+	return String(STAT_TYPES[t]["label"]) % int(stat.get("value", 0))
