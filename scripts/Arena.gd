@@ -311,6 +311,8 @@ func _spawn_rock(xz: Vector2) -> void:
 	body.rotation.y = randf_range(0.0, TAU)
 	body.set_meta("obstacle_type", "rock")
 	body.physics_material_override = _phys_rock
+	body.collision_layer = Marble.LAYER_SOLID_OBSTACLES # Canica Fantasma los atraviesa
+	body.collision_mask = 0
 
 	var r_rad := randf_range(0.82, 1.16)
 	obstacle_descriptors.append({
@@ -343,6 +345,8 @@ func _spawn_brake_bag(xz: Vector2) -> void:
 	body.rotation.y = randf_range(-0.85, 0.85)
 	body.set_meta("obstacle_type", "brake")
 	body.physics_material_override = _phys_brake
+	body.collision_layer = Marble.LAYER_SOLID_OBSTACLES
+	body.collision_mask = 0
 
 	var bag_size := Vector3(randf_range(1.8, 2.5), 0.78, randf_range(1.05, 1.35))
 	obstacle_descriptors.append({

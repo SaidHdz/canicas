@@ -12,6 +12,13 @@ const ROLLING_DECEL := 3.5
 const MUD_EXTRA_DECEL := 16.5
 const AIR_GRAVITY := 32.0
 
+## Capas físicas: 1 = paredes, canicas y corcholatas; 4 = obstáculos sólidos (piedras, costales).
+## Canica Fantasma quita la capa 4 de su máscara para atravesarlos.
+const LAYER_MAIN := 1
+const LAYER_SOLID_OBSTACLES := 4
+const MAGNET_RADIUS := 3.8
+const MAGNET_PULL := 15.0
+
 const STYLES_SHADER := preload("res://assets/shaders/marble_styles.gdshader")
 const RUBY_SHADER := preload("res://assets/shaders/ruby_gem_marble.gdshader")
 const OUTLINE_SHADER := preload("res://assets/shaders/toon_outline.gdshader")
@@ -73,6 +80,14 @@ var has_lightning: bool = false
 var lightning_turns_left: int = 0
 var stun_turns: int = 0
 var bombocha_turns_left: int = 0
+# Tazos
+var deck: Array = []
+var adrenaline: int = 0
+var brake_armed: bool = false
+var magnet_active: bool = false
+var ghost_active: bool = false
+var _tazo_ring: MeshInstance3D = null
+var _tazo_ring_mat: StandardMaterial3D = null
 var _size_mult: float = 1.0
 var _damage_immunity_timer: float = 0.0
 var prev_velocity: Vector3 = Vector3.ZERO
@@ -191,6 +206,22 @@ func _build_status_visuals() -> void:
 	_lightning_ring.material_override = l_mat
 	visual.add_child(_lightning_ring)
 
+	# Anillo de color del Tazo armado (Freno / Imán / Fantasma)
+	_tazo_ring = MeshInstance3D.new()
+	_tazo_ring.name = "TazoRing"
+	var t_torus := TorusMesh.new()
+	t_torus.inner_radius = 0.92
+	t_torus.outer_radius = 1.02
+	t_torus.rings = 24
+	t_torus.ring_segments = 6
+	_tazo_ring.mesh = t_torus
+	_tazo_ring.position.y = -0.42
+	_tazo_ring.visible = false
+	_tazo_ring_mat = StandardMaterial3D.new()
+	_tazo_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_tazo_ring.material_override = _tazo_ring_mat
+	visual.add_child(_tazo_ring)
+
 	# 3 orbiting yellow dizzy stars when stunned by Rayo
 	_stun_stars_pivot = Node3D.new()
 	_stun_stars_pivot.name = "StunStars"
@@ -212,6 +243,93 @@ func _build_status_visuals() -> void:
 		star.position = Vector3(cos(ang) * 0.62, 0.0, sin(ang) * 0.62)
 		_stun_stars_pivot.add_child(star)
 	visual.add_child(_stun_stars_pivot)
+
+
+func get_ground_collision_mask() -> int:
+	return LAYER_MAIN if ghost_active else (LAYER_MAIN | LAYER_SOLID_OBSTACLES)
+
+
+func add_adrenaline(amount: int) -> int:
+	var before := adrenaline
+	adrenaline = clampi(adrenaline + amount, 0, TazoDB.ADRENALINE_MAX)
+	return adrenaline - before
+
+
+func can_afford_tazo(tazo_id: String) -> bool:
+	return adrenaline >= TazoDB.get_cost(tazo_id)
+
+
+## Activa un Tazo para el tiro actual. Devuelve false si no se puede usar ahora.
+func activate_tazo(tazo_id: String) -> bool:
+	if is_eliminated or not can_afford_tazo(tazo_id) or not is_tazo_usable(tazo_id):
+		return false
+	adrenaline -= TazoDB.get_cost(tazo_id)
+	match tazo_id:
+		"bombocha":
+			grant_bombocha()
+		"rayo":
+			grant_lightning()
+		"freno":
+			brake_armed = true
+		"iman":
+			magnet_active = true
+		"fantasma":
+			set_ghost(true)
+	_refresh_tazo_ring()
+	return true
+
+
+## Reglas de cuándo un Tazo tiene sentido (evita gastar Adrenalina en algo inútil).
+func is_tazo_usable(tazo_id: String) -> bool:
+	match tazo_id:
+		"bombocha":
+			return bombocha_turns_left <= 0
+		"rayo":
+			return not has_lightning
+		"freno":
+			return not brake_armed
+		"iman":
+			# Una Matona atraída al hoyo se ahogaría: no se permite
+			return not magnet_active and not is_matona
+		"fantasma":
+			return not ghost_active
+	return false
+
+
+func set_ghost(on: bool) -> void:
+	ghost_active = on
+	if collision_mask != 0 and not _bypassing_outer_walls:
+		collision_mask = get_ground_collision_mask()
+	if sphere_mesh:
+		sphere_mesh.transparency = 0.5 if on else 0.0
+	_refresh_tazo_ring()
+
+
+## Freno de Mano: se clava en seco. Devuelve true si se usó.
+func use_hand_brake() -> bool:
+	if not brake_armed or is_eliminated:
+		return false
+	brake_armed = false
+	linear_velocity = Vector3.ZERO
+	prev_velocity = Vector3.ZERO
+	_refresh_tazo_ring()
+	play_elastic_squash(1.0)
+	return true
+
+
+func _refresh_tazo_ring() -> void:
+	if not _tazo_ring:
+		return
+	var id := ""
+	if ghost_active:
+		id = "fantasma"
+	elif magnet_active:
+		id = "iman"
+	elif brake_armed:
+		id = "freno"
+	_tazo_ring.visible = id != "" and not is_eliminated
+	if id != "":
+		_tazo_ring_mat.albedo_color = TazoDB.get_color(id)
 
 
 func get_effective_radius() -> float:
@@ -268,6 +386,10 @@ func on_owner_turn_finished() -> void:
 		lightning_turns_left -= 1
 		if lightning_turns_left <= 0:
 			has_lightning = false
+	# Freno e Imán duran un tiro. Fantasma lo apaga Main (necesita sacar la canica de obstáculos antes).
+	brake_armed = false
+	magnet_active = false
+	_refresh_tazo_ring()
 	if is_inside_tree():
 		_update_visual_state(size_changed)
 
@@ -507,8 +629,8 @@ func _physics_process(delta: float) -> void:
 	if _bypassing_outer_walls:
 		if absf(xz.x) < (_arena_half_w - eff_r * 1.15) and absf(xz.y) < (_arena_half_l - eff_r * 1.15):
 			_bypassing_outer_walls = false
-			collision_layer = 1
-			collision_mask = 1
+			collision_layer = LAYER_MAIN
+			collision_mask = get_ground_collision_mask()
 
 	var ground_y := 0.0
 	if not _bypassing_outer_walls:
@@ -522,8 +644,8 @@ func _physics_process(delta: float) -> void:
 			_hop_y = 0.0
 			if _bypassing_outer_walls:
 				_bypassing_outer_walls = false
-				collision_layer = 1
-				collision_mask = 1
+				collision_layer = LAYER_MAIN
+				collision_mask = get_ground_collision_mask()
 			if impact_vy > 2.4:
 				_vel_y = impact_vy * 0.36
 				play_impact_squash(Vector3(0.0, 0.0, 1.0), clampf(impact_vy / 14.0, 0.2, 0.85))
@@ -555,6 +677,12 @@ func _physics_process(delta: float) -> void:
 				_vel_y = clampf(radial_out_speed * 0.22, 1.3, 3.1)
 
 		_was_inside_pit = inside_pit
+
+		# Imán de Pozo: tirón hacia el hoyo cuando pasas cerca (no si eres Matona)
+		if magnet_active and not is_matona and r > pit_radius * 0.5 and r < MAGNET_RADIUS:
+			var to_pit := -rel_pit / r
+			var pull := MAGNET_PULL * (1.0 - r / MAGNET_RADIUS) + 3.0
+			linear_velocity += Vector3(to_pit.x, 0.0, to_pit.y) * (pull * delta)
 
 		# Extra heavy braking when rolling through the Mud patch!
 		var decel := ROLLING_DECEL
@@ -744,6 +872,8 @@ func launch_smash_ko(fly_horiz_dir: Vector3, on_sky_explode: Callable = Callable
 		_lightning_ring.visible = false
 	if _stun_stars_pivot:
 		_stun_stars_pivot.visible = false
+	if _tazo_ring:
+		_tazo_ring.visible = false
 	if _shadow_disc:
 		_shadow_disc.visible = false
 

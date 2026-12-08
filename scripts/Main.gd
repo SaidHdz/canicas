@@ -48,6 +48,8 @@ var _dust_cooldown_usec: Dictionary = {}
 var _active_ko_flights: int = 0
 var _round_won_marbles: int = 0
 var _turns_until_powerup: int = 2
+var _tazo_used_this_turn: bool = false
+var _used_tazo_id: String = ""
 
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var camera: Camera3D = $CameraRig/PitchPivot/Camera3D
@@ -83,6 +85,7 @@ func _ready() -> void:
 		modal_menu_button.pressed.connect(_on_menu_pressed)
 	if floating_hud:
 		floating_hud.pause_pressed.connect(_on_pause_pressed)
+		floating_hud.tazo_pressed.connect(_on_tazo_pressed)
 	if resume_button:
 		resume_button.pressed.connect(_on_resume_pressed)
 	if pause_restart_button:
@@ -156,6 +159,8 @@ func start_round(skip_opening: bool = false, randomize_map: bool = false) -> voi
 	_active_ko_flights = 0
 	_round_won_marbles = 0
 	_turns_until_powerup = 2
+	_tazo_used_this_turn = false
+	_used_tazo_id = ""
 	if floating_hud:
 		floating_hud.update_bank_display(GameConfig.marbles_bank)
 
@@ -221,6 +226,8 @@ func start_round(skip_opening: bool = false, randomize_map: bool = false) -> voi
 		marble.marble_collided.connect(_on_marble_collided)
 		marble.marble_impact.connect(_on_marble_impact)
 		marble.marble_landed.connect(_on_marble_landed)
+		# Humanos usan su mazo guardado; los bots reciben un mazo al azar cada partida
+		marble.deck = TazoDB.random_deck() if GameConfig.is_slot_ai(i) else GameConfig.get_player_deck(i)
 		marbles.append(marble)
 
 		if skip_opening:
@@ -271,6 +278,7 @@ func _begin_aiming_for_current_player() -> void:
 
 
 func _start_ai_turn() -> void:
+	_ai_maybe_use_tazo()
 	_ai_thinking = true
 	_ai_timer = 0.0
 	_ai_windup_duration = 0.68
@@ -290,6 +298,11 @@ func _is_current_turn_human() -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Freno de Mano: tocar la pantalla mientras tu canica rueda la clava en seco
+	if state == GameState.MOVING and event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		if _is_current_turn_human() and is_instance_valid(active_marble) and active_marble.brake_armed:
+			_trigger_hand_brake()
+		return
 	if state != GameState.AIMING:
 		return
 	if not _is_current_turn_human():
@@ -302,6 +315,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:
+			# Los toques sobre botones del HUD (Tazos, pausa) no inician un tiro
+			if not is_dragging and floating_hud and floating_hud.is_screen_point_on_controls(touch.position):
+				return
 			if not is_dragging:
 				is_dragging = true
 				_active_touch_index = touch.index
@@ -577,6 +593,7 @@ func _on_hole_marble_captured(captured: Marble) -> void:
 	captured.is_matona = true
 	if state == GameState.MOVING and captured == active_marble:
 		captured_hole_this_turn = true
+		_award_adrenaline(captured, TazoDB.ADR_HOLE)
 
 	if juice:
 		juice.spawn_impact_vfx(hole.global_position, 0.90, Color(1.0, 0.78, 0.18), false)
@@ -708,6 +725,7 @@ func _handle_obstacle_impact(marble: Marble, obs: Node3D, contact_pos: Vector3, 
 			vis.scale = Vector3(1.32, 0.78, 1.32)
 			tw.tween_property(vis, "scale", Vector3.ONE, 0.20).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
+		_award_adrenaline(marble, TazoDB.ADR_CORCHOLATA)
 		if juice:
 			juice.play_bumper_sfx(0.95)
 			juice.spawn_impact_vfx(contact_pos, 0.88, Color(1.0, 0.78, 0.18), false)
@@ -776,8 +794,10 @@ func _on_marble_impact(marble: Marble, other: Node, contact_pos: Vector3, impact
 				if not rival.is_eliminated and rival not in _rivals_hit_this_shot:
 					is_first_contact_with_rival = true
 					_rivals_hit_this_shot.append(rival)
+					_award_adrenaline(active_marble, TazoDB.ADR_RIVAL_HIT)
 					if _rivals_hit_this_shot.size() == 2 and not _used_carambola_bonus:
 						just_triggered_carambola = true
+						_award_adrenaline(active_marble, TazoDB.ADR_CARAMBOLA)
 
 		# Check 2-Life Matona Attack (1st hit breaks Shield, 2nd hit = KO!) – only on FIRST contact this shot
 		var matona_attack := (
@@ -798,9 +818,11 @@ func _on_marble_impact(marble: Marble, other: Node, contact_pos: Vector3, impact
 				if victim.has_shield:
 					victim.break_shield()
 					did_shield_break = true
+					_award_adrenaline(active_marble, TazoDB.ADR_SHIELD_BREAK)
 				else:
 					did_lethal_ko = true
 					ko_victim = victim
+					_award_adrenaline(active_marble, TazoDB.ADR_KO)
 					if victim not in eliminated_this_turn:
 						eliminated_this_turn.append(victim)
 					blast_dir = (victim.global_position - active_marble.global_position)
@@ -969,6 +991,8 @@ func _resolve_turn() -> void:
 		return
 
 	if is_instance_valid(active_marble):
+		if active_marble.ghost_active:
+			_end_ghost(active_marble)
 		active_marble.on_owner_turn_finished()
 
 	# Always 1 shot per turn; ONLY grant +1 extra shot if landing a CARAMBOLA (2+ distinct rivals hit)
@@ -980,6 +1004,8 @@ func _resolve_turn() -> void:
 
 	if not keep_turn:
 		_used_carambola_bonus = false
+		_tazo_used_this_turn = false
+		_used_tazo_id = ""
 		_advance_to_next_alive_player()
 
 	_tick_and_spawn_powerups()
@@ -1175,3 +1201,121 @@ func _update_hud() -> void:
 	if floating_hud:
 		floating_hud.update_hud_state(active_marble, marbles)
 		floating_hud.update_bank_display(GameConfig.marbles_bank)
+		var viewer := _get_tazo_viewer()
+		floating_hud.update_tazo_bar(viewer, _can_use_tazos_now(viewer), _used_tazo_id if viewer == active_marble else "")
+
+
+# ---------------------------------------------------------------- Tazos
+
+## De quién se muestran los Tazos: contra la IA siempre J1; en local, el jugador en turno.
+func _get_tazo_viewer() -> Marble:
+	if GameConfig.game_mode == GameConfig.GameMode.VS_AI or not ai_enabled:
+		if not marbles.is_empty() and is_instance_valid(marbles[0]):
+			return marbles[0]
+		return null
+	return active_marble if is_instance_valid(active_marble) else null
+
+
+func _can_use_tazos_now(viewer: Marble) -> bool:
+	return (
+		state == GameState.AIMING
+		and not is_opening_phase
+		and not _tazo_used_this_turn
+		and not _ai_thinking
+		and _is_current_turn_human()
+		and viewer != null
+		and viewer == active_marble
+		and not viewer.is_eliminated
+	)
+
+
+func _on_tazo_pressed(slot_idx: int) -> void:
+	var viewer := _get_tazo_viewer()
+	if not _can_use_tazos_now(viewer) or is_dragging:
+		return
+	if slot_idx < 0 or slot_idx >= viewer.deck.size():
+		return
+	_activate_tazo(viewer, String(viewer.deck[slot_idx]))
+
+
+func _activate_tazo(m: Marble, tazo_id: String) -> bool:
+	if not m.activate_tazo(tazo_id):
+		return false
+	_tazo_used_this_turn = true
+	_used_tazo_id = tazo_id
+	var col := TazoDB.get_color(tazo_id)
+	if juice and camera:
+		var sp := camera.unproject_position(m.global_position + Vector3(0.0, 1.3, 0.0))
+		juice.spawn_callout(hud, sp, "¡%s!" % TazoDB.get_display_name(tazo_id), col)
+		juice.spawn_impact_vfx(m.global_position, 0.8, col, false)
+		juice.play_bumper_sfx(0.7)
+		juice.haptic(20)
+	if camera_rig and tazo_id == "bombocha":
+		camera_rig.shake_tier(CameraRig.ShakeTier.SMALL)
+	_update_hud()
+	return true
+
+
+func _award_adrenaline(m: Marble, amount: int) -> void:
+	if is_opening_phase or not is_instance_valid(m) or m != active_marble or m.is_eliminated:
+		return
+	if m.add_adrenaline(amount) > 0:
+		_update_hud()
+		if floating_hud and m == _get_tazo_viewer():
+			floating_hud.pulse_adrenaline()
+
+
+func _trigger_hand_brake() -> void:
+	if not active_marble.use_hand_brake():
+		return
+	if juice:
+		juice.spawn_dust_puff(active_marble.global_position, Vector3.ZERO, 1.0)
+		juice.play_bounce_sfx(0.8, 0.6, -2.0)
+		juice.haptic(40)
+		if camera:
+			var sp := camera.unproject_position(active_marble.global_position + Vector3(0.0, 1.2, 0.0))
+			juice.spawn_callout(hud, sp, "¡FRENO DE MANO!", TazoDB.get_color("freno"))
+	if camera_rig:
+		camera_rig.shake_tier(CameraRig.ShakeTier.SMALL)
+	_update_hud()
+
+
+## Apaga Fantasma y, si la canica quedó encima de una piedra o costal, la empuja fuera
+## antes de reactivar la colisión (evita que Jolt la escupa de golpe).
+func _end_ghost(m: Marble) -> void:
+	var xz := Vector2(m.global_position.x, m.global_position.z)
+	var eff_r := m.get_effective_radius()
+	for _pass in range(3):
+		for obs in arena.obstacle_descriptors:
+			var t := String(obs.get("type", ""))
+			if t != "rock" and t != "brake":
+				continue
+			var opos: Vector2 = obs["pos"]
+			var min_d := float(obs["radius"]) + eff_r + 0.06
+			var d := xz - opos
+			if d.length() < min_d:
+				var dir := d.normalized() if d.length_squared() > 0.0001 else Vector2(0.0, 1.0)
+				xz = opos + dir * min_d
+	xz.x = clampf(xz.x, -arena.half_width + eff_r, arena.half_width - eff_r)
+	xz.y = clampf(xz.y, -arena.half_length + eff_r, arena.half_length - eff_r)
+	m.global_position = Vector3(xz.x, m.global_position.y, xz.y)
+	m.set_ghost(false)
+
+
+## La IA gasta Adrenalina con un criterio simple (Freno no lo usa: requiere reflejos).
+func _ai_maybe_use_tazo() -> void:
+	if is_opening_phase or _tazo_used_this_turn or not is_instance_valid(active_marble):
+		return
+	var options: Array = []
+	for id in active_marble.deck:
+		var tid := String(id)
+		if tid == "freno":
+			continue
+		if active_marble.can_afford_tazo(tid) and active_marble.is_tazo_usable(tid):
+			options.append(tid)
+	if options.is_empty() or randf() > 0.65:
+		return
+	var pick := String(options.pick_random())
+	if active_marble.is_matona and "bombocha" in options:
+		pick = "bombocha" # La Matona aprovecha el tamaño para arrasar
+	_activate_tazo(active_marble, pick)

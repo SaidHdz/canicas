@@ -2,6 +2,7 @@ extends MarginContainer
 class_name FloatingHud
 
 signal pause_pressed
+signal tazo_pressed(slot_idx: int)
 
 const PIXEL_FONT := preload("res://assets/fonts/PressStart2P-Regular.ttf")
 
@@ -143,6 +144,9 @@ var _bag_icon: TextureRect = null
 var _bank_label: Label = null
 var _pause_btn: Button = null
 var _bag_tween: Tween = null
+var _tazo_bar: TazoBar = null
+var _toast: Label = null
+var _toast_tween: Tween = null
 
 
 func _ready() -> void:
@@ -252,6 +256,41 @@ func _ready() -> void:
 	_pause_btn.button_up.connect(_on_pause_btn_up)
 	_pause_btn.pressed.connect(func() -> void: pause_pressed.emit())
 
+	# Barra de Tazos: abajo al centro, entre las tarjetas de esquina (zona del pulgar)
+	_tazo_bar = TazoBar.new()
+	_root_layer.add_child(_tazo_bar)
+	_tazo_bar.anchor_left = 0.5
+	_tazo_bar.anchor_right = 0.5
+	_tazo_bar.anchor_top = 1.0
+	_tazo_bar.anchor_bottom = 1.0
+	_tazo_bar.offset_left = -TazoBar.BAR_W * 0.5
+	_tazo_bar.offset_right = TazoBar.BAR_W * 0.5
+	_tazo_bar.offset_top = -TazoBar.BAR_H
+	_tazo_bar.offset_bottom = 0.0
+	_tazo_bar.visible = false
+	_tazo_bar.tazo_pressed.connect(func(idx: int) -> void: tazo_pressed.emit(idx))
+	_tazo_bar.tazo_denied.connect(_on_tazo_denied)
+
+	# Aviso corto encima de la barra (por qué no se puede usar un Tazo)
+	_toast = Label.new()
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast.add_theme_font_override("font", PIXEL_FONT)
+	_toast.add_theme_font_size_override("font_size", 14)
+	_toast.add_theme_color_override("font_color", Color(1.0, 0.92, 0.40))
+	_toast.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.08, 1.0))
+	_toast.add_theme_constant_override("outline_size", 8)
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_root_layer.add_child(_toast)
+	_toast.anchor_left = 0.5
+	_toast.anchor_right = 0.5
+	_toast.anchor_top = 1.0
+	_toast.anchor_bottom = 1.0
+	_toast.offset_left = -200.0
+	_toast.offset_right = 200.0
+	_toast.offset_top = -TazoBar.BAR_H - 40.0
+	_toast.offset_bottom = -TazoBar.BAR_H - 12.0
+	_toast.modulate.a = 0.0
+
 	if not GameConfig.marbles_bank_changed.is_connected(update_bank_display):
 		GameConfig.marbles_bank_changed.connect(update_bank_display)
 
@@ -313,3 +352,34 @@ func pulse_bag() -> void:
 	_bag_icon.scale = Vector2(1.36, 1.36)
 	_bag_tween = create_tween()
 	_bag_tween.tween_property(_bag_icon, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+func update_tazo_bar(viewer: Marble, interactive: bool, used_tazo_id: String) -> void:
+	if _tazo_bar:
+		_tazo_bar.refresh(viewer, interactive, used_tazo_id)
+
+
+func pulse_adrenaline() -> void:
+	if _tazo_bar:
+		_tazo_bar.pulse()
+
+
+## true si el punto toca un control del HUD (Tazos o pausa) y no debe iniciar un tiro.
+func is_screen_point_on_controls(screen_pos: Vector2) -> bool:
+	if _tazo_bar and _tazo_bar.is_point_on_chip(screen_pos):
+		return true
+	if _pause_btn and _pause_btn.get_global_rect().has_point(screen_pos):
+		return true
+	return false
+
+
+func _on_tazo_denied(_slot_idx: int, reason: String) -> void:
+	if not _toast:
+		return
+	_toast.text = reason
+	if _toast_tween and _toast_tween.is_valid():
+		_toast_tween.kill()
+	_toast.modulate.a = 1.0
+	_toast_tween = create_tween()
+	_toast_tween.tween_interval(0.9)
+	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.25)

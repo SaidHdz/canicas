@@ -58,6 +58,9 @@ func load_economy() -> void:
 			players[i]["style_id"] = style_id
 		var color_idx := int(cfg.get_value(section, "color_index", players[i]["color_index"]))
 		_apply_color_preset(i, color_idx)
+		var deck: Array = cfg.get_value(section, "deck", players[i]["deck"])
+		if _is_valid_deck(deck):
+			players[i]["deck"] = deck.duplicate()
 	_sync_control_types()
 
 
@@ -70,7 +73,29 @@ func save_economy() -> void:
 		var section := "slot_%d" % i
 		cfg.set_value(section, "style_id", players[i]["style_id"])
 		cfg.set_value(section, "color_index", players[i]["color_index"])
+		cfg.set_value(section, "deck", players[i]["deck"])
 	cfg.save(SAVE_PATH)
+
+
+func _is_valid_deck(deck: Array) -> bool:
+	if deck.size() != 3:
+		return false
+	for id in deck:
+		if not TazoDB.exists(String(id)):
+			return false
+	return true
+
+
+func get_player_deck(slot_idx: int) -> Array:
+	var deck: Array = get_player_config(slot_idx).get("deck", TazoDB.DEFAULT_DECK)
+	return deck.duplicate() if _is_valid_deck(deck) else TazoDB.DEFAULT_DECK.duplicate()
+
+
+func set_player_deck(slot_idx: int, deck: Array) -> void:
+	if slot_idx < 0 or slot_idx >= players.size() or not _is_valid_deck(deck):
+		return
+	players[slot_idx]["deck"] = deck.duplicate()
+	save_economy()
 
 
 func _is_valid_style(style_id: String) -> bool:
@@ -177,6 +202,7 @@ func reset_default_players() -> void:
 			"color_index": default_colors[i],
 			"primary_color": preset["primary"],
 			"secondary_color": preset["secondary"],
+			"deck": TazoDB.DEFAULT_DECK.duplicate(),
 		})
 	_sync_control_types()
 
