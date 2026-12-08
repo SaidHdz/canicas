@@ -80,7 +80,8 @@ class TazoChip extends Control:
 			_set_cost_text("LISTO", 10)
 		else:
 			_set_cost_text(str(TazoDB.get_cost(p_id)), 14)
-		modulate.a = 1.0 if (interactive or is_ready) and not used else 0.62
+		# Brillo completo solo si de verdad lo puedes tocar ahora
+		modulate.a = 1.0 if interactive and not used else 0.62
 		if became_ready:
 			_pop(1.18)
 		queue_redraw()

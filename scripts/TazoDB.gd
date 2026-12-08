@@ -74,6 +74,29 @@ const TAZOS := {
 
 const DEFAULT_DECK := ["bombocha", "rayo", "freno"]
 
+## Materiales = rareza (de menor a mayor). Cada uno define cuántos substats extra tendrá (P2).
+const MATERIALS := {
+	"plastico": {"name": "PLASTICO", "rarity": "BASICO", "mode": 0, "substats": 0},
+	"metal": {"name": "METAL", "rarity": "NORMAL", "mode": 1, "substats": 1},
+	"peluche": {"name": "PELUCHE", "rarity": "RARO", "mode": 2, "substats": 2},
+	"cromado": {"name": "CROMADO", "rarity": "EPICO", "mode": 3, "substats": 3},
+}
+
+## Material provisional por Tazo hasta que exista la colección con rarezas (P2).
+const _DEFAULT_MATERIAL := {
+	"bombocha": "peluche", "rayo": "cromado", "freno": "metal", "iman": "metal",
+	"fantasma": "plastico", "onda": "cromado", "dividido": "plastico", "barricada": "metal",
+	"puas": "peluche", "terremoto": "plastico", "trueque": "peluche",
+}
+
+
+static func get_default_material(id: String) -> String:
+	return String(_DEFAULT_MATERIAL.get(id, "plastico"))
+
+
+static func get_material_mode(material_id: String) -> int:
+	return int(MATERIALS.get(material_id, MATERIALS["plastico"])["mode"])
+
 
 static func exists(id: String) -> bool:
 	return TAZOS.has(id)

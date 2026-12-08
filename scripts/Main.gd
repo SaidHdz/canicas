@@ -1319,6 +1319,12 @@ func _activate_tazo(m: Marble, tazo_id: String) -> bool:
 			_trigger_terremoto(m)
 	_tazo_used_this_turn = true
 	_used_tazo_id = tazo_id
+	# El Tazo 3D brinca sobre la canica y se mete en ella
+	var t3d := Tazo3D.new()
+	t3d.setup(tazo_id)
+	add_child(t3d)
+	t3d.global_position = m.global_position + Vector3(0.0, 1.4, 0.0)
+	t3d.play_activation(m, 1.35)
 	var col := TazoDB.get_color(tazo_id)
 	if juice and camera:
 		var sp := camera.unproject_position(m.global_position + Vector3(0.0, 1.3, 0.0))
