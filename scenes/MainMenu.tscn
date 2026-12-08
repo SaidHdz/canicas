@@ -1,0 +1,274 @@
+[gd_scene format=3 uid="uid://main_menu_01"]
+
+[ext_resource type="Script" path="res://scripts/MainMenu.gd" id="1_menu"]
+[ext_resource type="Texture2D" path="res://assets/textures/grid_512x512/grid_black_512x512.png" id="2_bg"]
+[ext_resource type="Theme" path="res://assets/ui/pixel_theme.tres" id="3_theme"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_bag.png" id="4_bag"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_mode.png" id="5_mode"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_players.png" id="6_players"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_prev.png" id="7_prev"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_next.png" id="8_next"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_fire.png" id="9_fire"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_play.png" id="10_play"]
+
+[sub_resource type="Environment" id="Environment_menu"]
+background_mode = 1
+background_color = Color(0.14, 0.13, 0.19, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.92, 0.90, 0.88, 1)
+ambient_light_energy = 0.56
+tonemap_mode = 2
+glow_enabled = false
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_menu_bg"]
+size = Vector2(80, 80)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_menu_bg"]
+albedo_color = Color(0.24, 0.23, 0.30, 1)
+albedo_texture = ExtResource("2_bg")
+roughness = 0.98
+uv1_scale = Vector3(22, 22, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_pedestal"]
+top_radius = 1.35
+bottom_radius = 1.55
+height = 0.26
+radial_segments = 32
+
+[node name="MainMenu" type="Node3D"]
+script = ExtResource("1_menu")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_menu")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 10, 0)
+light_color = Color(1, 0.97, 0.92, 1)
+light_energy = 1.02
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.906308, 0.422618, 0, -0.422618, 0.906308, 0, 3.65, 7.6)
+keep_aspect = 0
+fov = 34.0
+
+[node name="BackgroundFloor" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, -6)
+mesh = SubResource("PlaneMesh_menu_bg")
+surface_material_override/0 = SubResource("StandardMaterial3D_menu_bg")
+
+[node name="ShowcasePivot" type="Node3D" parent="."]
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, 0, 1.18, 0)
+
+[node name="PedestalMesh" type="MeshInstance3D" parent="ShowcasePivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.05, 0)
+mesh = SubResource("CylinderMesh_pedestal")
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="HeaderPanel" type="PanelContainer" parent="UI"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 14.0
+offset_top = 50.0
+offset_right = -14.0
+offset_bottom = 154.0
+grow_horizontal = 2
+theme = ExtResource("3_theme")
+
+[node name="HeaderRow" type="HBoxContainer" parent="UI/HeaderPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="VBox" type="VBoxContainer" parent="UI/HeaderPanel/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="UI/HeaderPanel/HeaderRow/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.36, 1)
+theme_override_font_sizes/font_size = 24
+text = "CANICAS 3D"
+
+[node name="SubtitleLabel" type="Label" parent="UI/HeaderPanel/HeaderRow/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.92, 1, 1)
+theme_override_font_sizes/font_size = 11
+text = "ELIGE Y PERSONALIZA"
+
+[node name="BagPill" type="HBoxContainer" parent="UI/HeaderPanel/HeaderRow"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 6
+alignment = 2
+
+[node name="BagTex" type="TextureRect" parent="UI/HeaderPanel/HeaderRow/BagPill"]
+texture_filter = 2
+custom_minimum_size = Vector2(52, 52)
+layout_mode = 2
+texture = ExtResource("4_bag")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BagCount" type="Label" parent="UI/HeaderPanel/HeaderRow/BagPill"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "x12"
+
+[node name="BottomPanel" type="PanelContainer" parent="UI"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 14.0
+offset_top = -640.0
+offset_right = -14.0
+offset_bottom = -28.0
+grow_horizontal = 2
+grow_vertical = 0
+theme = ExtResource("3_theme")
+
+[node name="Margin" type="MarginContainer" parent="UI/BottomPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 4
+theme_override_constants/margin_bottom = 4
+
+[node name="VBox" type="VBoxContainer" parent="UI/BottomPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="ModeRow" type="HBoxContainer" parent="UI/BottomPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ModeButton" type="Button" parent="UI/BottomPanel/Margin/VBox/ModeRow"]
+texture_filter = 2
+custom_minimum_size = Vector2(0, 70)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.35
+theme_override_constants/icon_max_width = 46
+theme_override_font_sizes/font_size = 15
+text = "1J VS IA"
+icon = ExtResource("5_mode")
+
+[node name="CountButton" type="Button" parent="UI/BottomPanel/Margin/VBox/ModeRow"]
+texture_filter = 2
+custom_minimum_size = Vector2(0, 70)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/icon_max_width = 46
+theme_override_font_sizes/font_size = 15
+text = "4 JUG"
+icon = ExtResource("6_players")
+
+[node name="SlotHeader" type="Label" parent="UI/BottomPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "ELIGE CANICA:"
+horizontal_alignment = 1
+
+[node name="SlotRow" type="HBoxContainer" parent="UI/BottomPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StyleRow" type="HBoxContainer" parent="UI/BottomPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="PrevStyleBtn" type="Button" parent="UI/BottomPanel/Margin/VBox/StyleRow"]
+custom_minimum_size = Vector2(80, 76)
+layout_mode = 2
+flat = true
+
+[node name="PrevIcon" type="TextureRect" parent="UI/BottomPanel/Margin/VBox/StyleRow/PrevStyleBtn"]
+texture_filter = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("7_prev")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StyleInfo" type="VBoxContainer" parent="UI/BottomPanel/Margin/VBox/StyleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="StyleNameLabel" type="Label" parent="UI/BottomPanel/Margin/VBox/StyleRow/StyleInfo"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.36, 1)
+theme_override_font_sizes/font_size = 20
+text = "FACETADA"
+horizontal_alignment = 1
+
+[node name="StyleDescLabel" type="Label" parent="UI/BottomPanel/Margin/VBox/StyleRow/StyleInfo"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.86, 0.90, 0.98, 1)
+theme_override_font_sizes/font_size = 11
+text = "Gema tallada estilizada"
+horizontal_alignment = 1
+
+[node name="NextStyleBtn" type="Button" parent="UI/BottomPanel/Margin/VBox/StyleRow"]
+custom_minimum_size = Vector2(80, 76)
+layout_mode = 2
+flat = true
+
+[node name="NextIcon" type="TextureRect" parent="UI/BottomPanel/Margin/VBox/StyleRow/NextStyleBtn"]
+texture_filter = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("8_next")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ColorHeader" type="HBoxContainer" parent="UI/BottomPanel/Margin/VBox"]
+layout_mode = 2
+alignment = 1
+
+[node name="ColorNameLabel" type="Label" parent="UI/BottomPanel/Margin/VBox/ColorHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "COLOR: CARMESI"
+
+[node name="FirePreviewBtn" type="Button" parent="UI/BottomPanel/Margin/VBox/ColorHeader"]
+texture_filter = 2
+custom_minimum_size = Vector2(236, 62)
+layout_mode = 2
+theme_override_constants/icon_max_width = 38
+theme_override_font_sizes/font_size = 13
+text = "MATONA: OFF"
+icon = ExtResource("9_fire")
+
+[node name="SwatchesGrid" type="GridContainer" parent="UI/BottomPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 10
+columns = 4
+
+[node name="PlayButton" type="Button" parent="UI/BottomPanel/Margin/VBox"]
+texture_filter = 2
+custom_minimum_size = Vector2(0, 86)
+layout_mode = 2
+theme_override_constants/icon_max_width = 56
+theme_override_font_sizes/font_size = 24
+text = "¡JUGAR!"
+icon = ExtResource("10_play")

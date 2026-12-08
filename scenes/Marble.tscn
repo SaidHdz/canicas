@@ -1,0 +1,101 @@
+[gd_scene load_steps=11 format=3 uid="uid://marble_scene_01"]
+
+[ext_resource type="Script" path="res://scripts/Marble.gd" id="1_marble"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_marble"]
+radius = 0.58
+
+[sub_resource type="SphereMesh" id="SphereMesh_marble"]
+radius = 0.58
+height = 1.16
+radial_segments = 24
+rings = 12
+
+[sub_resource type="TorusMesh" id="TorusMesh_shield"]
+inner_radius = 0.61
+outer_radius = 0.69
+rings = 24
+ring_segments = 8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_shield"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.32, 0.88, 1.0, 0.88)
+
+[sub_resource type="TorusMesh" id="TorusMesh_active"]
+inner_radius = 0.72
+outer_radius = 0.84
+rings = 24
+ring_segments = 8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_active"]
+shading_mode = 0
+albedo_color = Color(1, 1, 1, 0.95)
+
+[sub_resource type="TorusMesh" id="TorusMesh_matona"]
+inner_radius = 0.82
+outer_radius = 0.98
+rings = 24
+ring_segments = 10
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_matona"]
+shading_mode = 0
+albedo_color = Color(1, 0.55, 0.1, 0.95)
+
+[sub_resource type="QuadMesh" id="QuadMesh_fire"]
+size = Vector2(1.95, 2.35)
+
+[node name="Marble" type="RigidBody3D"]
+axis_lock_linear_y = true
+mass = 2.2
+gravity_scale = 0.0
+lock_rotation = true
+continuous_cd = true
+contact_monitor = true
+max_contacts_reported = 6
+linear_damp = 0.48
+script = ExtResource("1_marble")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("SphereShape3D_marble")
+
+[node name="Visual" type="Node3D" parent="."]
+
+[node name="DeformPivot" type="Node3D" parent="Visual"]
+
+[node name="SphereMesh" type="MeshInstance3D" parent="Visual/DeformPivot"]
+cast_shadow = 0
+mesh = SubResource("SphereMesh_marble")
+
+[node name="ShieldRing" type="MeshInstance3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.34, 0)
+cast_shadow = 0
+mesh = SubResource("TorusMesh_shield")
+surface_material_override/0 = SubResource("StandardMaterial3D_shield")
+
+[node name="ActiveRing" type="MeshInstance3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.46, 0)
+visible = false
+cast_shadow = 0
+mesh = SubResource("TorusMesh_active")
+surface_material_override/0 = SubResource("StandardMaterial3D_active")
+
+[node name="MatonaRing" type="MeshInstance3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.44, 0)
+visible = false
+cast_shadow = 0
+mesh = SubResource("TorusMesh_matona")
+surface_material_override/0 = SubResource("StandardMaterial3D_matona")
+
+[node name="MatonaFire" type="MeshInstance3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.56, 0)
+visible = false
+cast_shadow = 0
+mesh = SubResource("QuadMesh_fire")
+
+[node name="MatonaLight" type="OmniLight3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+visible = false
+light_color = Color(1, 0.58, 0.22, 1)
+light_energy = 0.85
+omni_range = 3.6
