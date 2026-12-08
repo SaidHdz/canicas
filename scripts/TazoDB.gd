@@ -74,20 +74,20 @@ const TAZOS := {
 
 const DEFAULT_DECK := ["bombocha", "rayo", "freno"]
 
-## Materiales = rareza, de menor a mayor: Plástico → Metal → Cromado → Peluche.
+## Materiales = rareza, de menor a mayor: Plástico → Metal → Holográfico → Peluche.
 ## "substats" = cuántos stats extra al azar tendrá cada copia (colección, P2).
-const MATERIAL_ORDER := ["plastico", "metal", "cromado", "peluche"]
+const MATERIAL_ORDER := ["plastico", "metal", "holografico", "peluche"]
 const MATERIALS := {
 	"plastico": {"name": "PLASTICO", "rarity": "BASICO", "mode": 0, "substats": 0},
 	"metal": {"name": "METAL", "rarity": "NORMAL", "mode": 1, "substats": 1},
-	"cromado": {"name": "CROMADO", "rarity": "RARO", "mode": 3, "substats": 2},
+	"holografico": {"name": "HOLOGRAFICO", "rarity": "RARO", "mode": 3, "substats": 2},
 	"peluche": {"name": "PELUCHE", "rarity": "EPICO", "mode": 2, "substats": 3},
 }
 
 ## Material provisional por Tazo hasta que exista la colección con rarezas (P2).
 const _DEFAULT_MATERIAL := {
-	"bombocha": "peluche", "rayo": "cromado", "freno": "metal", "iman": "metal",
-	"fantasma": "plastico", "onda": "cromado", "dividido": "plastico", "barricada": "metal",
+	"bombocha": "peluche", "rayo": "holografico", "freno": "metal", "iman": "metal",
+	"fantasma": "plastico", "onda": "holografico", "dividido": "plastico", "barricada": "metal",
 	"puas": "peluche", "terremoto": "plastico", "trueque": "peluche",
 }
 

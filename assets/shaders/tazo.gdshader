@@ -5,7 +5,7 @@ render_mode cull_back, diffuse_toon, specular_toon;
 // Cara en capas:  [fondo del material]  ->  [personaje: character_tex RGBA]  ->  [aro de tinta]
 // El personaje va centrado en el área de arte (UV 0..1 del círculo). Ver assets/tazos/README.md.
 
-// 0 = Plástico (holo + diamantina), 1 = Metal (lámina impresa), 2 = Peluche (afelpado), 3 = Cromado
+// 0 = Plástico (impreso con brillo), 1 = Metal (lámina impresa), 2 = Peluche (afelpado), 3 = Holográfico (CD)
 uniform int material_mode : hint_range(0, 3) = 0;
 // 0 = cara, 1 = reverso, 2 = canto/marco
 uniform int part : hint_range(0, 2) = 0;
@@ -86,8 +86,8 @@ vec3 background(vec2 uv, float ndv, float holo_shift) {
 	vec3 c1 = art_color2.rgb;
 	vec3 c2 = mix(art_color2.rgb, art_color.rgb, 0.35);
 	if (material_mode == 0) {
-		// PLÁSTICO: holograma de CD (gajos de color que giran con el ángulo + rayos radiales)
-		return cd_holo(uv, holo_shift);
+		// PLÁSTICO: impresión plana a dos tonos con estallido (el brillo plástico va encima)
+		return mix(c1, c2 * 1.08, rays);
 	} else if (material_mode == 1) {
 		// METAL: impresión con trama de puntos (halftone) sobre lámina
 		vec2 cell = fract(uv * 38.0) - 0.5;
@@ -98,7 +98,7 @@ vec3 background(vec2 uv, float ndv, float holo_shift) {
 		// PELUCHE: fondo liso (el afelpado se aplica después)
 		return mix(c1, c2, rays * 0.5);
 	}
-	return c1; // CROMADO: se reemplaza por el espejo en fragment()
+	return cd_holo(uv, holo_shift); // HOLOGRÁFICO: estilo CD
 }
 
 // Emblema original mientras no haya personaje: canica-mascota con ojos
@@ -135,14 +135,7 @@ void fragment() {
 		float holo_shift = NORMAL.x * 0.35 + NORMAL.y * 0.25;
 		vec3 bg = background(uv, ndv, holo_shift);
 		if (material_mode == 3) {
-			// CROMADO: bandas duras oscuro/medio/blanco que se doblan con la vista + tornasol
-			vec3 R = reflect(-VIEW, NORMAL);
-			float band = R.y * 1.3 + (uv.y - 0.5) * 1.2 + (uv.x - 0.5) * 0.4;
-			float s = sin(band * 6.5);
-			vec3 chrome = s > 0.35 ? vec3(0.97, 0.98, 1.0) : (s > -0.4 ? vec3(0.60, 0.66, 0.80) : vec3(0.22, 0.20, 0.30));
-			chrome *= mix(vec3(1.0), rainbow_steps(ndv * 1.8 + uv.x * 0.8), 0.28);
-			bg = mix(chrome, art_color2.rgb, 0.18);
-			emission_amt = 0.25;
+			emission_amt = 0.12;
 		}
 		// Capa de personaje (PNG con transparencia) o emblema provisional
 		vec4 ch;
@@ -153,16 +146,35 @@ void fragment() {
 		} else {
 			ch = placeholder_character(uv);
 		}
-		col = mix(bg, ch.rgb, ch.a);
+		// El material también afecta al personaje, sin volverlo irreconocible:
+		// las líneas oscuras se respetan y el efecto cae sobre las zonas claras.
+		float lum = dot(ch.rgb, vec3(0.3, 0.5, 0.2));
+		float light_mask = smoothstep(0.2, 0.75, lum);
+		vec3 chc = ch.rgb;
+		if (material_mode == 1) {
+			vec2 cell = fract(uv * 38.0) - 0.5;
+			float ht = step(length(cell), 0.32);
+			chc = mix(chc, chc * vec3(1.05, 0.9, 0.68) * (0.88 + ht * 0.2), 0.4);
+		} else if (material_mode == 3) {
+			chc = mix(chc, chc * (cd_holo(uv, holo_shift * 1.4 + 0.3) * 0.8 + 0.45), 0.65 * light_mask);
+		}
+		col = mix(bg, chc, ch.a);
 		if (material_mode == 0) {
+			// Brillo plástico: media luna ancha arriba a la izquierda (se mueve un poco con el ángulo)
+			vec2 off = NORMAL.xy * 0.06;
+			float e1 = smoothstep(0.47, 0.44, length(uv - 0.5));
+			float e2 = smoothstep(0.43, 0.46, length(uv - vec2(0.57, 0.6) - off));
+			col = mix(col, vec3(1.0), e1 * e2 * 0.38);
+			col = mix(col, vec3(1.0), step(length(uv - vec2(0.72, 0.74) - NORMAL.xy * 0.05), 0.035) * 0.7);
+		} else if (material_mode == 3) {
 			// Destellos de 4 puntas que aparecen según el ángulo
 			float tw = NORMAL.x * 3.0 + NORMAL.y * 2.0;
 			col = mix(col, vec3(1.0), star4(uv - vec2(0.30, 0.24), 0.13 * smoothstep(-0.2, 0.6, sin(tw))));
 			col = mix(col, vec3(1.0), star4(uv - vec2(0.72, 0.30), 0.08 * smoothstep(-0.2, 0.6, sin(tw + 2.1))));
 			col = mix(col, vec3(1.0), star4(uv - vec2(0.24, 0.70), 0.06 * smoothstep(-0.2, 0.6, sin(tw + 4.2))));
 		}
-		// Reflejo pintado en diagonal (metal y cromado): dos franjas duras, como en las referencias
-		if (material_mode == 1 || material_mode == 3) {
+		// Reflejo pintado en diagonal (metal): dos franjas duras, como en las referencias
+		if (material_mode == 1) {
 			float d = (uv.x + uv.y) * 0.7071 + ndv * 0.15;
 			float streak = step(abs(d - 0.42), 0.045) + step(abs(d - 0.55), 0.015);
 			col = mix(col, vec3(1.0, 0.99, 0.95), clamp(streak, 0.0, 1.0) * 0.55 * step(r, 0.9));
@@ -178,15 +190,14 @@ void fragment() {
 	} else {
 		// Canto / marco
 		if (material_mode == 0) {
-			col = mix(vec3(0.58, 0.55, 0.86), rainbow_steps(UV.x * 2.0 + v_obj_normal.y), 0.4);
+			col = mix(art_color.rgb, vec3(1.0), 0.3);
 		} else if (material_mode == 1) {
 			col = mix(vec3(0.95, 0.70, 0.25), vec3(0.75, 0.42, 0.20), step(0.5, fract(UV.x * 40.0 + UV.y)));
 		} else if (material_mode == 2) {
 			col = vec3(0.93, 0.88, 0.78);
 		} else {
-			float s = sin((v_obj_normal.y * 2.0 + UV.y) * 5.0);
-			col = s > 0.2 ? vec3(0.96, 0.98, 1.0) : vec3(0.35, 0.36, 0.48);
-			emission_amt = 0.22;
+			col = mix(vec3(0.58, 0.55, 0.86), rainbow_steps(UV.x * 2.0 + v_obj_normal.y), 0.4);
+			emission_amt = 0.1;
 		}
 		// Filo de luz pintado en el bisel superior (look de asset estilizado)
 		float bevel = step(0.45, v_obj_normal.y) * step(v_obj_normal.y, 0.93);
@@ -202,7 +213,7 @@ void fragment() {
 		col += pow(1.0 - ndv, 1.6) * vec3(0.5, 0.46, 0.42);
 	}
 
-	// Desgaste pintado (más en metal, casi nada en cromado y peluche)
+	// Desgaste pintado (más en metal, casi nada en holográfico y peluche)
 	float wear_mul = material_mode == 1 ? 1.0 : (material_mode == 0 ? 0.6 : 0.3);
 	col = mix(col, col * vec3(0.62, 0.55, 0.6), grime(UV * vec2(1.0, part == 2 ? 0.2 : 1.0)) * wear_mul);
 

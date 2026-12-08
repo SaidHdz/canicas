@@ -5,7 +5,7 @@ extends Node3D
 const ITEMS := [
 	{"label": "PLASTICO", "kind": "tazo", "mat": "plastico"},
 	{"label": "METAL", "kind": "tazo", "mat": "metal"},
-	{"label": "CROMADO", "kind": "tazo", "mat": "cromado"},
+	{"label": "HOLO", "kind": "tazo", "mat": "holografico"},
 	{"label": "PELUCHE", "kind": "tazo", "mat": "peluche"},
 	{"label": "CHILE", "kind": "bolsa", "flavor": "chile"},
 	{"label": "QUESO", "kind": "bolsa", "flavor": "queso"},
@@ -37,8 +37,6 @@ func _ready() -> void:
 
 func _build_world() -> void:
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = UiKit.BG
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.9, 0.88, 0.86)
 	env.ambient_light_energy = 0.5
@@ -55,6 +53,7 @@ func _build_world() -> void:
 	_cam = Camera3D.new()
 	_cam.fov = 40.0
 	add_child(_cam)
+	UiKit.add_gradient_background(_cam)
 	_pivot = Node3D.new()
 	_pivot.position = Vector3(0, 0.3, 0)
 	add_child(_pivot)
@@ -70,15 +69,15 @@ func _build_ui() -> void:
 	layer.add_child(_ui_root)
 	var m := GameConfig.get_safe_margins(get_viewport(), 16.0, 40.0, 16.0, 24.0)
 
-	_name_label = UiKit.label("", 22, Color.WHITE, 8)
+	_name_label = UiKit.label("", 40, Color.WHITE, 10)
 	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_name_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_name_label.offset_top = float(m["top"]) + 10.0
 	_ui_root.add_child(_name_label)
-	var hint := UiKit.label("ARRASTRA PARA GIRAR", 11, UiKit.CREAM, 5)
+	var hint := UiKit.label("Arrastra para girar", 20, UiKit.CREAM, 6)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	hint.offset_top = float(m["top"]) + 52.0
+	hint.offset_top = float(m["top"]) + 60.0
 	_ui_root.add_child(hint)
 
 	var bottom := VBoxContainer.new()
@@ -87,7 +86,7 @@ func _build_ui() -> void:
 	bottom.offset_left = float(m["left"])
 	bottom.offset_right = -float(m["right"])
 	bottom.offset_bottom = -float(m["bottom"])
-	bottom.offset_top = -float(m["bottom"]) - 200.0
+	bottom.offset_top = -float(m["bottom"]) - 240.0
 	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_ui_root.add_child(bottom)
 
@@ -97,7 +96,7 @@ func _build_ui() -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	bottom.add_child(grid)
 	for i in ITEMS.size():
-		var b := UiKit.button(String(ITEMS[i]["label"]), UiKit.PANEL, 12)
+		var b := UiKit.button(String(ITEMS[i]["label"]), UiKit.PANEL_SOLID, 22)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var idx := i
 		b.pressed.connect(func() -> void: _show_item(idx))
@@ -107,17 +106,17 @@ func _build_ui() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	bottom.add_child(row)
-	_spin_btn = UiKit.button("", UiKit.BLUE, 12)
+	_spin_btn = UiKit.button("", UiKit.BLUE, 22)
 	_spin_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_spin_btn.pressed.connect(func() -> void:
 		_auto_spin = not _auto_spin
 		_refresh_buttons())
 	row.add_child(_spin_btn)
-	var flip := UiKit.button("VOLTEAR", UiKit.CORAL, 12)
+	var flip := UiKit.button("VOLTEAR", UiKit.CORAL, 22)
 	flip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	flip.pressed.connect(_flip)
 	row.add_child(flip)
-	var reset := UiKit.button("CENTRAR", UiKit.PANEL, 12)
+	var reset := UiKit.button("CENTRAR", UiKit.PANEL_SOLID, 22)
 	reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	reset.pressed.connect(func() -> void: _reset_view())
 	row.add_child(reset)
@@ -159,7 +158,7 @@ func _flip() -> void:
 
 func _refresh_buttons() -> void:
 	for i in _item_btns.size():
-		GameConfig.style_comic_button(_item_btns[i], UiKit.YELLOW.darkened(0.15) if i == _index else UiKit.PANEL)
+		UiKit.style_button(_item_btns[i], UiKit.YELLOW if i == _index else UiKit.PANEL_SOLID)
 	_spin_btn.text = "GIRO: SI" if _auto_spin else "GIRO: NO"
 
 
@@ -178,7 +177,7 @@ func _is_on_ui(pos: Vector2) -> bool:
 		if c.get_global_rect().grow(8).has_point(pos):
 			return true
 	var vp_h := get_viewport().get_visible_rect().size.y
-	return pos.y > vp_h - 230.0
+	return pos.y > vp_h - 270.0
 
 
 func _unhandled_input(event: InputEvent) -> void:

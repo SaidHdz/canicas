@@ -1,6 +1,6 @@
 extends Node3D
 class_name Tazo3D
-## Tazo en 3D (modelos de Blender en assets/models). Plástico, Peluche y Cromado usan el disco;
+## Tazo en 3D (modelos de Blender en assets/models). Plástico, Peluche y Holográfico usan el disco;
 ## Metal usa la tapa de lata con borde enrollado. El look de cada material lo da tazo.gdshader.
 
 const DISC_SCENE := preload("res://assets/models/tazo_disco.glb")

@@ -637,18 +637,17 @@ func _on_hole_marble_captured(captured: Marble) -> void:
 func _on_hole_matona_drowned(drowned: Marble) -> void:
 	if drowned.is_eliminated:
 		return
+	# Regla: la Matona que cae al pozo no muere, solo pierde la Matona.
 	drowned.is_matona = false
-	if drowned not in eliminated_this_turn:
-		eliminated_this_turn.append(drowned)
-	drowned.eliminate(true)
+	drowned.has_left_pit_since_matona = false
 
 	if juice:
-		juice.play_marble_hit(0.95)
-		juice.spawn_impact_vfx(hole.global_position, 1.0, Color(1.0, 0.28, 0.12), true)
-		juice.trigger_hitstop(0.095, true)
-		juice.spawn_callout(hud, camera.unproject_position(hole.global_position + Vector3(0, 1.3, 0)), "¡AHOGADA!", Color(1.0, 0.32, 0.22))
+		juice.play_marble_hit(0.7)
+		juice.spawn_impact_vfx(hole.global_position, 0.8, Color(0.55, 0.75, 1.0), false)
+		juice.trigger_hitstop(0.06)
+		juice.spawn_callout(hud, camera.unproject_position(hole.global_position + Vector3(0, 1.3, 0)), "¡SIN MATONA!", Color(0.6, 0.85, 1.0))
 	if camera_rig:
-		camera_rig.add_trauma(0.76, 1.65)
+		camera_rig.add_trauma(0.4, 1.1)
 	_update_hud()
 
 

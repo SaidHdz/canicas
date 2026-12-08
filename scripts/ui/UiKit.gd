@@ -1,72 +1,194 @@
 extends RefCounted
 class_name UiKit
-## Piezas de UI reutilizables (placeholder con estilo cómic: tinta gruesa, colores planos).
-## Reglas mobile: toques >= 56 px, separación >= 8 px, texto de cuerpo >= 12 px.
+## Kit de UI del menú: estilo "juego móvil" (fondo azul, botones gruesos con canto 3D,
+## paneles azul marino, fuente Lilita One, íconos planos con contorno).
+## Reglas mobile: toques >= 56 px, separación >= 8 px, feedback al presionar.
 
-const FONT := preload("res://assets/fonts/PressStart2P-Regular.ttf")
-const INK := Color(0.05, 0.04, 0.08, 1.0)
-const CREAM := Color(0.95, 0.89, 0.85)
+const FONT := preload("res://assets/fonts/LilitaOne-Regular.ttf")
+const ICON_DIR := "res://assets/ui/game_icons/"
+
+const NAVY := Color(0.08, 0.09, 0.26)
+const PANEL := Color(0.09, 0.15, 0.48, 0.62)
+const PANEL_SOLID := Color(0.13, 0.22, 0.62)
+const BG_TOP := Color(0.29, 0.36, 1.0)
+const BG_BOTTOM := Color(0.16, 0.60, 1.0)
+const YELLOW := Color(1.0, 0.80, 0.14)
+const GREEN := Color(0.38, 0.80, 0.18)
+const BLUE := Color(0.20, 0.55, 1.0)
 const CORAL := Color(1.0, 0.39, 0.38)
-const BG := Color(0.17, 0.14, 0.20)
-const PANEL := Color(0.25, 0.21, 0.30)
-const GREEN := Color(0.20, 0.74, 0.36)
-const YELLOW := Color(1.0, 0.80, 0.22)
-const BLUE := Color(0.20, 0.56, 0.95)
+const PURPLE := Color(0.62, 0.36, 1.0)
+const CREAM := Color(0.95, 0.89, 0.85)
+const GREY := Color(0.38, 0.44, 0.66)
 const MIN_TOUCH := 56.0
+## Color de etiqueta por rareza (Básico, Normal, Raro, Épico)
+const RARITY_COLORS := {
+	"BASICO": Color(0.55, 0.62, 0.78), "NORMAL": Color(0.36, 0.78, 0.22),
+	"RARO": Color(0.25, 0.60, 1.0), "EPICO": Color(0.70, 0.36, 1.0),
+}
+# Compatibilidad con código viejo
+const INK := NAVY
+const BG := Color(0.17, 0.14, 0.20)
 
 
-static func label(text: String, size: int = 14, color: Color = Color.WHITE, outline: int = 6) -> Label:
+static func icon(name: String) -> Texture2D:
+	return load(ICON_DIR + name + ".png") as Texture2D
+
+
+static func label(text: String, size: int = 22, color: Color = Color.WHITE, outline: int = 8) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_override("font", FONT)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_outline_color", INK)
+	l.add_theme_color_override("font_outline_color", NAVY)
 	l.add_theme_constant_override("outline_size", outline)
+	l.add_theme_color_override("font_shadow_color", Color(NAVY, 0.8))
+	l.add_theme_constant_override("shadow_offset_y", 3)
+	l.add_theme_constant_override("shadow_offset_x", 0)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
 
-static func button(text: String, bg: Color, size: int = 14, min_h: float = MIN_TOUCH) -> Button:
+## Botón grueso: cara de color con canto inferior más oscuro; al presionar se "hunde".
+static func button(text: String, bg: Color, size: int = 24, min_h: float = MIN_TOUCH, icon_name: String = "") -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(MIN_TOUCH, min_h)
+	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", FONT)
 	b.add_theme_font_size_override("font_size", size)
-	b.add_theme_color_override("font_color", Color.WHITE)
-	b.add_theme_color_override("font_pressed_color", Color.WHITE)
-	b.add_theme_color_override("font_hover_color", Color.WHITE)
-	b.add_theme_color_override("font_outline_color", INK)
-	b.add_theme_constant_override("outline_size", 6)
-	b.focus_mode = Control.FOCUS_NONE
-	GameConfig.style_comic_button(b, bg)
+	for c in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, Color.WHITE)
+	b.add_theme_color_override("font_outline_color", NAVY)
+	b.add_theme_constant_override("outline_size", 8)
+	b.add_theme_constant_override("h_separation", 10)
+	# Siempre limitar el ícono (también si se asigna después)
+	b.add_theme_constant_override("icon_max_width", int(min(min_h * 0.62, 56.0)))
+	if icon_name != "":
+		b.icon = icon(icon_name)
+	style_button(b, bg)
+	b.button_down.connect(func() -> void: press_pop(b))
 	return b
 
 
-static func panel(bg: Color = PANEL, radius: int = 14, pad: float = 14.0) -> PanelContainer:
+static func style_button(b: Button, bg: Color, radius: int = 18) -> void:
+	var edge := bg.darkened(0.38)
+	var n := StyleBoxFlat.new()
+	n.bg_color = bg
+	n.set_corner_radius_all(radius)
+	n.border_color = edge
+	n.border_width_left = 3
+	n.border_width_right = 3
+	n.border_width_top = 3
+	n.border_width_bottom = 10
+	n.content_margin_left = 14
+	n.content_margin_right = 14
+	n.content_margin_top = 8
+	n.content_margin_bottom = 14
+	n.shadow_color = Color(NAVY, 0.55)
+	n.shadow_offset = Vector2(0, 4)
+	n.shadow_size = 2
+	var h := n.duplicate() as StyleBoxFlat
+	h.bg_color = bg.lightened(0.08)
+	var p := n.duplicate() as StyleBoxFlat
+	p.bg_color = bg.darkened(0.06)
+	p.border_width_bottom = 4
+	p.content_margin_top = 14
+	p.content_margin_bottom = 8
+	p.shadow_offset = Vector2(0, 1)
+	b.add_theme_stylebox_override("normal", n)
+	b.add_theme_stylebox_override("hover", h)
+	b.add_theme_stylebox_override("pressed", p)
+	b.add_theme_stylebox_override("hover_pressed", p)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var d := n.duplicate() as StyleBoxFlat
+	d.bg_color = GREY
+	d.border_color = GREY.darkened(0.38)
+	b.add_theme_stylebox_override("disabled", d)
+
+
+static func box(bg: Color, radius: int = 18, pad: float = 14.0, border: int = 0, border_col: Color = NAVY) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.set_corner_radius_all(radius)
+	sb.set_border_width_all(border)
+	sb.border_color = border_col
+	sb.set_content_margin_all(pad)
+	return sb
+
+
+static func panel(bg: Color = PANEL, radius: int = 18, pad: float = 14.0) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", box(bg, radius, pad))
 	return p
 
 
-static func box(bg: Color, radius: int = 14, pad: float = 14.0, border: int = 4) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.set_border_width_all(border)
-	sb.border_color = INK
-	sb.set_corner_radius_all(radius)
-	sb.set_content_margin_all(pad)
-	sb.shadow_color = Color(0.03, 0.02, 0.05, 0.85)
-	sb.shadow_offset = Vector2(3, 5)
-	sb.shadow_size = 1
-	return sb
+## Píldora de moneda: ícono que sobresale a la izquierda + cantidad sobre fondo oscuro.
+static func currency_pill(icon_name: String, text: String) -> Control:
+	var root := Control.new()
+	root.custom_minimum_size = Vector2(190, 58)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pill := PanelContainer.new()
+	pill.add_theme_stylebox_override("panel", box(Color(NAVY, 0.85), 14, 0))
+	pill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pill.offset_left = 26
+	pill.offset_top = 8
+	pill.offset_bottom = -8
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(pill)
+	var l := label(text, 24, Color.WHITE, 6)
+	l.name = "Amount"
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	l.offset_right = -14
+	root.add_child(l)
+	var ic := TextureRect.new()
+	ic.texture = icon(icon_name)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.position = Vector2(0, 0)
+	ic.size = Vector2(58, 58)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(ic)
+	return root
 
 
-## Toast breve para avisos ("PRÓXIMAMENTE", "FALTAN 30", etc.)
-static func toast(parent: Control, text: String, y: float = 0.62) -> void:
-	var l := label(text, 16, YELLOW, 8)
+## Etiqueta chica de color (rareza, "LISTO", etc.)
+static func tag(text: String, bg: Color, size: int = 16) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := box(bg, 8, 0)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 4
+	sb.border_width_bottom = 4
+	sb.border_color = bg.darkened(0.35)
+	p.add_theme_stylebox_override("panel", sb)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(label(text, size, Color.WHITE, 6))
+	return p
+
+
+## Fondo azul degradado para escenas 3D: un plano grande pegado detrás de la cámara.
+## (En Compatibility, BG_CANVAS se oscurecía al dibujar ciertos objetos.)
+static func add_gradient_background(cam: Camera3D) -> void:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(400, 400)
+	mi.mesh = q
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://assets/shaders/ui_backdrop.gdshader")
+	mat.render_priority = -100
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3(0, 0, -150)
+	cam.add_child(mi)
+
+
+static func toast(parent: Control, text: String, y: float = 0.5) -> void:
+	var l := label(text, 30, YELLOW, 10)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	l.anchor_left = 0.0
 	l.anchor_right = 1.0
 	l.anchor_top = y
@@ -74,14 +196,13 @@ static func toast(parent: Control, text: String, y: float = 0.62) -> void:
 	l.z_index = 50
 	parent.add_child(l)
 	var tw := l.create_tween()
-	tw.tween_property(l, "position:y", l.position.y - 40.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "position:y", l.position.y - 50.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.9).set_delay(0.5)
 	tw.tween_callback(l.queue_free)
 
 
-## Pequeño "pop" al tocar (feedback inmediato)
 static func press_pop(c: Control) -> void:
 	c.pivot_offset = c.size * 0.5
 	var tw := c.create_tween()
-	c.scale = Vector2.ONE * 0.92
-	tw.tween_property(c, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	c.scale = Vector2.ONE * 0.94
+	tw.tween_property(c, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

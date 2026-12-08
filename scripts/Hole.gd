@@ -79,6 +79,10 @@ func _physics_process(_delta: float) -> void:
 
 		if marble.is_matona:
 			if marble.has_left_pit_since_matona:
+				# Ya no elimina: solo le quita la Matona. Se marca como "dentro del pozo"
+				# y se bloquea el tiro para que no se vuelva a coronar al instante.
+				_inside_pit_ids[marble.get_instance_id()] = true
+				capture_locked_this_shot = true
 				matona_drowned.emit(marble)
 		elif not capture_locked_this_shot and not _inside_pit_ids.has(marble.get_instance_id()):
 			if dist < best_dist:

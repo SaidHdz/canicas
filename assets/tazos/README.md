@@ -22,7 +22,7 @@ Para variantes del mismo Tazo (otro personaje), usa otro nombre de archivo y pá
 
 | Rareza | Material | Fondo / efecto |
 |---|---|---|
-| Básico | Plástico | Estallido holográfico en bandas + diamantina |
-| Normal | Metal | Tapa de lata, trama de puntos, borde dorado, desgaste |
-| Raro | Cromado | Espejo en bandas duras + tornasol |
+| Básico | Plástico | Impresión plana a dos tonos + brillo plástico |
+| Normal | Metal | Tapa de lata, trama de puntos, borde dorado, desgaste (tiñe al personaje) |
+| Raro | Holográfico | Holograma tipo CD + destellos (tiñe las zonas claras del personaje) |
 | Épico | Peluche | Afelpado sobre todo el arte (incluido el personaje) |

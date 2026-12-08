@@ -28,11 +28,6 @@ var _swatches: Array[Button] = []
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var title := UiKit.label("MAZO Y SKIN", 22, UiKit.CREAM, 10)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	add_child(title)
-
 	var body := VBoxContainer.new()
 	body.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	body.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -42,16 +37,16 @@ func _ready() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 10)
 	body.add_child(tabs)
-	_tab_deck = UiKit.button("TAZOS", UiKit.PANEL, 13)
-	_tab_skin = UiKit.button("CANICA", UiKit.PANEL, 13)
+	_tab_deck = UiKit.button("TAZOS", UiKit.PANEL_SOLID, 26, 72, "mazo")
+	_tab_skin = UiKit.button("CANICA", UiKit.PANEL_SOLID, 26, 72, "skin")
 	for b in [_tab_deck, _tab_skin]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tabs.add_child(b)
 	_tab_deck.pressed.connect(func() -> void: _set_page(false))
 	_tab_skin.pressed.connect(func() -> void: _set_page(true))
 
-	var pnl := UiKit.panel(UiKit.PANEL, 16, 12)
-	pnl.custom_minimum_size = Vector2(0, 640)
+	var pnl := UiKit.panel(UiKit.PANEL, 20, 12)
+	pnl.custom_minimum_size = Vector2(0, 660)
 	body.add_child(pnl)
 	var stack := Control.new()
 	pnl.add_child(stack)
@@ -67,12 +62,12 @@ func _build_deck_page() -> Control:
 	var v := VBoxContainer.new()
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	v.add_theme_constant_override("separation", 10)
-	v.add_child(UiKit.label("TU MAZO", 12, UiKit.YELLOW, 5))
+	v.add_child(UiKit.label("TU MAZO", 24, UiKit.YELLOW, 7))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	v.add_child(row)
 	for i in 3:
-		var c := _make_card(Vector2(0, 150))
+		var c := _make_card(Vector2(0, 170))
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var idx := i
 		c.pressed.connect(func() -> void:
@@ -81,11 +76,11 @@ func _build_deck_page() -> Control:
 			_refresh_deck())
 		row.add_child(c)
 		_deck_cards.append(c)
-	_info = UiKit.label("", 10, UiKit.CREAM, 4)
+	_info = UiKit.label("", 18, UiKit.CREAM, 5)
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info.custom_minimum_size = Vector2(0, 40)
+	_info.custom_minimum_size = Vector2(0, 48)
 	v.add_child(_info)
-	v.add_child(UiKit.label("COLECCION", 12, UiKit.YELLOW, 5))
+	v.add_child(UiKit.label("COLECCIÓN", 24, UiKit.YELLOW, 7))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -97,7 +92,7 @@ func _build_deck_page() -> Control:
 	grid.add_theme_constant_override("v_separation", 8)
 	scroll.add_child(grid)
 	for id in TazoDB.TAZOS.keys():
-		var c := _make_card(Vector2(0, 128))
+		var c := _make_card(Vector2(0, 150))
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_fill_card(c, String(id))
 		var tid := String(id)
@@ -126,11 +121,16 @@ func _make_card(min_size: Vector2) -> Button:
 	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(art)
-	var n := UiKit.label("", 9, Color.WHITE, 4)
+	var tg := UiKit.tag("", UiKit.GREY, 13)
+	tg.name = "Tag"
+	tg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(tg)
+	v.move_child(tg, 0)
+	var n := UiKit.label("", 17, Color.WHITE, 6)
 	n.name = "Name"
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(n)
-	var c := UiKit.label("", 9, UiKit.YELLOW, 4)
+	var c := UiKit.label("", 15, UiKit.YELLOW, 5)
 	c.name = "Cost"
 	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(c)
@@ -140,15 +140,25 @@ func _make_card(min_size: Vector2) -> Button:
 func _fill_card(b: Button, id: String) -> void:
 	(b.get_node("V/Art") as TextureRect).texture = Tazo3D.load_character(id)
 	(b.get_node("V/Name") as Label).text = TazoDB.get_display_name(id)
-	var mat := TazoDB.get_default_material(id)
-	(b.get_node("V/Cost") as Label).text = "%d  %s" % [TazoDB.get_cost(id), String(TazoDB.MATERIALS[mat]["name"]).left(3)]
+	var mat: Dictionary = TazoDB.MATERIALS[TazoDB.get_default_material(id)]
+	(b.get_node("V/Cost") as Label).text = "COSTO %d" % TazoDB.get_cost(id)
+	var tg := b.get_node("V/Tag") as PanelContainer
+	(tg.get_child(0) as Label).text = String(mat["name"])
+	var sb := tg.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+	var rc: Color = UiKit.RARITY_COLORS.get(String(mat["rarity"]), UiKit.GREY)
+	sb.bg_color = rc
+	sb.border_color = rc.darkened(0.35)
+	tg.add_theme_stylebox_override("panel", sb)
 
 
 func _style_card(b: Button, id: String, highlight: bool, dim: bool) -> void:
-	var col := TazoDB.get_color(id).darkened(0.45)
-	var sb := UiKit.box(col, 12, 0, 6 if highlight else 4)
-	if highlight:
-		sb.border_color = UiKit.YELLOW
+	var col := TazoDB.get_color(id).darkened(0.35)
+	var sb := UiKit.box(col, 16, 0, 6 if highlight else 0, UiKit.YELLOW)
+	sb.border_width_bottom = 10 if highlight else 8
+	if not highlight:
+		sb.border_color = col.darkened(0.4)
+		sb.set_border_width_all(3)
+		sb.border_width_bottom = 8
 	b.add_theme_stylebox_override("normal", sb)
 	b.add_theme_stylebox_override("hover", sb)
 	var sp := sb.duplicate() as StyleBoxFlat
@@ -184,7 +194,7 @@ func _refresh_deck() -> void:
 	for id in _coll_cards:
 		_style_card(_coll_cards[id], id, false, _deck.has(id))
 	if _info.text == "":
-		_info.text = "TOCA UN HUECO DE TU MAZO Y LUEGO UN TAZO PARA CAMBIARLO"
+		_info.text = "Toca un hueco de tu mazo y luego un Tazo para cambiarlo"
 
 
 # ---------------------------------------------------------------- Skin
@@ -196,7 +206,7 @@ func _build_skin_page() -> Control:
 	_player_row.add_theme_constant_override("separation", 8)
 	v.add_child(_player_row)
 	for i in 4:
-		var b := UiKit.button("J%d" % (i + 1), UiKit.PANEL, 12)
+		var b := UiKit.button("J%d" % (i + 1), UiKit.PANEL_SOLID, 24, 64)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var idx := i
 		b.pressed.connect(func() -> void:
@@ -210,26 +220,26 @@ func _build_skin_page() -> Control:
 	var srow := HBoxContainer.new()
 	srow.add_theme_constant_override("separation", 10)
 	v.add_child(srow)
-	var prev := UiKit.button("<", UiKit.PANEL, 18)
-	prev.custom_minimum_size = Vector2(72, 72)
+	var prev := UiKit.button("", UiKit.BLUE, 24, 80, "flecha_izq")
+	prev.custom_minimum_size = Vector2(88, 80)
 	prev.pressed.connect(func() -> void: _cycle_style(-1))
 	srow.add_child(prev)
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	srow.add_child(info)
-	_style_name = UiKit.label("", 16, Color.WHITE, 6)
+	_style_name = UiKit.label("", 34, Color.WHITE, 9)
 	_style_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.add_child(_style_name)
-	_style_desc = UiKit.label("", 10, UiKit.CREAM, 4)
+	_style_desc = UiKit.label("", 18, UiKit.CREAM, 5)
 	_style_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.add_child(_style_desc)
-	var nxt := UiKit.button(">", UiKit.PANEL, 18)
-	nxt.custom_minimum_size = Vector2(72, 72)
+	var nxt := UiKit.button("", UiKit.BLUE, 24, 80, "flecha_der")
+	nxt.custom_minimum_size = Vector2(88, 80)
 	nxt.pressed.connect(func() -> void: _cycle_style(1))
 	srow.add_child(nxt)
 
-	_color_name = UiKit.label("", 12, UiKit.YELLOW, 5)
+	_color_name = UiKit.label("", 24, UiKit.YELLOW, 7)
 	v.add_child(_color_name)
 	var grid := GridContainer.new()
 	grid.columns = 4
@@ -238,7 +248,7 @@ func _build_skin_page() -> Control:
 	v.add_child(grid)
 	for i in GameConfig.COLOR_PRESETS.size():
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(0, 64)
+		b.custom_minimum_size = Vector2(0, 76)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.focus_mode = Control.FOCUS_NONE
 		var idx := i
@@ -272,7 +282,7 @@ func _refresh_skin() -> void:
 	for i in _player_row.get_child_count():
 		var b := _player_row.get_child(i) as Button
 		b.visible = i < GameConfig.player_count
-		GameConfig.style_comic_button(b, UiKit.YELLOW.darkened(0.2) if i == slot else UiKit.PANEL)
+		UiKit.style_button(b, UiKit.YELLOW if i == slot else UiKit.PANEL_SOLID)
 	var cfg := GameConfig.get_player_config(slot)
 	var cur := String(cfg.get("style_id", "trebol"))
 	for s in GameConfig.MARBLE_STYLES:
@@ -283,9 +293,8 @@ func _refresh_skin() -> void:
 	_color_name.text = "COLOR: %s" % String(GameConfig.COLOR_PRESETS[ci]["name"])
 	for i in _swatches.size():
 		var p: Dictionary = GameConfig.COLOR_PRESETS[i]
-		var sb := UiKit.box(p["primary"], 12, 0, 6 if i == ci else 4)
-		if i == ci:
-			sb.border_color = UiKit.YELLOW
+		var sb := UiKit.box(p["primary"], 16, 0, 6 if i == ci else 3, UiKit.YELLOW if i == ci else (p["primary"] as Color).darkened(0.4))
+		sb.border_width_bottom = 10
 		for st in ["normal", "hover", "pressed"]:
 			_swatches[i].add_theme_stylebox_override(st, sb)
 		_swatches[i].add_theme_stylebox_override("focus", StyleBoxEmpty.new())
@@ -296,8 +305,8 @@ func _set_page(skin: bool) -> void:
 	_is_skin = skin
 	_deck_page.visible = not skin
 	_skin_page.visible = skin
-	GameConfig.style_comic_button(_tab_deck, UiKit.CORAL if not skin else UiKit.PANEL)
-	GameConfig.style_comic_button(_tab_skin, UiKit.CORAL if skin else UiKit.PANEL)
+	UiKit.style_button(_tab_deck, UiKit.YELLOW if not skin else UiKit.PANEL_SOLID)
+	UiKit.style_button(_tab_skin, UiKit.YELLOW if skin else UiKit.PANEL_SOLID)
 	_refresh_all()
 	page_changed.emit(skin)
 

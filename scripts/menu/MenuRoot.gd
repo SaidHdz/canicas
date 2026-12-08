@@ -12,13 +12,15 @@ const SCREENS := [
 	preload("res://scenes/menu/HomeScreen.tscn"),
 	preload("res://scenes/menu/DeckScreen.tscn"),
 ]
-const TAB_NAMES := ["TIENDA", "JUGAR", "MAZO"]
-const TAB_COLORS := [Color(0.55, 0.80, 0.30), Color(0.20, 0.74, 0.36), Color(1.0, 0.39, 0.38)]
+const TAB_NAMES := ["TIENDA", "INICIO", "MAZO"]
+const TAB_ICONS := ["tienda", "jugar", "mazo"]
+const TAB_TITLES := ["TIENDA", "CANICAS", "MAZO"]
 const SPOT_X := [-12.0, 0.0, 12.0]
 ## Altura/encuadre de cada set (la UI tapa la parte baja de la pantalla)
-const CAM_LOOK_Y := [-0.9, -0.5, -1.7]
+const CAM_LOOK_Y := [-0.6, -0.9, -1.6]
 const CAM_DIST := 15.0
-const TAB_BAR_H := 104.0
+const TAB_BAR_H := 120.0
+const TOP_BAR_H := 76.0
 const SWIPE_MIN := 90.0
 
 var tab := 1
@@ -34,6 +36,8 @@ var _spinners: Array[Node3D] = []
 var _touch_start := Vector2.ZERO
 var _touching := false
 var _ui: Control
+var _title: Label
+var _pill: Control
 
 
 func _ready() -> void:
@@ -48,8 +52,6 @@ func _ready() -> void:
 # ------------------------------------------------------------------ escenario 3D
 func _build_stage() -> void:
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = UiKit.BG
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.9, 0.88, 0.86)
 	env.ambient_light_energy = 0.5
@@ -65,6 +67,7 @@ func _build_stage() -> void:
 	_cam = Camera3D.new()
 	_cam.fov = 40.0
 	add_child(_cam)
+	UiKit.add_gradient_background(_cam)
 
 	# TIENDA: dos bolsas BotoanaZ
 	for i in 2:
@@ -105,7 +108,7 @@ func _add_pedestal(pos: Vector3) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = TOON
 	mat.set_shader_parameter("use_texture", false)
-	mat.set_shader_parameter("tint_color", Color(0.32, 0.28, 0.40))
+	mat.set_shader_parameter("tint_color", Color(0.16, 0.22, 0.62))
 	mat.set_shader_parameter("shadow_tint", 0.52)
 	var out := ShaderMaterial.new()
 	out.shader = OUTLINE
@@ -147,9 +150,9 @@ func _rebuild_deck_tazos(deck: Array) -> void:
 	for i in deck.size():
 		var t := Tazo3D.new()
 		t.setup(String(deck[i]))
-		t.position = Vector3((i - 1) * 1.75, -absf(i - 1) * 0.3, 0.0)
+		t.position = Vector3((i - 1) * 1.6, -absf(i - 1) * 0.3, 0.0)
 		t.rotation_degrees = Vector3(72, 0, (i - 1) * 10.0)
-		t.scale = Vector3.ONE * 0.92
+		t.scale = Vector3.ONE * 0.8
 		_deck_tazos.add_child(t)
 
 
@@ -193,14 +196,39 @@ func _build_ui() -> void:
 		_deck_marble.visible = is_skin
 		_deck_tazos.visible = not is_skin)
 
+	# Barra superior: título de la pestaña + canicas ganadas
+	var top := HBoxContainer.new()
+	top.name = "TopBar"
+	top.add_theme_constant_override("separation", 10)
+	_ui.add_child(top)
+	_title = UiKit.label("", 44, Color.WHITE, 10)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	top.add_child(_title)
+	_pill = UiKit.currency_pill("canica", str(GameConfig.marbles_bank))
+	top.add_child(_pill)
+	GameConfig.marbles_bank_changed.connect(func(v: int) -> void: (_pill.get_node("Amount") as Label).text = str(v))
+
+	# Barra inferior de pestañas (fondo marino, pestaña activa resaltada)
+	var bar_bg := Panel.new()
+	bar_bg.name = "TabBarBg"
+	var bsb := UiKit.box(Color(UiKit.NAVY, 0.92), 0, 0)
+	bsb.corner_radius_top_left = 24
+	bsb.corner_radius_top_right = 24
+	bar_bg.add_theme_stylebox_override("panel", bsb)
+	bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.add_child(bar_bg)
 	var bar := HBoxContainer.new()
 	bar.name = "TabBar"
 	bar.add_theme_constant_override("separation", 8)
 	_ui.add_child(bar)
 	for i in TAB_NAMES.size():
-		var b := UiKit.button(TAB_NAMES[i], UiKit.PANEL, 13, TAB_BAR_H - 16.0)
+		var b := UiKit.button(TAB_NAMES[i], UiKit.PANEL_SOLID, 20, TAB_BAR_H - 28.0, TAB_ICONS[i])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.size_flags_stretch_ratio = 1.3 if i == 1 else 1.0
+		b.size_flags_stretch_ratio = 1.25 if i == 1 else 1.0
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.add_theme_constant_override("icon_max_width", 44)
 		var idx := i
 		b.pressed.connect(func() -> void: _go_to(idx))
 		bar.add_child(b)
@@ -211,10 +239,16 @@ func _layout() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var m := GameConfig.get_safe_margins(get_viewport(), 16.0, 40.0, 16.0, 16.0)
 	var bar := _ui.get_node("TabBar") as HBoxContainer
-	bar.position = Vector2(float(m["left"]), vp.y - float(m["bottom"]) - TAB_BAR_H + 8.0)
-	bar.size = Vector2(vp.x - float(m["left"]) - float(m["right"]), TAB_BAR_H - 8.0)
-	var top := float(m["top"])
-	var h := bar.position.y - top - 14.0
+	var bar_bg := _ui.get_node("TabBarBg") as Panel
+	bar_bg.position = Vector2(0, vp.y - float(m["bottom"]) - TAB_BAR_H)
+	bar_bg.size = Vector2(vp.x, TAB_BAR_H + float(m["bottom"]))
+	bar.position = Vector2(float(m["left"]), bar_bg.position.y + 12.0)
+	bar.size = Vector2(vp.x - float(m["left"]) - float(m["right"]), TAB_BAR_H - 20.0)
+	var topbar := _ui.get_node("TopBar") as HBoxContainer
+	topbar.position = Vector2(float(m["left"]) + 6.0, float(m["top"]))
+	topbar.size = Vector2(vp.x - float(m["left"]) - float(m["right"]) - 6.0, TOP_BAR_H)
+	var top := float(m["top"]) + TOP_BAR_H + 8.0
+	var h := bar_bg.position.y - top - 14.0
 	for i in _screens.size():
 		var s := _screens[i]
 		s.position = Vector2(vp.x * i + float(m["left"]), top)
@@ -226,8 +260,9 @@ func _go_to(i: int, animate: bool = true) -> void:
 	tab = clampi(i, 0, 2)
 	var vp := get_viewport().get_visible_rect().size
 	for k in _tab_btns.size():
-		GameConfig.style_comic_button(_tab_btns[k], TAB_COLORS[k] if k == tab else UiKit.PANEL)
-		_tab_btns[k].add_theme_font_size_override("font_size", 15 if k == tab else 12)
+		UiKit.style_button(_tab_btns[k], UiKit.YELLOW if k == tab else UiKit.PANEL_SOLID)
+		_tab_btns[k].add_theme_font_size_override("font_size", 22 if k == tab else 18)
+	_title.text = TAB_TITLES[tab]
 	if tab == 1:
 		(_screens[1] as HomeScreen).refresh()
 	var cam_pos := Vector3(SPOT_X[tab], 3.4, CAM_DIST)
