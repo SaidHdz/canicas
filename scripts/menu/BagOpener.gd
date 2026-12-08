@@ -129,7 +129,7 @@ func _tazo_card(t: Dictionary) -> Control:
 	var mat_info: Dictionary = TazoDB.MATERIALS[mat]
 	var rc: Color = UiKit.RARITY_COLORS.get(String(mat_info["rarity"]), UiKit.GREY)
 	var p := PanelContainer.new()
-	p.custom_minimum_size = Vector2(520, 700)
+	p.custom_minimum_size = Vector2(540, 760)
 	p.add_theme_stylebox_override("panel", UiKit.skin_box(rc.darkened(0.15), 14.0))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var v := VBoxContainer.new()
@@ -145,7 +145,7 @@ func _tazo_card(t: Dictionary) -> Control:
 
 	var art := TextureRect.new()
 	art.texture = TazoIcons.get_texture(id, mat)
-	art.custom_minimum_size = Vector2(320, 320)
+	art.custom_minimum_size = Vector2(380, 380)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE

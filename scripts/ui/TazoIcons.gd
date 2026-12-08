@@ -47,7 +47,7 @@ static func get_texture(tazo_id: String, material_id: String = "") -> Texture2D:
 
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = 1.7
+	cam.size = 2.5
 	cam.position = Vector3(0.0, 0.0, 5.0)
 	vp.add_child(cam)
 

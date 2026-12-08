@@ -136,7 +136,7 @@ class TazoChip extends Control:
 			draw_arc(c, r + 4.0 + glow, 0.0, TAU, 48, INK, 3.0, true)
 		# El Tazo real (modelo 3D con su material)
 		if _art:
-			var side := r * 2.5
+			var side := r * 2.9
 			var tint := Color.WHITE if (is_ready and not used) else Color(0.55, 0.55, 0.62)
 			draw_texture_rect(_art, Rect2(c - Vector2(side, side) * 0.5, Vector2(side, side)), false, tint)
 		else:
