@@ -123,11 +123,7 @@ func _ready() -> void:
 	if pause_menu_button:
 		pause_menu_button.pressed.connect(_on_menu_pressed)
 
-	GameConfig.style_comic_button(resume_button, Color(0.14, 0.78, 0.36), TEX_PLAY, 48)
-	GameConfig.style_comic_button(pause_restart_button, Color(0.95, 0.48, 0.14), TEX_RESTART, 48)
-	GameConfig.style_comic_button(pause_menu_button, Color(0.18, 0.66, 0.94), TEX_HOME, 48)
-	GameConfig.style_comic_button(modal_restart_button, Color(0.95, 0.48, 0.14), TEX_RESTART, 48)
-	GameConfig.style_comic_button(modal_menu_button, Color(0.18, 0.66, 0.94), TEX_HOME, 48)
+	_restyle_modals()
 
 	_base_arena_pit_r = arena.pit_radius
 	_base_hole_pit_r = hole.pit_radius
@@ -1822,3 +1818,59 @@ func _set_pit_scale(k: float) -> void:
 				var d := Vector2(m.global_position.x, m.global_position.z).distance_to(arena.pit_center)
 				if d <= hole.pit_radius:
 					hole.mark_inside(m)
+
+
+# ---------------------------------------------------------------- Ventanas (estilo del menú)
+
+## Pausa y fin de partida con el mismo look del menú: panel con trazo de plumón,
+## Lilita One y botones gruesos con ícono.
+func _restyle_modals() -> void:
+	for modal in [pause_modal, game_over_modal]:
+		if modal == null:
+			continue
+		(modal as ColorRect).color = Color(UiKit.NAVY, 0.78)
+		modal.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var pause_panel := pause_modal.get_node("Center/Panel") as PanelContainer
+	var over_panel := game_over_modal.get_node("Center/ModalPanel") as PanelContainer
+	for panel in [pause_panel, over_panel]:
+		panel.add_theme_stylebox_override("panel", UiKit.skin_box(UiKit.PANEL_SOLID, 22.0))
+		panel.custom_minimum_size = Vector2(600, 0)
+	_style_modal_label(pause_modal.get_node("Center/Panel/Margin/VBox/TitleLabel") as Label, 52, UiKit.YELLOW)
+	_style_modal_label(game_over_modal.get_node("Center/ModalPanel/Margin/VBox/TitleLabel") as Label, 30, UiKit.CREAM)
+	_style_modal_label(winner_label, 50, UiKit.YELLOW)
+	_style_modal_label(economy_label, 26, Color.WHITE)
+	economy_label.add_theme_constant_override("line_spacing", 6)
+	_style_modal_button(resume_button, "CONTINUAR", UiKit.GREEN, "jugar")
+	_style_modal_button(pause_restart_button, "REINICIAR", UiKit.CORAL, "cambiar")
+	_style_modal_button(pause_menu_button, "MENÚ", UiKit.BLUE, "flecha_izq")
+	_style_modal_button(modal_restart_button, "OTRA RONDA", UiKit.YELLOW, "cambiar")
+	_style_modal_button(modal_menu_button, "MENÚ", UiKit.BLUE, "flecha_izq")
+
+
+func _style_modal_label(l: Label, size: int, col: Color) -> void:
+	if l == null:
+		return
+	l.add_theme_font_override("font", UiKit.FONT)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_outline_color", UiKit.NAVY)
+	l.add_theme_constant_override("outline_size", 10)
+
+
+func _style_modal_button(b: Button, text: String, col: Color, icon_name: String) -> void:
+	if b == null:
+		return
+	b.text = text
+	b.custom_minimum_size = Vector2(0, 100)
+	b.focus_mode = Control.FOCUS_NONE
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	b.add_theme_font_override("font", UiKit.FONT)
+	b.add_theme_font_size_override("font_size", 36)
+	for c in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, Color.WHITE)
+	b.add_theme_color_override("font_outline_color", UiKit.NAVY)
+	b.add_theme_constant_override("outline_size", 9)
+	b.add_theme_constant_override("h_separation", 12)
+	b.add_theme_constant_override("icon_max_width", 52)
+	b.icon = UiKit.icon(icon_name)
+	UiKit.style_button(b, col)
