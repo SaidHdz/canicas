@@ -25,6 +25,17 @@ var mouth_down := true:
 		mouth_down = v
 		_orient()
 var _cam: Camera3D
+var tint := Color(0.66, 0.97, 0.82)   # color del vidrio (ENVASES)
+var _front_mat: ShaderMaterial
+var _back_mat: ShaderMaterial
+
+
+func set_tint(c: Color) -> void:
+	tint = c
+	if _front_mat:
+		_front_mat.set_shader_parameter("tint", c)
+	if _back_mat:
+		_back_mat.set_shader_parameter("tint", c)
 var _bottle: Node3D
 var color := Color.WHITE
 var _vp: SubViewport
@@ -78,14 +89,17 @@ func _ready() -> void:
 	# caras de atrás: misma malla volteada
 	var mb_shader_cull := ShaderMaterial.new()
 	bottle.add_child(back)
-	back.material_override = _cull_front(mb)
+	_back_mat = _cull_front(mb)
+	_back_mat.set_shader_parameter("tint", tint)
+	back.material_override = _back_mat
 	var front := MeshInstance3D.new()
 	front.mesh = BOTTLE_MESH
 	var mf := ShaderMaterial.new()
 	mf.shader = GLASS
 	mf.render_priority = 1
 	mf.set_shader_parameter("body_alpha", 0.22)
-	mf.set_shader_parameter("tint", Color(0.66, 0.97, 0.82))
+	mf.set_shader_parameter("tint", tint)
+	_front_mat = mf
 	front.material_override = mf
 	bottle.add_child(front)
 	# colisión con la forma real (por dentro)

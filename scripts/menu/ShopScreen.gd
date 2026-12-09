@@ -96,6 +96,35 @@ func _rebuild() -> void:
 		st_row.add_child(sc)
 	_list.add_child(st_row)
 
+	# Envases (skins del recipiente de canicas)
+	_list.add_child(_section("ENVASES"))
+	var e_row := _grid(3)
+	for eid in GameConfig.ENVASES.keys():
+		var info: Dictionary = GameConfig.ENVASES[eid]
+		var owned := GameConfig.owned_envases.has(eid)
+		var ec := _card("", String(info["name"]), "ENVASE", int(info["price"]), String(info["currency"]), owned,
+			func() -> void: _buy_envase(String(eid)))
+		var ico := EnvaseIcon.new()
+		ico.tint = info["tint"]
+		ico.custom_minimum_size = Vector2(84, 96)
+		ico.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		ec.get_node("V").add_child(ico)
+		ec.get_node("V").move_child(ico, 0)
+		if owned:
+			var b := ec.get_node("V/Buy") as Button
+			var on := GameConfig.envase == eid
+			b.text = "PUESTO" if on else "USAR"
+			b.icon = null
+			b.disabled = on
+			UiKit.style_button(b, UiKit.GREY if on else UiKit.BLUE)
+			if not on:
+				b.pressed.connect(func() -> void:
+					GameConfig.set_envase(String(eid))
+					UiKit.toast(self, "¡%s PUESTO!" % String(info["name"]))
+					_rebuild())
+		e_row.add_child(ec)
+	_list.add_child(e_row)
+
 	# Monedas (dinero real: pendiente)
 	_list.add_child(_section("MONEDAS"))
 	var c_row := _grid(3)
@@ -188,6 +217,38 @@ func _buy_bag(kind: String) -> void:
 		return
 	var result := GameConfig.open_bag(kind)
 	BagOpener.open(_overlay_parent(), result)
+
+
+func _buy_envase(eid: String) -> void:
+	var info: Dictionary = GameConfig.ENVASES[eid]
+	if GameConfig.buy_envase(eid):
+		UiKit.toast(self, "¡%s! YA ES TU ENVASE" % String(info["name"]))
+		_rebuild()
+	else:
+		var cur := String(info["currency"])
+		UiKit.toast(self, "FALTAN %d %s" % [int(info["price"]) - GameConfig.get_currency(cur), cur.to_upper()])
+
+
+## Botellita dibujada para la tienda (silueta con el color del envase).
+class EnvaseIcon extends Control:
+	var tint := Color.WHITE
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var ink := Color(0.07, 0.04, 0.1)
+		var w := size.x
+		var h := size.y
+		var cx := w * 0.5
+		var pts := PackedVector2Array([
+			Vector2(cx - 7, 4), Vector2(cx + 7, 4), Vector2(cx + 7, h * 0.22), Vector2(cx + 20, h * 0.42),
+			Vector2(cx + 20, h - 6), Vector2(cx - 20, h - 6), Vector2(cx - 20, h * 0.42), Vector2(cx - 7, h * 0.22)])
+		var o := PackedVector2Array()
+		for p in pts:
+			o.append(Vector2(cx, h * 0.5) + (p - Vector2(cx, h * 0.5)) * 1.1)
+		draw_colored_polygon(o, ink)
+		draw_colored_polygon(pts, Color(tint, 0.9))
+		draw_rect(Rect2(cx - 20, h * 0.55, 40, h * 0.18), Color(1, 1, 1, 0.55))
+		draw_line(Vector2(cx - 12, h * 0.45), Vector2(cx - 12, h - 14), Color(1, 1, 1, 0.7), 4.0)
 
 
 func _buy_style(sid: String) -> void:

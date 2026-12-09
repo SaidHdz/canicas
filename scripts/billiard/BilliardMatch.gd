@@ -100,6 +100,9 @@ var _clock_label: Label = null
 
 func _ready() -> void:
 	MusicPlayer.play("match")
+	game_over_modal.visibility_changed.connect(func() -> void:
+		if game_over_modal.visible:
+			_modals_on_top())
 	modal_restart_button.pressed.connect(start_round)
 	modal_menu_button.pressed.connect(_on_menu_pressed)
 	resume_button.pressed.connect(_on_resume_pressed)
@@ -132,6 +135,7 @@ func _exit_tree() -> void:
 # ------------------------------------------------------------------ Partida
 
 func start_round() -> void:
+	_botellazo_used = [false, false]
 	get_tree().paused = false
 	pause_modal.visible = false
 	game_over_modal.visible = false
@@ -265,6 +269,8 @@ func _name(p: int) -> String:
 
 
 func _begin_turn() -> void:
+	if _place_hint and is_instance_valid(_place_hint) and _place_hint.visible:
+		_show_place_hint(false)
 	if floating_hud._tazo_bar and not floating_hud._tazo_bar.refresher.is_valid():
 		floating_hud._tazo_bar.refresher = _update_hud
 	_tick_blink()
@@ -304,11 +310,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if state == State.PLACING and not shooters[current].is_bot:
-		if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		# Arrastra para ver dónde cabe (verde/rojo) y suelta para acomodarla
+		if event is InputEventScreenTouch:
 			var t := event as InputEventScreenTouch
-			if _on_controls(t.position):
-				return
-			_try_place_ball_in_hand(t.position)
+			if t.pressed:
+				if _on_controls(t.position):
+					return
+				_place_drag = true
+				_update_place_hint(t.position)
+			elif _place_drag:
+				_place_drag = false
+				if _place_hint:
+					_place_hint.dragging = false
+				_try_place_ball_in_hand(t.position)
+		elif event is InputEventScreenDrag and _place_drag:
+			_update_place_hint((event as InputEventScreenDrag).position)
 		return
 	if state != State.AIMING or shooters[current].is_bot or game_over_modal.visible:
 		return
@@ -325,12 +341,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				pull_vector = Vector2.ZERO
 				shot_cancelled = true
 				_pull_history.clear()
+				_aim_stick().start(touch.position, max_pull, deadzone)
 		elif touch.index == _active_touch_index:
 			_end_drag(touch.canceled)
 	elif event is InputEventScreenDrag and is_dragging:
 		var drag := event as InputEventScreenDrag
 		if drag.index == _active_touch_index:
 			drag_current = drag.position
+			if _stick:
+				_stick.move(drag.position)
 			pull_vector = (drag_start - drag_current).limit_length(max_pull)
 			shot_cancelled = pull_vector.length() < deadzone
 			_pull_history.append([Time.get_ticks_msec(), pull_vector])
@@ -361,6 +380,8 @@ func _end_drag(canceled: bool) -> void:
 		return
 	is_dragging = false
 	_active_touch_index = -1
+	if _stick:
+		_stick.stop()
 	aim_visual.clear_aim()
 	camera_rig.set_aim_tension(0.0)
 	var s := shooters[current]
@@ -377,6 +398,17 @@ func _end_drag(canceled: bool) -> void:
 			break
 	var dir := _pull_to_world_dir(pull_vector)
 	_launch(dir * pull_vector.length() * force_multiplier * s.shot_power_mult)
+
+
+var _stick: AimStick = null
+
+
+func _aim_stick() -> AimStick:
+	if _stick == null or not is_instance_valid(_stick):
+		_stick = AimStick.new()
+		hud.add_child(_stick)
+		hud.move_child(_stick, 0)   # debajo del resto del HUD
+	return _stick
 
 
 func _pull_to_world_dir(pull: Vector2) -> Vector3:
@@ -634,6 +666,7 @@ func _launch(vel: Vector3) -> void:
 	camera_rig.release_aim_snap(strength)
 	# Kickback: la cámara se va hacia atrás del tiro y el FOV da un empujón
 	camera_rig.add_trauma(0.18 * strength, -1.6 * strength, -dir)
+	_festejo_done_shot = false
 	_shot_pocketed.clear()
 	_shot_hits = 0
 	_shot_walls = 0
@@ -648,6 +681,8 @@ var _tazo_refresh_t := 0.0
 
 
 func _process(delta: float) -> void:
+	if _stick and _stick._on and not is_dragging:
+		_stick.stop()   # por si algo cortó el apuntado (cambio de turno, Tazo, etc.)
 	# Mientras apuntas, los Tazos se re-evalúan seguido (por si una animación dejó el estado viejo)
 	if state == State.AIMING:
 		_tazo_refresh_t -= delta
@@ -885,7 +920,8 @@ func _pocket(m: Marble, pk: Vector2) -> void:
 	if delay > 0.0:
 		await get_tree().create_timer(delay).timeout
 	_pocket_fx(m, pk, entry)
-	_fly_to_tray(pk, entry)
+	if not _try_festejo(pk, entry):
+		_fly_to_tray(pk, entry)
 	if String(entry["kind"]) == "ball":
 		var ow := int(entry["owner"])
 		var col := UiKit.YELLOW if ow == current else UiKit.CORAL
@@ -1173,7 +1209,40 @@ func _begin_ball_in_hand() -> void:
 			var spot: Vector2 = plan.get("place", _home[current])
 			_shooters_place(spot))
 	else:
-		_status_persist("BOLA EN MANO: TOCA DONDE PONER TU TIRADORA", UiKit.YELLOW)
+		_status_persist("BOLA EN MANO: ARRASTRA Y SUELTA TU TIRADORA", UiKit.YELLOW)
+		var sp := camera.unproject_position(shooters[current].global_position)
+		juice.spawn_callout(hud, sp + Vector2(0, -90), "¡BOLA EN MANO!", UiKit.YELLOW)
+		juice.haptic(30)
+		_show_place_hint(true)
+
+
+var _place_hint: PlaceHint = null
+var _place_drag := false
+
+
+func _show_place_hint(on: bool) -> void:
+	if on:
+		if _place_hint == null or not is_instance_valid(_place_hint):
+			_place_hint = PlaceHint.new()
+			hud.add_child(_place_hint)
+		_place_hint.visible = true
+		_place_hint.dragging = false
+		_place_hint.target = camera.unproject_position(shooters[current].global_position)
+		var edge := camera.unproject_position(shooters[current].global_position + Vector3(R, 0, 0))
+		_place_hint.radius = maxf(22.0, edge.distance_to(_place_hint.target) * 1.3)
+		_place_hint.set_process(true)
+	elif _place_hint and is_instance_valid(_place_hint):
+		_place_hint.visible = false
+		_place_hint.set_process(false)
+
+
+func _update_place_hint(screen_pos: Vector2) -> void:
+	if _place_hint == null or not is_instance_valid(_place_hint):
+		return
+	_place_hint.dragging = true
+	_place_hint.finger = screen_pos
+	var hit: Variant = Plane(Vector3.UP, R).intersects_ray(camera.project_ray_origin(screen_pos), camera.project_ray_normal(screen_pos))
+	_place_hint.ok = hit != null and _spot_ok(Vector2((hit as Vector3).x, (hit as Vector3).z), arena.half_width - 0.8, arena.half_length - 0.8, shooters[current])
 
 
 func _try_place_ball_in_hand(screen_pos: Vector2) -> void:
@@ -1197,6 +1266,7 @@ func _shooters_place(xz: Vector2) -> void:
 	s.visual.scale = Vector3.ONE * 0.4
 	s.create_tween().tween_property(s.visual, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_status.visible = false
+	_show_place_hint(false)
 	_begin_turn()
 
 
@@ -1299,29 +1369,123 @@ func _finish(winner: int) -> void:
 	aim_visual.clear_aim()
 	_status.visible = false
 	var place := 1 if winner == 0 else 2
-	var lines: Array[String] = []
-	lines.append("MARCADOR  %d - %d" % [scores[0], scores[1]])
+	# filas de recompensa: [ícono, cantidad grande, detalle chico, color]
+	var rows: Array = []
 	var reward := GameConfig.match_canicas(place)
 	GameConfig.add_won_marbles(reward)
-	lines.append("+%d CANICAS (TOTAL: %d)" % [reward, GameConfig.marbles_bank])
+	rows.append(["canica", "+%d" % reward, "CANICAS · TIENES %d" % GameConfig.marbles_bank, UiKit.CREAM])
 	var human := shooters[0]
 	var coins := int(round((6.0 if place == 1 else 2.0) * human.coin_luck_mult))
 	GameConfig.add_monedas(coins)
-	lines.append("+%d MONEDAS" % coins)
+	rows.append(["moneda", "+%d" % coins, "MONEDAS", UiKit.YELLOW])
 	if GameConfig.game_mode == GameConfig.GameMode.VS_AI:
 		GameConfig.record_match(place == 1)
 		var dp := GameConfig.apply_match_points(place)
-		lines.append("%+d PUNTOS · %s (%d)" % [dp, GameConfig.get_arena_name(), GameConfig.arena_points])
+		rows.append(["trofeo", "%+d" % dp, "PUNTOS · %s (%d)" % [GameConfig.get_arena_name(), GameConfig.arena_points],
+			UiKit.GREEN if dp >= 0 else UiKit.CORAL])
 	if place == 1:
 		var bag := GameConfig.grant_win_bag()
 		if bag != "":
-			lines.append("+1 %s" % String(GameConfig.BAG_KINDS[bag]["name"]))
+			rows.append(["bolsa", "+1", String(GameConfig.BAG_KINDS[bag]["name"]), UiKit.PURPLE])
 		elif GameConfig.bags.size() >= GameConfig.MAX_BAGS:
-			lines.append("RANURAS DE BOLSA LLENAS")
-	winner_label.text = "¡GANASTE!" if (winner == 0 and GameConfig.game_mode == GameConfig.GameMode.VS_AI) else "¡GANA %s!" % _name(winner)
-	economy_label.text = "\n".join(lines)
+			rows.append(["bolsa", "LLENO", "RANURAS DE BOLSA LLENAS", UiKit.GREY])
+	var vs_ai := GameConfig.game_mode == GameConfig.GameMode.VS_AI
+	var won := winner == 0
+	winner_label.text = ("¡GANASTE!" if won else "¡PERDISTE!") if vs_ai else "¡GANA %s!" % _name(winner)
+	winner_label.add_theme_color_override("font_color", UiKit.YELLOW if (won or not vs_ai) else UiKit.CORAL)
+	economy_label.visible = false
+	_build_result(rows)
+	_modals_on_top()
 	game_over_modal.visible = true
+	_pop_result()
 	_update_hud()
+
+
+var _result_box: VBoxContainer = null
+
+
+## Modal de fin: jerarquía clara — resultado GRANDE, marcador, y recompensas en filas con ícono.
+func _build_result(rows: Array) -> void:
+	if _result_box and is_instance_valid(_result_box):
+		_result_box.free()
+	var vb := winner_label.get_parent() as VBoxContainer
+	vb.add_theme_constant_override("separation", 14)
+	var title := vb.get_node_or_null("TitleLabel") as Label
+	if title:
+		title.text = "FIN DE LA PARTIDA"
+		title.add_theme_font_size_override("font_size", 22)
+		title.modulate = Color(1, 1, 1, 0.7)
+	winner_label.add_theme_font_size_override("font_size", 64)
+	_result_box = VBoxContainer.new()
+	_result_box.add_theme_constant_override("separation", 12)
+	vb.add_child(_result_box)
+	vb.move_child(_result_box, economy_label.get_index())
+	# Marcador: TÚ 5 – 3 RIVAL
+	var sc := HBoxContainer.new()
+	sc.alignment = BoxContainer.ALIGNMENT_CENTER
+	sc.add_theme_constant_override("separation", 16)
+	var n0 := UiKit.label(_name(0), 24, shooters[0].marble_color.lightened(0.35), 6)
+	var s0 := UiKit.label(str(scores[0]), 54, Color.WHITE, 10)
+	var dash := UiKit.label("–", 40, Color(1, 1, 1, 0.5), 8)
+	var s1 := UiKit.label(str(scores[1]), 54, Color.WHITE, 10)
+	var n1 := UiKit.label(_name(1), 24, shooters[1].marble_color.lightened(0.35), 6)
+	for c in [n0, s0, dash, s1, n1]:
+		(c as Label).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		sc.add_child(c)
+	_result_box.add_child(sc)
+	# Recompensas en un recuadro hundido
+	var head := UiKit.label("RECOMPENSAS", 20, UiKit.CREAM, 5)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.modulate = Color(1, 1, 1, 0.75)
+	_result_box.add_child(head)
+	var inset := PanelContainer.new()
+	inset.add_theme_stylebox_override("panel", UiKit.box(Color(0, 0, 0, 0.28), 18, 16))
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 10)
+	inset.add_child(list)
+	_result_box.add_child(inset)
+	for r in rows:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		var tex := UiKit.icon(String(r[0]))
+		if tex:
+			var ic := TextureRect.new()
+			ic.texture = tex
+			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ic.custom_minimum_size = Vector2(48, 48)
+			row.add_child(ic)
+		var amt := UiKit.label(String(r[1]), 38, r[3], 8)
+		amt.custom_minimum_size.x = 100
+		amt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(amt)
+		var det := UiKit.label(String(r[2]), 20, UiKit.CREAM, 5)
+		det.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		det.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		det.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_child(det)
+		list.add_child(row)
+
+
+## Entrada escalonada: resultado, marcador y cada recompensa aparecen uno tras otro.
+func _pop_result() -> void:
+	var items: Array = [winner_label]
+	if _result_box:
+		items.append(_result_box.get_child(0))
+		for r in _result_box.get_child(2).get_child(0).get_children():
+			items.append(r)
+	var d := 0.0
+	for it in items:
+		var c := it as Control
+		c.modulate.a = 0.0
+		var tw := c.create_tween()
+		tw.tween_interval(d)
+		tw.tween_property(c, "modulate:a", 1.0, 0.18)
+		d += 0.25 if it == winner_label else 0.12
+	await get_tree().process_frame
+	winner_label.pivot_offset = winner_label.size * 0.5
+	winner_label.scale = Vector2.ONE * 1.6
+	winner_label.create_tween().tween_property(winner_label, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _update_hud() -> void:
@@ -1364,7 +1528,7 @@ func _flash_status(text: String, col: Color) -> void:
 		_status.visible = false
 		_status.modulate.a = 1.0
 		if state == State.PLACING and not shooters[current].is_bot:
-			_status_persist("BOLA EN MANO: TOCA DONDE PONER TU TIRADORA", UiKit.YELLOW))
+			_status_persist("BOLA EN MANO: ARRASTRA Y SUELTA TU TIRADORA", UiKit.YELLOW))
 
 
 func _status_persist(text: String, col: Color) -> void:
@@ -1380,8 +1544,17 @@ func _status_persist(text: String, col: Color) -> void:
 func _on_pause_pressed() -> void:
 	if state == State.GAME_OVER:
 		return
+	_modals_on_top()
 	pause_modal.visible = true
 	get_tree().paused = true
+
+
+## Los menús de pausa/fin siempre arriba de todo lo que se agrega al HUD después (botellas, ¡JA!...).
+func _modals_on_top() -> void:
+	for m in [game_over_modal, pause_modal]:
+		if is_instance_valid(m) and m.get_parent():
+			m.get_parent().move_child(m, -1)
+			m.z_index = 50
 
 
 func _on_resume_pressed() -> void:
@@ -1450,6 +1623,15 @@ func _on_tazo_pressed(slot_idx: int) -> void:
 
 
 func _activate_tazo(m: Marble, id: String) -> bool:
+	if id == "botellazo":
+		if _botellazo_used[current]:
+			if not m.is_bot:
+				floating_hud._on_tazo_denied(-1, "SOLO 1 VEZ POR PARTIDA")
+			return false
+		if scores[1 - current] <= 0 or _bottles.size() < 2:
+			if not m.is_bot:
+				floating_hud._on_tazo_denied(-1, "SU BOTELLA ESTÁ VACÍA")
+			return false
 	if id == "barricada" and _best_pocket_to_block(current) < 0:
 		floating_hud._on_tazo_denied(-1, "NO HAY HOYO QUE TAPAR")
 		return false
@@ -1510,6 +1692,8 @@ func _activate_tazo(m: Marble, id: String) -> bool:
 			_begin_relevo(m)
 		"dados":
 			_roll_dice()
+		"botellazo":
+			_do_botellazo()
 		"petardo":
 			_petardo_armed = true
 			m.hit_flash_white(0.2)
@@ -1520,18 +1704,17 @@ func _activate_tazo(m: Marble, id: String) -> bool:
 					_ghost_exceptions.append(b)
 	_tazo_used = true
 	_used_tazo_id = id
-	# La cámara del billar ve desde arriba: el Tazo va acostado de cara a ella (si no, sale de canto)
-	var holder := Node3D.new()
-	add_child(holder)
-	holder.global_position = m.global_position + Vector3(0.0, 1.4, 0.0)
-	holder.rotation_degrees = Vector3(camera_rig.pitch_degrees, 0.0, 0.0)
-	var t3d := Tazo3D.new()
-	t3d.setup(id)
-	holder.add_child(t3d)
-	t3d.play_activation(m, 1.35)
-	t3d.tree_exited.connect(holder.queue_free)
+	# Presentación grande en 2D: sale del botón (o de la tarjeta del rival), se planta y cae en la canica
 	var col := TazoDB.get_color(id)
-	juice.spawn_callout(hud, camera.unproject_position(m.global_position + Vector3(0.0, 1.3, 0.0)), "¡%s!" % TazoDB.get_display_name(id), col)
+	var to := camera.unproject_position(m.global_position)
+	var from := to
+	if not m.is_bot and floating_hud._tazo_bar:
+		for ch in floating_hud._tazo_bar._chips:
+			if ch.visible and ch.slot_idx < m.deck.size() and String(m.deck[ch.slot_idx]) == id:
+				from = ch.get_global_rect().get_center()
+	elif m.is_bot and floating_hud._cards.size() > 1:
+		from = (floating_hud._cards[1] as Control).get_global_rect().get_center()
+	TazoReveal.play(hud, id, from, to)
 	_tazo_caption(id, col)
 	juice.spawn_impact_vfx(m.global_position, 0.8, col, false)
 	juice.play_bumper_sfx(0.7)
@@ -1598,6 +1781,43 @@ func _trigger_terremoto() -> void:
 
 
 var _quake_turn: bool = false
+var _botellazo_used := [false, false]
+
+
+## BOTELLAZO: zape a la botella del rival; una de sus canicas sale volando de regreso a la mesa.
+func _do_botellazo() -> void:
+	var q := 1 - current
+	_botellazo_used[current] = true
+	scores[q] = maxi(0, scores[q] - 1)
+	var bv: BottleView = _bottles[q] if q < _bottles.size() else null
+	if bv and is_instance_valid(bv):
+		# el zape: la botella se sacude y se aplasta
+		bv.pivot_offset = bv.size * 0.5
+		var tw := bv.create_tween()
+		for r in [0.35, -0.28, 0.18, -0.1, 0.0]:
+			tw.tween_property(bv, "rotation", r, 0.06)
+		var tw2 := bv.create_tween()
+		tw2.tween_property(bv, "scale", Vector2(1.25, 0.8), 0.06)
+		tw2.tween_property(bv, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+		juice.spawn_callout(hud, bv.get_global_rect().get_center(), "¡ZAPE!", TazoDB.get_color("botellazo"))
+	camera_rig.add_trauma(0.35, 0.0, Vector3.ZERO)
+	juice.haptic(50)
+	juice.play_bumper_sfx(1.0)
+	var spot := _center_free_spot()
+	if spot.x > 900.0:
+		spot = _free_spot_near(Vector2.ZERO)
+	var b := _spawn_marble(spot, shooters[q].marble_color, shooters[q].marble_color.lightened(0.4), OBJECT_STYLE)
+	b.player_id = q
+	balls.append(b)
+	ball_owner[b.get_instance_id()] = q
+	b.freeze = true
+	b.collision_layer = 0
+	b.collision_mask = 0
+	b.global_position = _bottle_world(q)
+	b.visible = false
+	_toss_one(b, Vector3(spot.x, R, spot.y), 0.18, _toss_gen, q, 6)
+	_update_trays()
+	_update_hud()
 var _ghost_exceptions: Array[Marble] = []
 
 
@@ -2069,6 +2289,8 @@ func _build_trays() -> void:
 		_trays.append(t)
 		var bv := BottleView.new()
 		bv.max_count = balls_per_player
+		# envase: el tuyo el que tengas puesto; el del rival al azar
+		bv.tint = GameConfig.envase_tint(GameConfig.envase) if i == _human_slot() else GameConfig.envase_tint(String(GameConfig.ENVASES.keys().pick_random()))
 		bv.vertical = true
 		hud.add_child(bv)
 		_bottles.append(bv)
@@ -2145,6 +2367,34 @@ func _sink_into(m: Marble, pk: Vector2) -> void:
 
 
 ## Una bolita vuela del hoyo a la charola del dueño (así se ve a dónde se fue la canica).
+## Festejos meme: máximo uno por tiro; 35% al meter una propia, seguro si ya van 2+ en el tiro.
+const FESTEJO_CHANCE := 0.35
+var _festejo_done_shot := false
+
+
+## true si el festejo ya se encarga de llevar la canica a la botella (OVNI).
+func _try_festejo(pk: Vector2, entry: Dictionary) -> bool:
+	if String(entry["kind"]) != "ball" or int(entry["owner"]) != current or _festejo_done_shot:
+		return false
+	if randf() > FESTEJO_CHANCE and _pending_count(current) < 2:
+		return false
+	_festejo_done_shot = true
+	var o := int(entry["owner"])
+	var kind: String = Festejos.KINDS.pick_random()
+	var at := camera.unproject_position(Vector3(pk.x, 0.3, pk.y))
+	var col := shooters[o].marble_color
+	if kind == "kaboom":
+		camera_rig.add_trauma(0.4, 0.0, Vector3.ZERO)
+		juice.haptic(60)
+	if kind == "ovni":
+		Festejos.play(hud, kind, at, _bottle_mouth(o), col, func() -> void:
+			if o < _bottles.size() and is_instance_valid(_bottles[o]):
+				_bottles[o].add_marble(col))
+		return true
+	Festejos.play(hud, kind, at, _bottle_mouth(o), col)
+	return false
+
+
 func _fly_to_tray(pk: Vector2, entry: Dictionary) -> void:
 	if String(entry["kind"]) != "ball":
 		return
@@ -3219,14 +3469,36 @@ func _build_emote_button() -> void:
 	if _emote_btn:
 		return
 	# Encima de tu tarjeta de perfil (abajo a la derecha); las canicas suben a la esquina
-	_emote_btn = UiKit.button("¡JA!", UiKit.CREAM, 24, 64)
-	_emote_btn.add_theme_color_override("font_color", UiBox.INK)
-	_emote_btn.add_theme_constant_override("outline_size", 0)
-	_emote_btn.custom_minimum_size = Vector2(104, 64)
+	# Ícono de globo de comentario (más claro que el texto "¡JA!") y más grande
+	_emote_btn = UiKit.button("", UiKit.CREAM, 24, 84)
+	_emote_btn.custom_minimum_size = Vector2(112, 84)
+	var ico := ChatGlyph.new()
+	ico.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_emote_btn.add_child(ico)
 	hud.add_child(_emote_btn)
 	floating_hud.move_bank_to_top()
 	_place_emote_btn.call_deferred()
 	_emote_btn.pressed.connect(_toggle_emote_menu)
+
+
+## Globo de diálogo con "..." dibujado (ícono del botón de frases).
+class ChatGlyph extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var ink := Color(0.07, 0.04, 0.1)
+		var c := size * 0.5 + Vector2(0, -6)
+		var w := minf(size.x * 0.62, 70.0)
+		var h := w * 0.62
+		var r := Rect2(c - Vector2(w, h) * 0.5, Vector2(w, h))
+		var tail := PackedVector2Array([r.position + Vector2(w * 0.22, h - 2), r.position + Vector2(w * 0.12, h + 16), r.position + Vector2(w * 0.45, h - 2)])
+		var tail_o := PackedVector2Array([tail[0] + Vector2(-4, 0), tail[1] + Vector2(-3, 5), tail[2] + Vector2(4, 0)])
+		draw_colored_polygon(tail_o, ink)
+		draw_style_box(UiBox.make(ink, h * 0.45, 0, 0), r.grow(4))
+		draw_style_box(UiBox.make(Color.WHITE, h * 0.45, 0, 0), r)
+		draw_colored_polygon(tail, Color.WHITE)
+		for k in range(3):
+			draw_circle(c + Vector2((k - 1) * w * 0.24, 0), h * 0.11, ink)
 
 
 func _place_emote_btn() -> void:

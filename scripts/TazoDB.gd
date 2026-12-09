@@ -145,6 +145,11 @@ const TAZOS := {
 		"color": Color(0.95, 0.28, 0.32),
 		"desc": "Tu guía se vuelve larguísima y te enseña hasta 3 rebotes",
 	},
+	"botellazo": {
+		"name": "BOTELLAZO", "role": Role.TACTICO, "cost": 80,
+		"color": Color(0.32, 0.85, 0.55),
+		"desc": "Zape a la botella del rival: una de sus canicas regresa a la mesa. 1 vez por partida",
+	},
 }
 
 const DEFAULT_DECK := ["bombocha", "rayo", "freno"]
@@ -168,12 +173,13 @@ const _DEFAULT_MATERIAL := {
 	"bomba": "metal", "cambiazo": "holografico", "pintura": "peluche", "abduccion": "holografico",
 	"relevo": "metal", "dados": "plastico", "petardo": "metal",
 	"hoyo_portatil": "metal", "humo": "plastico", "chiras_pelas": "holografico", "francotirador": "metal",
+	"botellazo": "peluche",
 }
 
 ## Tazos que solo existen en el billar (en Caos se rechazan)
 const BILLIARD_ONLY := ["portalito", "traicionero", "pinball", "hidra", "bomba",
 	"cambiazo", "pintura", "abduccion", "relevo", "dados", "petardo",
-	"hoyo_portatil", "humo", "chiras_pelas", "francotirador"]
+	"hoyo_portatil", "humo", "chiras_pelas", "francotirador", "botellazo"]
 
 ## Subir de nivel: cuesta monedas y copias repetidas. Nivel máximo 10.
 const MAX_LEVEL := 10

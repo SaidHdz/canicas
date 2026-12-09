@@ -82,6 +82,42 @@ const BAG_KINDS := {
 	"familiar": {"name": "BOLSA FAMILIAR", "icon": "bolsa_familiar", "secs": 3 * 3600, "tazos": 5,
 		"canicas": [100, 160], "monedas": [5, 10], "weights": [10, 40, 35, 15], "price": 25, "currency": "monedas"},
 }
+## ENVASES: skins del recipiente donde se juntan tus canicas (por ahora tintes del vidrio;
+## para modelos nuevos agrega "mesh": "res://...obj" y BottleView lo usará).
+const ENVASES := {
+	"refresco": {"name": "REFRESCO", "tint": Color(0.66, 0.97, 0.82), "price": 0, "currency": ""},
+	"caguama": {"name": "CAGUAMA", "tint": Color(0.98, 0.6, 0.2), "price": 180, "currency": "canicas"},
+	"garrafon": {"name": "GARRAFÓN", "tint": Color(0.5, 0.78, 1.0), "price": 220, "currency": "canicas"},
+	"mezcal": {"name": "MEZCALITO", "tint": Color(0.95, 0.95, 0.88), "price": 260, "currency": "canicas"},
+	"rosa": {"name": "ROSA MEXICANO", "tint": Color(1.0, 0.42, 0.72), "price": 25, "currency": "monedas"},
+	"oro": {"name": "ORO RANCIO", "tint": Color(1.0, 0.82, 0.28), "price": 45, "currency": "monedas"},
+}
+var owned_envases: Array = ["refresco"]
+var envase := "refresco"
+
+
+func envase_tint(id: String) -> Color:
+	return (ENVASES.get(id, ENVASES["refresco"]) as Dictionary)["tint"]
+
+
+func buy_envase(id: String) -> bool:
+	if owned_envases.has(id) or not ENVASES.has(id):
+		return false
+	var o: Dictionary = ENVASES[id]
+	if int(o["price"]) > 0 and not spend(String(o["currency"]), int(o["price"])):
+		return false
+	owned_envases.append(id)
+	envase = id
+	save_economy()
+	return true
+
+
+func set_envase(id: String) -> void:
+	if owned_envases.has(id):
+		envase = id
+		save_economy()
+
+
 ## Skins de canica que se venden en la tienda (las demás ya vienen desbloqueadas).
 const SHOP_STYLES := {
 	"lechera": {"price": 120, "currency": "canicas"},
@@ -180,6 +216,8 @@ func load_economy() -> void:
 	collection = cfg.get_value("economy", "collection", {})
 	bags = cfg.get_value("economy", "bags", [{"kind": "chica", "ready_at": 1}])
 	owned_styles = cfg.get_value("economy", "owned_styles", STARTER_STYLES.duplicate())
+	owned_envases = cfg.get_value("economy", "owned_envases", ["refresco"])
+	envase = String(cfg.get_value("economy", "envase", "refresco"))
 	owned_emotes = cfg.get_value("economy", "owned_emotes", [])
 	equipped_emotes = cfg.get_value("economy", "equipped_emotes", DEFAULT_EMOTES.duplicate())
 	_fix_emotes()
@@ -228,6 +266,8 @@ func save_economy() -> void:
 	cfg.set_value("economy", "collection", collection)
 	cfg.set_value("economy", "bags", bags)
 	cfg.set_value("economy", "owned_styles", owned_styles)
+	cfg.set_value("economy", "owned_envases", owned_envases)
+	cfg.set_value("economy", "envase", envase)
 	cfg.set_value("economy", "owned_emotes", owned_emotes)
 	cfg.set_value("economy", "equipped_emotes", equipped_emotes)
 	cfg.set_value("economy", "last_gift_day", last_gift_day)
