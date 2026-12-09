@@ -2,7 +2,7 @@
 # Publica una APK nueva en GitHub como un release NUEVO (no reemplaza el anterior),
 # así la página de Releases siempre muestra la más reciente con su fecha.
 #   bash tools/release.sh "Notas del cambio"
-# Sube version/code en 1 y version/name al siguiente parche (0.3.0 -> 0.3.1).
+# Sube version/code en 1 y version/name al siguiente parche (0.3.0 -> 0.3.1), o usa VERSION=x.y.z.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 NOTES="${1:-Build nuevo}"
@@ -10,8 +10,10 @@ CFG=export_presets.cfg
 
 code=$(grep -m1 '^version/code=' "$CFG" | cut -d= -f2)
 name=$(grep -m1 '^version/name=' "$CFG" | cut -d= -f2 | tr -d '"')
-if [ "${BUMP:-1}" = "1" ]; then
-  code=$((code + 1))
+code=$((code + 1))
+if [ -n "${VERSION:-}" ]; then
+  name="$VERSION"          # p. ej. VERSION=0.4.0 bash tools/release.sh "..."
+else
   IFS=. read -r ma mi pa <<< "$name"
   name="$ma.$mi.$((pa + 1))"
 fi
