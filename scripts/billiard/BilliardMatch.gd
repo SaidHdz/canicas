@@ -14,7 +14,10 @@ const MENU_SCENE_PATH := "res://scenes/menu/Menu.tscn"
 const BALLS_PER_PLAYER := 5
 const POCKET_R := 1.25
 const R := Marble.MARBLE_RADIUS
-const STOP_SPEED := 0.35
+const STOP_SPEED := 0.6
+const PROPS_ENABLED := false   # obstáculos de mesa apagados por ahora
+const TAIL_SPEED := 2.2        # abajo de esto la canica frena rápido (nada de colas eternas)
+const TAIL_DECEL := 7.0
 const SHOT_MAX_SEC := 9.0
 const FOUL_ADRENALINE := 10
 const GOLD_COLOR := Color(1.0, 0.80, 0.18)
@@ -22,7 +25,7 @@ const OBJECT_STYLE := "cristalina"
 
 @export var max_pull: float = 210.0
 @export var deadzone: float = 25.0
-@export var force_multiplier: float = 0.2
+@export var force_multiplier: float = 0.27
 
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var camera: Camera3D = $CameraRig/PitchPivot/Camera3D
@@ -107,6 +110,8 @@ func _ready() -> void:
 	hole.set_physics_process(false)
 	hole.monitoring = false
 	_build_status_label()
+	# Vista casi cenital, como mesa vista desde arriba
+	camera_rig.pitch_degrees = -87.0
 	_clock_label = UiKit.label("", 44, Color.WHITE, 10)
 	_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_clock_label.size = Vector2(120, 60)
@@ -165,6 +170,7 @@ func start_round() -> void:
 		pockets.append(Vector2(hw - 0.7, 0.0))
 	arena.setup_billiard_table(pockets, POCKET_R)
 	_build_table_props()
+	arena.apply_table_theme.call_deferred(randi())
 
 	_home = [Vector2(0.0, hl - 4.5), Vector2(0.0, -(hl - 4.5))]
 	for p in range(2):
@@ -211,6 +217,7 @@ func start_round() -> void:
 
 	current = 0 if randf() < 0.5 else 1
 	_update_hud()
+	_build_trays()
 	_flash_status("EMPIEZA %s" % _name(current), Color.WHITE)
 	_begin_turn()
 
@@ -220,6 +227,7 @@ func _spawn_marble(xz: Vector2, col: Color, col2: Color, style: String) -> Marbl
 	marbles_container.add_child(m)
 	m.setup(0, "", col, col2, style)
 	m.has_shield = false
+	m.linear_damp = 0.3
 	m.configure_arena_bounds(arena.half_width, arena.half_length, 0.01, 0.0, Vector2(999, 999), arena.mud_center, arena.mud_radius)
 	m.position = Vector3(xz.x, R, xz.y)
 	m.marble_impact.connect(_on_marble_impact)
@@ -463,6 +471,11 @@ func _physics_process(delta: float) -> void:
 			b.linear_velocity = va
 			juice.spawn_callout(hud, camera.unproject_position(pa + Vector3(0, 1.2, 0)), "¡TRUEQUE!", TazoDB.get_color("trueque"))
 	_tick_surfaces_and_portals(delta)
+	# Final rápido: la canica corre mucho pero se planta en seco al final
+	for tm in _table_marbles():
+		var sp := tm.linear_velocity.length()
+		if sp > 0.0 and sp < TAIL_SPEED:
+			tm.linear_velocity = tm.linear_velocity.move_toward(Vector3.ZERO, TAIL_DECEL * delta)
 	var magnet := shooters[current].magnet_active
 	for m in _table_marbles():
 		var xz := Vector2(m.global_position.x, m.global_position.z)
@@ -550,7 +563,7 @@ func _on_marble_impact(m: Marble, other: Node, contact_pos: Vector3, speed: floa
 				m.play_elastic_squash(clampf(speed / 24.0, 0.3, 1.0))
 				om.play_elastic_squash(clampf(speed / 24.0, 0.3, 1.0))
 			# Micro hit-stop progresivo: suave = nada, fuerte = 0.03 s con destello
-			if speed > 13.0:
+			if speed > 20.0:
 				juice.trigger_hitstop(0.03)
 				m.hit_flash_white(0.05)
 				om.hit_flash_white(0.05)
@@ -591,7 +604,7 @@ func _pocket(m: Marble, pk: Vector2) -> void:
 			m.global_position = Vector3(pk.x, m.global_position.y, pk.y)
 			m.eliminate(true)
 	_shot_pocketed.append(entry)
-	var delay := 0.55 if (slow and shooter_idx < 0) else 0.0
+	var delay := 0.35 if (slow and shooter_idx < 0) else 0.0
 	if delay > 0.0:
 		await get_tree().create_timer(delay).timeout
 	_pocket_fx(m, pk, entry)
@@ -604,7 +617,7 @@ func _pocket_fx(m: Marble, pk: Vector2, entry: Dictionary) -> void:
 	for i in range(4):
 		juice.spawn_impact_vfx(Vector3(pk.x, 0.2 + float(i) * 0.7, pk.y), 0.9 - float(i) * 0.15, fx_col if i % 2 == 0 else UiKit.YELLOW, i == 0)
 	juice.play_pocket_pop()
-	juice.trigger_hitstop(0.07, true)
+	juice.trigger_hitstop(0.045, true)
 	juice.haptic(30)
 	camera_rig.add_trauma(0.22, 0.6, Vector3.ZERO)
 	var txt := "¡AL HOYO!"
@@ -821,7 +834,7 @@ func _begin_ball_in_hand() -> void:
 		shooters[i].is_active_turn = (i == current)
 	_update_hud()
 	if shooters[current].is_bot:
-		get_tree().create_timer(0.7).timeout.connect(func() -> void:
+		get_tree().create_timer(0.4).timeout.connect(func() -> void:
 			if state != State.PLACING:
 				return
 			var plan := _ai_best_plan()
@@ -859,7 +872,7 @@ func _plan_ai_shot() -> void:
 	var vel: Vector3 = plan.get("vel", Vector3.ZERO)
 	_ai_vel = vel
 	_ai_timer = 0.0
-	_ai_wait = randf_range(0.9, 1.5)
+	_ai_wait = randf_range(0.45, 0.8)
 	_ai_pending = true
 
 
@@ -974,6 +987,7 @@ func _finish(winner: int) -> void:
 func _update_hud() -> void:
 	if shooters.size() < 2:
 		return
+	_update_trays()
 	floating_hud.update_hud_state(shooters[current], shooters)
 	for i in range(2):
 		floating_hud.set_card_text(i, "%s  %d" % [_name(i), scores[i]])
@@ -1301,7 +1315,7 @@ func _rim_spin(m: Marble, pk: Vector2, from: Vector2) -> void:
 			return
 		var a := start_a + t * TAU * 1.6
 		var r := lerpf(r0, 0.0, t * t)
-		m.global_position = Vector3(pk.x + cos(a) * r, y - t * 0.15, pk.y + sin(a) * r), 0.0, 1.0, 0.55).set_ease(Tween.EASE_IN)
+		m.global_position = Vector3(pk.x + cos(a) * r, y - t * 0.15, pk.y + sin(a) * r), 0.0, 1.0, 0.35).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void:
 		_spinning -= 1
 		if is_instance_valid(m):
@@ -1320,6 +1334,12 @@ var _portal_cd: Dictionary = {}        # instance_id de canica -> msec hasta cua
 
 
 func _build_table_props() -> void:
+	if not PROPS_ENABLED:
+		_clear_portals()
+		_breakables.clear()
+		_ice_center = Vector2(999, 999)
+		arena.set_table_surfaces(Vector2(999, 999), 2.0, Vector2(999, 999), 0.0)
+		return
 	for n in _portal_nodes:
 		if is_instance_valid(n):
 			n.queue_free()
@@ -1613,3 +1633,63 @@ func _open_trap_pocket() -> void:
 	_trap_pocket_idx = pockets.size() - 1
 	arena.set_pockets(pockets, POCKET_R)
 	juice.spawn_impact_vfx(Vector3(c.x, 0.2, c.y), 0.9, TazoDB.get_color("traicionero"), true)
+
+
+# ------------------------------------------------------------------ Charola de canicas metidas
+
+var _trays: Array[PocketTray] = []
+
+
+func _build_trays() -> void:
+	for t in _trays:
+		if is_instance_valid(t):
+			t.queue_free()
+	_trays.clear()
+	for i in range(2):
+		var t := PocketTray.new()
+		t.color = shooters[i].marble_color
+		hud.add_child(t)
+		_trays.append(t)
+	_place_trays.call_deferred()
+
+
+func _place_trays() -> void:
+	for i in range(_trays.size()):
+		if i >= floating_hud._cards.size():
+			continue
+		var card: Control = floating_hud._cards[i]
+		var r := card.get_global_rect()
+		var t := _trays[i]
+		t.size = Vector2(5 * 26 + 8, 30)
+		# debajo de la tarjeta de arriba / encima de la de abajo
+		var y := r.end.y + 6.0 if r.position.y < 400.0 else r.position.y - 84.0
+		t.global_position = Vector2(r.get_center().x - t.size.x * 0.5, y)
+
+
+func _update_trays() -> void:
+	for i in range(_trays.size()):
+		if is_instance_valid(_trays[i]):
+			_trays[i].filled = scores[i]
+			_trays[i].queue_redraw()
+
+
+class PocketTray extends Control:
+	var color := Color.WHITE
+	var filled := 0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var bg := StyleBoxFlat.new()
+		bg.bg_color = Color(0.04, 0.05, 0.12, 0.7)
+		bg.set_corner_radius_all(15)
+		draw_style_box(bg, Rect2(Vector2.ZERO, size))
+		for k in range(5):
+			var c := Vector2(17 + k * 26, size.y * 0.5)
+			if k < filled:
+				draw_circle(c, 10.0, Color(0.04, 0.05, 0.12))
+				draw_circle(c, 8.0, color)
+				draw_circle(c + Vector2(-2.5, -2.5), 2.6, Color(1, 1, 1, 0.7))
+			else:
+				draw_arc(c, 8.0, 0.0, TAU, 20, Color(1, 1, 1, 0.35), 2.0, true)

@@ -196,6 +196,39 @@ func set_pockets(p_pockets: Array[Vector2], pocket_r: float) -> void:
 	_earth_mat.set_shader_parameter("pocket_radius", pocket_r)
 
 
+## Look de mesa de billar: fieltro de un color, bandas lisas y fondo de cuadros oscuros del mismo tono.
+const TABLE_THEMES := [
+	{"felt": Color(0.42, 0.31, 0.58), "rail": Color(0.62, 0.52, 0.80), "bg_a": Color(0.20, 0.15, 0.28), "bg_b": Color(0.16, 0.12, 0.23)},
+	{"felt": Color(0.55, 0.27, 0.33), "rail": Color(0.80, 0.70, 0.55), "bg_a": Color(0.30, 0.14, 0.20), "bg_b": Color(0.25, 0.11, 0.17)},
+	{"felt": Color(0.22, 0.50, 0.50), "rail": Color(0.72, 0.62, 0.45), "bg_a": Color(0.12, 0.24, 0.22), "bg_b": Color(0.09, 0.19, 0.18)},
+	{"felt": Color(0.70, 0.56, 0.36), "rail": Color(0.86, 0.32, 0.28), "bg_a": Color(0.30, 0.24, 0.16), "bg_b": Color(0.25, 0.20, 0.13)},
+	{"felt": Color(0.30, 0.52, 0.34), "rail": Color(0.55, 0.36, 0.24), "bg_a": Color(0.14, 0.24, 0.15), "bg_b": Color(0.11, 0.20, 0.12)},
+]
+
+
+func apply_table_theme(idx: int) -> void:
+	var th: Dictionary = TABLE_THEMES[posmod(idx, TABLE_THEMES.size())]
+	if _earth_mat:
+		_earth_mat.set_shader_parameter("felt_mode", true)
+		_earth_mat.set_shader_parameter("felt_color", th["felt"])
+		_earth_mat.set_shader_parameter("ink_color", (th["felt"] as Color).darkened(0.75))
+	if _boxes_container:
+		var rail: Color = th["rail"]
+		var mat_r := _make_box_toon_material(rail, _outline_box_mat)
+		var mat_c := _make_box_toon_material(rail.darkened(0.25), _outline_box_mat)
+		for c in _boxes_container.get_children():
+			if c is MultiMeshInstance3D:
+				(c as MultiMeshInstance3D).material_override = mat_c if c.name == "BoxesCorner" else mat_r
+	var bg := get_parent().get_node_or_null("BackgroundFloor") as MeshInstance3D
+	if bg:
+		var m := bg.get_surface_override_material(0) as ShaderMaterial
+		if m:
+			m.set_shader_parameter("color_a", th["bg_a"])
+			m.set_shader_parameter("color_b", th["bg_b"])
+			m.set_shader_parameter("square_size", 2.4)
+			m.set_shader_parameter("grid_strength", 0.0)
+
+
 func spawn_bumper(xz: Vector2) -> void:
 	_spawn_corcholata(xz)
 

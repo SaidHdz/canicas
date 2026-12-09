@@ -9,6 +9,9 @@ uniform sampler2D grid_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool prototype_floor = true;
 uniform vec4 proto_tint : source_color = vec4(0.80, 0.84, 0.93, 1.0);
 uniform float proto_tile = 2.0;
+// Fieltro de billar: color plano con rayones sutiles (sin cuadrícula)
+uniform bool felt_mode = false;
+uniform vec4 felt_color : source_color = vec4(0.40, 0.30, 0.55, 1.0);
 // Hoyos del billar (modo 1v1): agujeros planos con borde de tinta, hasta 6.
 uniform int pocket_count = 0;
 uniform vec2 pockets[6];
@@ -116,6 +119,10 @@ void fragment() {
 		vec3 base = mix(proto_tint.rgb, proto_tint.rgb * 0.86, chk);
 		vec3 g = texture(grid_tex, wp / (proto_tile * 0.5)).rgb;
 		soil = base * mix(vec3(1.0), g, 0.6);
+		if (felt_mode) {
+			float n = fbm(wp * 0.18 + 4.0);
+			soil = felt_color.rgb * mix(0.94, 1.04, n);
+		}
 	}
 	// Garabatos por celda: piedritas con contorno, rayitas "//" y alguna "x"
 	vec2 cell_sz = vec2(1.6);
@@ -124,7 +131,17 @@ void fragment() {
 	float rnd = hash21(cid + 7.3);
 	float rnd2 = hash21(cid + 19.1);
 	vec2 jitter = vec2(hash21(cid + 2.0), hash21(cid + 5.0)) * 0.9 + 0.35;
-	if (prototype_floor) {
+	if (felt_mode) {
+		// rayones del fieltro: rayitas delgadas y escasas, un poco más oscuras
+		if (rnd < 0.16) {
+			vec2 q = cuv - jitter;
+			float ang = rnd2 * 6.283;
+			q = mat2(vec2(cos(ang), sin(ang)), vec2(-sin(ang), cos(ang))) * q;
+			float d = seg_d(q, vec2(-0.32, 0.0), vec2(0.32, 0.04));
+			if (rnd < 0.07) { d = min(d, seg_d(q, vec2(-0.2, 0.12), vec2(0.24, 0.15))); }
+			soil = mix(soil, felt_color.rgb * 0.72, 1.0 - smoothstep(0.018 - aa, 0.018 + aa, d));
+		}
+	} else if (prototype_floor) {
 		// sin garabatos en el prototipo
 	} else if (rnd < 0.30) {
 		// piedrita ovalada
@@ -214,7 +231,7 @@ void fragment() {
 		if (i >= pocket_count) { break; }
 		float rpk = length(wp - pockets[i]);
 		float plip = 1.0 - smoothstep(0.16 - aa, 0.16 + aa, abs(rpk - pocket_radius * 1.12));
-		soil = mix(soil, pit_lip_color.rgb, plip * 0.85);
+		soil = mix(soil, felt_mode ? felt_color.rgb * 0.7 : pit_lip_color.rgb, plip * 0.85);
 		if (rpk < pocket_radius) {
 			float t = rpk / pocket_radius;
 			vec3 pc = mix(vec3(0.04, 0.03, 0.06), vec3(0.16, 0.12, 0.16), step(0.68, t));
