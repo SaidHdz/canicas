@@ -1398,11 +1398,16 @@ func _activate_tazo(m: Marble, id: String) -> bool:
 					_ghost_exceptions.append(b)
 	_tazo_used = true
 	_used_tazo_id = id
+	# La cámara del billar ve desde arriba: el Tazo va acostado de cara a ella (si no, sale de canto)
+	var holder := Node3D.new()
+	add_child(holder)
+	holder.global_position = m.global_position + Vector3(0.0, 1.4, 0.0)
+	holder.rotation_degrees = Vector3(camera_rig.pitch_degrees, 0.0, 0.0)
 	var t3d := Tazo3D.new()
 	t3d.setup(id)
-	add_child(t3d)
-	t3d.global_position = m.global_position + Vector3(0.0, 1.4, 0.0)
+	holder.add_child(t3d)
 	t3d.play_activation(m, 1.35)
+	t3d.tree_exited.connect(holder.queue_free)
 	var col := TazoDB.get_color(id)
 	juice.spawn_callout(hud, camera.unproject_position(m.global_position + Vector3(0.0, 1.3, 0.0)), "¡%s!" % TazoDB.get_display_name(id), col)
 	_tazo_caption(id, col)
@@ -1912,12 +1917,20 @@ func _build_trays() -> void:
 		if is_instance_valid(t):
 			t.queue_free()
 	_trays.clear()
+	for bv in _bottles:
+		if is_instance_valid(bv):
+			bv.queue_free()
+	_bottles.clear()
 	for i in range(2):
 		var t := PocketTray.new()
 		t.slots = balls_per_player
 		t.color = shooters[i].marble_color
+		t.visible = false          # ahora se juntan en la botella
 		hud.add_child(t)
 		_trays.append(t)
+		var bv := BottleView.new()
+		hud.add_child(bv)
+		_bottles.append(bv)
 	_place_trays.call_deferred()
 
 
@@ -1927,6 +1940,18 @@ func _place_trays() -> void:
 			continue
 		var card: Control = floating_hud._cards[i]
 		var r := card.get_global_rect()
+		var vs := get_viewport().get_visible_rect().size
+		if i < _bottles.size() and is_instance_valid(_bottles[i]):
+			var bv := _bottles[i]
+			if r.position.y < 400.0:
+				# arriba, entre la pausa y el botón de frases; la boca apunta a la izquierda
+				bv.mouth_right = false
+				bv.position = Vector2(vs.x * 0.5 + 48.0, 4.0)
+			else:
+				# abajo a la izquierda, junto a los Tazos; la boca apunta a la derecha
+				bv.mouth_right = true
+				bv.position = Vector2(4.0, vs.y - 150.0)
+			bv.size = Vector2(190, 95)
 		var t := _trays[i]
 		t.size = Vector2(t.slots * 26 + 8, 30)
 		# debajo de la tarjeta de arriba / encima de la de abajo
@@ -1985,13 +2010,16 @@ func _fly_to_tray(pk: Vector2, entry: Dictionary) -> void:
 	hud.add_child(dot)
 	var from := camera.unproject_position(Vector3(pk.x, 0.3, pk.y))
 	dot.position = from - Vector2(12, 12)
-	var slot_i := clampi(scores[o] + _pending_count(o) - 1, 0, 4)
-	var to := _trays[o].global_position + Vector2(17 + slot_i * 26, 15) - Vector2(12, 12)
+	var to := _bottle_mouth(o) - Vector2(12, 12)
+	var col := shooters[o].marble_color
 	var tw := dot.create_tween()
 	tw.tween_property(dot, "scale", Vector2.ONE * 1.4, 0.12)
 	tw.tween_property(dot, "position", to, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 	tw.parallel().tween_property(dot, "scale", Vector2.ONE, 0.45)
-	tw.tween_callback(dot.queue_free)
+	tw.tween_callback(func() -> void:
+		if o < _bottles.size() and is_instance_valid(_bottles[o]):
+			_bottles[o].add_marble(col)
+		dot.queue_free())
 
 
 func _pending_count(o: int) -> int:
@@ -2745,31 +2773,48 @@ func _toss_in(list: Array, msg: String) -> void:
 	_toss_gen += 1
 	var gen := _toss_gen
 	state = State.INTRO
-	var from := Vector3(0.0, 2.0, (_home[0] as Vector2).y + 2.0)
+	# las botellas empiezan llenas con las canicas de cada quien
+	await get_tree().process_frame
+	for o in range(_bottles.size()):
+		if not is_instance_valid(_bottles[o]):
+			continue
+		var n := 0
+		for b in list:
+			if is_instance_valid(b) and int(ball_owner.get((b as Marble).get_instance_id(), -2)) == o:
+				n += 1
+		_bottles[o].clear()
+		_bottles[o].fill(n, shooters[o].marble_color)
+		_bottles[o].visible = shooters[o].visible
+	await get_tree().create_timer(0.35).timeout
+	if gen != _toss_gen:
+		return
 	var i := 0
 	for b in list:
 		if not is_instance_valid(b):
 			continue
 		var m: Marble = b
+		var o2 := int(ball_owner.get(m.get_instance_id(), 0))
 		var spot := m.global_position
 		m.freeze = true
 		m.collision_layer = 0
 		m.collision_mask = 0
-		m.global_position = from + Vector3(randf_range(-1.5, 1.5), 0, 0)
+		m.global_position = _bottle_world(o2)
 		m.visible = false
-		_toss_one(m, spot, 0.06 * i, gen)
+		_toss_one(m, spot, 0.07 * i, gen, o2)
 		i += 1
-	await get_tree().create_timer(0.06 * i + 0.75).timeout
+	await get_tree().create_timer(0.07 * i + 0.75).timeout
 	if gen != _toss_gen or not is_inside_tree():
 		return
 	_flash_status(msg, Color.WHITE)
 	_begin_turn()
 
 
-func _toss_one(m: Marble, spot: Vector3, delay: float, gen: int) -> void:
+func _toss_one(m: Marble, spot: Vector3, delay: float, gen: int, o: int = 0) -> void:
 	await get_tree().create_timer(delay).timeout
 	if not is_instance_valid(m) or gen != _toss_gen:
 		return
+	if o >= 0 and o < _bottles.size() and is_instance_valid(_bottles[o]):
+		_bottles[o].take_marble()
 	m.visible = true
 	var a := m.global_position
 	var peak := 5.0 + randf() * 2.5
@@ -2909,3 +2954,21 @@ func _on_controls(pos: Vector2) -> bool:
 	if _emote_menu and is_instance_valid(_emote_menu) and _emote_menu.get_global_rect().grow(6).has_point(pos):
 		return true
 	return false
+
+
+var _bottles: Array[BottleView] = []
+
+
+func _bottle_mouth(o: int) -> Vector2:
+	if o >= 0 and o < _bottles.size() and is_instance_valid(_bottles[o]):
+		return _bottles[o].mouth_screen_pos()
+	return Vector2(60, 1200)
+
+
+## Punto en el mundo "debajo" de la boca de la botella (de ahí salen volando las canicas).
+func _bottle_world(o: int) -> Vector3:
+	var sp := _bottle_mouth(o)
+	var hit: Variant = Plane(Vector3.UP, 3.0).intersects_ray(camera.project_ray_origin(sp), camera.project_ray_normal(sp))
+	if hit == null:
+		return Vector3(0, 3, 0)
+	return hit as Vector3

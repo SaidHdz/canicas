@@ -125,7 +125,7 @@ func play_activation(target: Node3D, base_scale: float = 0.8) -> void:
 	tw.tween_property(self, "scale", Vector3.ONE * base_scale, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(self, "position:y", position.y + 0.9, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(self, "rotation:x", TAU, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(self, "rotation:y", PI, 0.7)
+	tw.tween_property(self, "rotation:y", TAU, 0.7)   # vuelta completa: termina mostrando la cara
 	tw.chain().tween_interval(0.15)
 	tw.chain().set_parallel(true)
 	var end_pos := target.global_position if is_instance_valid(target) else global_position
