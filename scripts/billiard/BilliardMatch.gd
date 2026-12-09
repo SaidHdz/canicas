@@ -2409,6 +2409,11 @@ func _try_festejo(pk: Vector2, entry: Dictionary) -> bool:
 	_festejo_done_shot = true
 	var o := int(entry["owner"])
 	var kind: String = Festejos.KINDS.pick_random()
+	if not shooters[o].is_bot:
+		if GameConfig.festejo == "ninguno":
+			return false
+		if GameConfig.festejo in Festejos.KINDS:
+			kind = GameConfig.festejo
 	var at := camera.unproject_position(Vector3(pk.x, 0.3, pk.y))
 	var col := shooters[o].marble_color
 	var edge := camera.unproject_position(Vector3(pk.x + POCKET_R, 0.3, pk.y))

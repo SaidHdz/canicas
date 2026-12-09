@@ -92,6 +92,17 @@ const ENVASES := {
 	"rosa": {"name": "ROSA MEXICANO", "tint": Color(1.0, 0.42, 0.72), "price": 25, "currency": "monedas"},
 	"oro": {"name": "ORO RANCIO", "tint": Color(1.0, 0.82, 0.28), "price": 45, "currency": "monedas"},
 }
+## Festejo al meter canica (se elige en Perfil)
+const FESTEJOS := {"aleatorio": "AL AZAR", "kaboom": "EXPLOSIÓN", "faahhh": "FAAAHHH", "ninguno": "NINGUNO"}
+var festejo := "aleatorio"
+
+
+func set_festejo(id: String) -> void:
+	if FESTEJOS.has(id):
+		festejo = id
+		save_economy()
+
+
 var owned_envases: Array = ["refresco"]
 var envase := "refresco"
 
@@ -218,6 +229,7 @@ func load_economy() -> void:
 	owned_styles = cfg.get_value("economy", "owned_styles", STARTER_STYLES.duplicate())
 	owned_envases = cfg.get_value("economy", "owned_envases", ["refresco"])
 	envase = String(cfg.get_value("economy", "envase", "refresco"))
+	festejo = String(cfg.get_value("economy", "festejo", "aleatorio"))
 	owned_emotes = cfg.get_value("economy", "owned_emotes", [])
 	equipped_emotes = cfg.get_value("economy", "equipped_emotes", DEFAULT_EMOTES.duplicate())
 	_fix_emotes()
@@ -268,6 +280,7 @@ func save_economy() -> void:
 	cfg.set_value("economy", "owned_styles", owned_styles)
 	cfg.set_value("economy", "owned_envases", owned_envases)
 	cfg.set_value("economy", "envase", envase)
+	cfg.set_value("economy", "festejo", festejo)
 	cfg.set_value("economy", "owned_emotes", owned_emotes)
 	cfg.set_value("economy", "equipped_emotes", equipped_emotes)
 	cfg.set_value("economy", "last_gift_day", last_gift_day)

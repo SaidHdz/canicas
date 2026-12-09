@@ -114,6 +114,24 @@ func _ready() -> void:
 		row.add_child(b)
 		_slots.append(b)
 
+	# Festejo al meter canica
+	v.add_child(UiKit.label("TU FESTEJO", 28, UiKit.YELLOW, 8))
+	var frow := GridContainer.new()
+	frow.columns = 4
+	frow.add_theme_constant_override("h_separation", 6)
+	v.add_child(frow)
+	for fid in GameConfig.FESTEJOS.keys():
+		var fb := UiKit.button(String(GameConfig.FESTEJOS[fid]), UiKit.CREAM, 17, 60)
+		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fb.clip_text = true
+		fb.set_meta("fid", String(fid))
+		fb.pressed.connect(func() -> void:
+			GameConfig.set_festejo(String(fid))
+			UiKit.press_pop(fb)
+			_refresh_festejos(frow))
+		frow.add_child(fb)
+	_refresh_festejos(frow)
+
 	v.add_child(UiKit.label("TODAS LAS FRASES", 28, UiKit.YELLOW, 8))
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -145,6 +163,14 @@ func _refresh_pics() -> void:
 func _save_name() -> void:
 	if _name_edit and _name_edit.text.strip_edges().to_upper() != GameConfig.user_name:
 		GameConfig.set_user_name(_name_edit.text)
+
+
+func _refresh_festejos(row: Container) -> void:
+	for b in row.get_children():
+		var on: bool = String(b.get_meta("fid")) == GameConfig.festejo
+		UiKit.style_button(b, UiKit.YELLOW if on else UiKit.CREAM)
+		b.add_theme_color_override("font_color", UiBox.INK)
+		b.add_theme_constant_override("outline_size", 0)
 
 
 func _refresh() -> void:

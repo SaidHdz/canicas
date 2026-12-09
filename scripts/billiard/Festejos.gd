@@ -9,6 +9,7 @@ const KINDS := ["kaboom", "faahhh"]   # "ovni" guardado por ahora
 const INK := Color(0.07, 0.04, 0.1)
 const DIR := "res://assets/festejos/"
 const FIRE := preload("res://assets/shaders/explosion_fire.gdshader")
+const BOOM_SFX := preload("res://assets/festejos/explosion.wav")
 
 var kind := ""
 var hole_px := 60.0     # diámetro del hoyo en pantalla
@@ -74,7 +75,7 @@ func _start() -> void:
 			var cr := ColorRect.new()
 			cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			# el fuego llega a ~1.2x el hoyo; el quad es un poco mayor por los bordes turbulentos
-			var q := hole_px * 1.2 * 1.15
+			var q := hole_px * 1.6 * 1.15
 			cr.size = Vector2(q, q)
 			cr.position = _a - cr.size * 0.5
 			var sm := ShaderMaterial.new()
@@ -82,11 +83,20 @@ func _start() -> void:
 			sm.set_shader_parameter("seed", randf() * 50.0)
 			cr.material = sm
 			add_child(cr)
+			var boom := AudioStreamPlayer.new()
+			boom.bus = "Master"
+			boom.stream = BOOM_SFX
+			add_child(boom)
+			boom.play()
 			var tw := create_tween().set_ignore_time_scale(true)
 			tw.tween_method(func(v: float) -> void:
 				sm.set_shader_parameter("progress", v)
 				_t = v, 0.0, 1.0, 1.25)
-			tw.tween_callback(queue_free)
+			tw.tween_callback(func() -> void:
+				cr.visible = false
+				if boom.playing:
+					await boom.finished
+				queue_free())
 		"faahhh":
 			var snd := _find("faahhh", ["ogg", "wav", "mp3"])
 			var p := AudioStreamPlayer.new()
@@ -99,7 +109,7 @@ func _start() -> void:
 			add_child(p)
 			p.play()
 			var tw := create_tween().set_ignore_time_scale(true)
-			tw.tween_property(self, "_t", 1.0, 1.4)
+			tw.tween_property(self, "_t", 1.0, 1.2)
 			tw.tween_callback(func() -> void:
 				kind = ""   # deja de dibujar; se borra cuando acabe el audio
 				if p.playing:
@@ -164,29 +174,27 @@ func _draw_kaboom() -> void:
 		draw_circle(_a, hole_px * 0.5 * (1.0 - _t / 0.08), Color(1, 1, 0.9, 0.7))
 
 
+const FAH_FS := 110   # tamaño fijo de letra; se escala con transform (sin regenerar glifos = sin lag)
+
+
 func _draw_faahhh() -> void:
-	# El letrero SALE DEL HOYO: nace chiquito en la boca, crece y sube tambaleándose
+	# Sale del hoyo chiquito y crece hacia la cámara hasta "atravesar" la pantalla
 	var k := _t
 	var font := ThemeDB.fallback_font
 	var txt := "FAAAHHH"
-	var grow := 1.0 - pow(1.0 - minf(k / 0.35, 1.0), 3.0)
-	var fade := 1.0 - maxf(0.0, (k - 0.75) / 0.25)
-	var fs := int(lerpf(10.0, 96.0, grow))
-	if fs < 6:
-		return
+	var sc := 0.05 * exp(k * 4.4)                 # 0.05 → ~4x
 	var vs := get_viewport_rect().size
-	var total := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var cy := _a.y - lerpf(0.0, 150.0, grow) - k * 40.0
-	var cx := clampf(_a.x, total * 0.5 + 10.0, vs.x - total * 0.5 - 10.0)
-	cx = lerpf(_a.x, cx, grow)
-	# boca del hoyo que "escupe"
-	if k < 0.3:
-		draw_circle(_a, 40.0 * (1.0 - k / 0.3), Color(1, 0.9, 0.3, 0.5))
-	var x := cx - total * 0.5
+	var c := _a.lerp(vs * 0.5, smoothstep(0.0, 0.8, k))
+	var fade := 1.0 - smoothstep(0.72, 1.0, k)
+	if k < 0.25:
+		draw_circle(_a, hole_px * 0.6 * (1.0 - k / 0.25), Color(1, 0.9, 0.3, 0.5))
+	var total := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, FAH_FS).x
+	draw_set_transform(c, sin(k * 18.0) * 0.06, Vector2(sc, sc))
+	var x := -total * 0.5
 	for i in range(txt.length()):
 		var ch := txt[i]
-		var wob := sin(k * 22.0 + i * 0.9) * 10.0 * grow
-		var p := Vector2(x, cy + wob)
-		draw_string_outline(font, p, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 16, Color(INK, fade))
-		draw_string(font, p, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.85 - i * 0.06, 0.2 + i * 0.05, fade))
-		x += font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var p := Vector2(x, FAH_FS * 0.35 + sin(k * 24.0 + i * 0.9) * 8.0)
+		draw_string_outline(font, p, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, FAH_FS, 18, Color(INK, fade))
+		draw_string(font, p, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, FAH_FS, Color(1.0, 0.85 - i * 0.06, 0.2 + i * 0.05, fade))
+		x += font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, FAH_FS).x
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
