@@ -3475,18 +3475,11 @@ func _build_emote_button() -> void:
 	if _emote_btn:
 		return
 	# Encima de tu tarjeta de perfil (abajo a la derecha); las canicas suben a la esquina
-	# Ícono de globo de comentario (más claro que el texto "¡JA!") y más grande
-	_emote_btn = UiKit.button("", UiKit.CREAM, 24, 84)
-	_emote_btn.custom_minimum_size = Vector2(112, 84)
-	# ícono dibujado a mano, mismo estilo que el de ajustes
-	var ico := TextureRect.new()
-	ico.texture = load("res://assets/ui/game_icons/mensaje.png")
-	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ico.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	ico.offset_left = 14; ico.offset_right = -14; ico.offset_top = 6; ico.offset_bottom = -12
-	_emote_btn.add_child(ico)
+	# Texto "JAJA" (más claro que un ícono) y botón grande
+	_emote_btn = UiKit.button("JAJA", UiKit.CREAM, 32, 84)
+	_emote_btn.add_theme_color_override("font_color", UiBox.INK)
+	_emote_btn.add_theme_constant_override("outline_size", 0)
+	_emote_btn.custom_minimum_size = Vector2(124, 84)
 	hud.add_child(_emote_btn)
 	floating_hud.move_bank_to_top()
 	_place_emote_btn.call_deferred()
