@@ -32,6 +32,7 @@ var _tab_btns: Array[Button] = []
 var _home_marble: Marble
 var _deck_marble: Marble
 var _deck_tazos: Node3D
+var _lean := Vector2.ZERO
 var _spinners: Array[Node3D] = []
 var _touch_start := Vector2.ZERO
 var _touching := false
@@ -170,6 +171,15 @@ func _process(delta: float) -> void:
 		for i in _deck_tazos.get_child_count():
 			var t := _deck_tazos.get_child(i) as Node3D
 			t.position.y = -absf(i - 1) * 0.3 + sin(tt * 2.0 + i) * 0.07
+			# se inclinan hacia el dedo/mouse (máx. ~20°) y se mecen solos: así el foil cambia de color
+			var tgt := Vector3(72.0 + _lean.y * 16.0 + sin(tt * 0.8 + i) * 6.0, _lean.x * 20.0 + sin(tt * 0.6 + i * 2.0) * 9.0, (i - 1) * 10.0)
+			t.rotation_degrees = t.rotation_degrees.lerp(tgt, minf(1.0, delta * 6.0))
+	var vp := get_viewport()
+	if vp:
+		var vs := vp.get_visible_rect().size
+		var mp := vp.get_mouse_position()
+		var want := ((mp - vs * Vector2(0.5, 0.25)) / (vs * 0.5)).clamp(Vector2(-1, -1), Vector2(1, 1))
+		_lean = _lean.lerp(want, minf(1.0, delta * 4.0))
 
 
 # ------------------------------------------------------------------ UI

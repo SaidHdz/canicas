@@ -63,6 +63,106 @@ vec3 cd_holo(vec2 uv, float shift) {
 	return c;
 }
 
+// ---------------------------------------------------------------- Foil "cosmos" (Holográfico)
+// Como las cartas de 2000-2011: figuras sembradas (puntitos, discos, aros, rombos, estrellas) en
+// 3 capas con paralaje. Cada figura tiene sus surcos a su propio ángulo y se ilumina COMPLETA con
+// un solo color sacado de la ecuación de la rejilla: d(sin θL - sin θV) = nλ, órdenes 1..8,
+// d = 1400 nm, color en 12 tonos x 4 pasos con trama ordenada 4x4 fija a la ficha.
+
+const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+
+float bayer(vec2 uv) {
+	ivec2 q = ivec2(mod(floor(uv * 180.0), 4.0));
+	return (BAYER[q.y * 4 + q.x] + 0.5) / 16.0;
+}
+
+// longitud de onda (nm) -> color del espectro (ajuste por tramos)
+vec3 spectrum(float lam) {
+	float t = clamp((lam - 400.0) / 300.0, 0.0, 1.0);
+	vec3 c;
+	c.r = smoothstep(0.45, 0.62, t) + smoothstep(0.18, 0.0, t) * 0.55;
+	c.g = smoothstep(0.12, 0.38, t) * (1.0 - smoothstep(0.62, 0.86, t));
+	c.b = 1.0 - smoothstep(0.30, 0.50, t);
+	return clamp(c, 0.0, 1.0);
+}
+
+// Color de difracción de una figura con surcos en dirección g (todo en espacio de vista).
+// Devuelve rgb y en .a cuánta luz agarra.
+vec4 grating(vec3 g, vec3 L, vec3 V, float dither) {
+	float x = 1400.0 * abs(dot(L, g) - dot(V, g));
+	for (int n = 1; n <= 8; n++) {
+		float lam = x / float(n);
+		if (lam >= 400.0 && lam <= 700.0) {
+			// 12 tonos fijos
+			float hue = floor((lam - 400.0) / 300.0 * 12.0 + dither * 0.6) / 12.0;
+			vec3 c = spectrum(400.0 + (hue + 0.5 / 12.0) * 300.0);
+			float strength = 1.0 - float(n - 1) / 8.0;
+			return vec4(c, strength);
+		}
+	}
+	return vec4(0.0);
+}
+
+// distancia de una figura (negativo = adentro). q en unidades de celda (-0.5..0.5)
+float shape_d(int kind, vec2 q, float rad) {
+	if (kind == 0) { return length(q) - rad * 0.35; }                 // puntito
+	if (kind == 1) { return length(q) - rad; }                        // disco
+	if (kind == 2) { return abs(length(q) - rad) - 0.045; }           // aro
+	if (kind == 3) { return (abs(q.x) + abs(q.y)) - rad * 1.1; }      // rombo
+	float s4 = min(abs(q.x) * 6.0 + abs(q.y), abs(q.y) * 6.0 + abs(q.x)) / 1.4 - rad;
+	if (kind == 4) { return s4; }                                     // estrella de 4
+	vec2 r = vec2(q.x + q.y, q.y - q.x) * 0.7071;
+	float s8 = min(abs(r.x) * 6.0 + abs(r.y), abs(r.y) * 6.0 + abs(r.x)) / 1.4 - rad * 0.7;
+	return min(s4, s8);                                               // estrella de 8
+}
+
+// Foil completo: película + figuras. lean = inclinación (NORMAL.xy) para el paralaje.
+vec3 cosmos(vec2 uv, vec3 N, vec3 V) {
+	vec3 L = normalize(vec3(-0.45, 0.55, 1.0));     // una lámpara al frente, arriba a la izquierda
+	vec3 t = normalize(cross(vec3(0.0, 1.0, 0.0), N));
+	if (length(cross(vec3(0.0, 1.0, 0.0), N)) < 0.05) { t = vec3(1.0, 0.0, 0.0); }
+	vec3 b = normalize(cross(N, t));
+	float dith = bayer(uv);
+	// película entre figuras: plateada-lavanda con un brillo de difracción suave y un reflejo chico
+	vec4 film = grating(normalize(t + b * 0.3), L, V, dith);
+	vec3 col = mix(vec3(0.70, 0.70, 0.84), film.rgb * 0.75 + 0.25, film.a * 0.35);
+	float glare = pow(max(dot(reflect(-L, N), V), 0.0), 60.0);
+	col = mix(col, vec3(1.0), step(0.55 + dith * 0.3, glare));
+	// 3 capas, cada una se desliza entera con la inclinación (paralaje = profundidad)
+	vec2 lean = N.xy;
+	for (int layer = 0; layer < 3; layer++) {
+		float depth = float(layer) * 0.012;
+		float cell = 0.095 + float(layer) * 0.035;
+		vec2 p = (uv + lean * depth) / cell;
+		vec2 id = floor(p);
+		vec2 q = fract(p) - 0.5;
+		float h = hash(id + float(layer) * 17.3);
+		if (h > 0.55) { continue; }
+		int kind = int(floor(hash(id * 1.7 + 3.1 + float(layer)) * 6.0));
+		float rad = 0.16 + hash(id + 9.2) * 0.18;
+		vec2 jit = (vec2(hash(id + 1.3), hash(id + 5.9)) - 0.5) * (0.9 - rad * 2.0) * 0.5;
+		float d = shape_d(kind, q - jit, rad);
+		// surcos al ángulo propio de la figura
+		float ga = hash(id + 13.7 + float(layer)) * 6.2831;
+		vec3 g = t * cos(ga) + b * sin(ga);
+		vec4 gc = grating(g, L, V, dith);
+		float on = gc.a;
+		// estrella de frente a la luz: destello (crece)
+		if (kind >= 4 && on > 0.85) {
+			d = shape_d(kind, (q - jit) / 1.5, rad);
+		}
+		if (d < 0.0) {
+			// 4 pasos de brillo con trama ordenada
+			float lv = floor((0.35 + on * 0.65) * 4.0 + dith) / 4.0;
+			// sin luz: apenas más clara que la película (no mugre gris)
+			vec3 lit = on > 0.0 ? gc.rgb * lv + vec3(0.12) : col * 1.1 + 0.04;
+			if (on > 0.0 && kind != 0 && d > -0.035) { lit *= 0.7; }
+			col = lit;
+		}
+	}
+	return col;
+}
+
 // Estrella de 4 puntas (destello duro)
 float star4(vec2 p, float size) {
 	p /= size;
@@ -98,7 +198,7 @@ vec3 background(vec2 uv, float ndv, float holo_shift) {
 		// PELUCHE: fondo liso (el afelpado se aplica después)
 		return mix(c1, c2, rays * 0.5);
 	}
-	return cd_holo(uv, holo_shift); // HOLOGRÁFICO: estilo CD
+	return cd_holo(uv, holo_shift); // (el holográfico usa cosmos() desde fragment)
 }
 
 // Emblema original mientras no haya personaje: canica-mascota con ojos
@@ -133,7 +233,7 @@ void fragment() {
 		vec2 uv = UV;
 		float r = length(uv - 0.5) * 2.0;
 		float holo_shift = NORMAL.x * 0.35 + NORMAL.y * 0.25;
-		vec3 bg = background(uv, ndv, holo_shift);
+		vec3 bg = material_mode == 3 ? cosmos(uv, NORMAL, VIEW) : background(uv, ndv, holo_shift);
 		if (material_mode == 3) {
 			emission_amt = 0.12;
 		}
@@ -155,8 +255,6 @@ void fragment() {
 			vec2 cell = fract(uv * 38.0) - 0.5;
 			float ht = step(length(cell), 0.32);
 			chc = mix(chc, chc * vec3(1.05, 0.9, 0.68) * (0.88 + ht * 0.2), 0.4);
-		} else if (material_mode == 3) {
-			chc = mix(chc, chc * (cd_holo(uv, holo_shift * 1.4 + 0.3) * 0.8 + 0.45), 0.65 * light_mask);
 		}
 		col = mix(bg, chc, ch.a);
 		if (material_mode == 0) {
@@ -166,12 +264,6 @@ void fragment() {
 			float e2 = smoothstep(0.43, 0.46, length(uv - vec2(0.57, 0.6) - off));
 			col = mix(col, vec3(1.0), e1 * e2 * 0.38);
 			col = mix(col, vec3(1.0), step(length(uv - vec2(0.72, 0.74) - NORMAL.xy * 0.05), 0.035) * 0.7);
-		} else if (material_mode == 3) {
-			// Destellos de 4 puntas que aparecen según el ángulo
-			float tw = NORMAL.x * 3.0 + NORMAL.y * 2.0;
-			col = mix(col, vec3(1.0), star4(uv - vec2(0.30, 0.24), 0.13 * smoothstep(-0.2, 0.6, sin(tw))));
-			col = mix(col, vec3(1.0), star4(uv - vec2(0.72, 0.30), 0.08 * smoothstep(-0.2, 0.6, sin(tw + 2.1))));
-			col = mix(col, vec3(1.0), star4(uv - vec2(0.24, 0.70), 0.06 * smoothstep(-0.2, 0.6, sin(tw + 4.2))));
 		}
 		// Reflejo pintado en diagonal (metal): dos franjas duras, como en las referencias
 		if (material_mode == 1) {
@@ -196,7 +288,8 @@ void fragment() {
 		} else if (material_mode == 2) {
 			col = vec3(0.93, 0.88, 0.78);
 		} else {
-			col = mix(vec3(0.58, 0.55, 0.86), rainbow_steps(UV.x * 2.0 + v_obj_normal.y), 0.4);
+			// el marco también lleva foil
+			col = cosmos(vec2(UV.x * 2.5, UV.y * 0.25), NORMAL, VIEW);
 			emission_amt = 0.1;
 		}
 		// Filo de luz pintado en el bisel superior (look de asset estilizado)
