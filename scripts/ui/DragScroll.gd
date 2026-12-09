@@ -27,7 +27,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			_down = _scroll.get_global_rect().has_point(event.position)
+			_down = _scroll.get_global_rect().has_point(event.position) and not covered(_scroll)
 			_dist = 0.0
 			_vel = 0.0
 		else:
@@ -51,8 +51,21 @@ func _input(event: InputEvent) -> void:
 			_dist = 0.0
 
 
+## ¿Hay una ventana encima (bolsa, ficha, visor…) que no contiene a este nodo?
+## Entonces lo de abajo no debe moverse aunque el dedo pase por su área.
+static func covered(n: Node) -> bool:
+	var top: Node = null
+	for m in n.get_tree().get_nodes_in_group("menu_modal"):
+		if (m as Node).is_inside_tree() and (top == null or (m as Node).is_greater_than(top)):
+			top = m
+	return top != null and not top.is_ancestor_of(n)
+
+
 func _process(delta: float) -> void:
 	if _down or absf(_vel) < 5.0 or not is_instance_valid(_scroll):
+		return
+	if covered(_scroll):
+		_vel = 0.0
 		return
 	_scroll.scroll_vertical += int(_vel * delta)
 	_vel = move_toward(_vel, 0.0, 2600.0 * delta)

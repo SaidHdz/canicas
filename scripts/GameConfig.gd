@@ -5,26 +5,26 @@ enum ControlType { HUMAN, AI }
 
 const MARBLE_STYLES := [
 	# "look" = skin del shader plano (marble_flat.gdshader). Los ids viejos se conservan.
-	{"id": "trebol", "name": "LISA", "desc": "Color liso con su brillito", "look": 0},
-	{"id": "cristalina", "name": "PASTEL", "desc": "Mate y suavecita", "look": 1},
-	{"id": "cromada", "name": "BOLA DE BILLAR", "desc": "Con su círculo blanco", "look": 2},
-	{"id": "rubi", "name": "OJO DE GATO", "desc": "Vidrio con veta de color", "look": 3},
-	{"id": "lechera", "name": "REMOLINO", "desc": "Dos colores en espiral", "look": 9},
-	{"id": "galaxia", "name": "GALAXIA", "desc": "Nebulosa con estrellitas", "look": 8},
-	{"id": "ambar", "name": "GIS", "desc": "Grano de gis de pizarrón", "look": 4},
-	{"id": "rayada", "name": "RAYADA", "desc": "Bola de billar de franja", "look": 5},
+	{"id": "trebol", "name": "LISA", "desc": "Brillosa con orilla de color", "look": 0},
+	{"id": "cristalina", "name": "PASTEL", "desc": "Mate con chispitas de colores", "look": 1},
+	{"id": "cromada", "name": "BOLA DE BILLAR", "desc": "Círculo blanco con estrella", "look": 2},
+	{"id": "rubi", "name": "OJO DE GATO", "desc": "Vidrio con su veta de color adentro", "look": 3},
+	{"id": "lechera", "name": "REMOLINO", "desc": "Caramelo de tres colores que gira", "look": 9},
+	{"id": "galaxia", "name": "GALAXIA", "desc": "Nebulosa que se mueve y estrellas que titilan", "look": 8},
+	{"id": "ambar", "name": "GIS", "desc": "Gis de colores con rayones", "look": 4},
+	{"id": "rayada", "name": "RAYADA", "desc": "Franja con estrella, como de billar", "look": 5},
 	{"id": "cuadros", "name": "CUADROS", "desc": "Cuadros de dos colores", "look": 6},
-	{"id": "lunares", "name": "LUNARES", "desc": "Con puntitos", "look": 7},
-	{"id": "ocho", "name": "BOLA OCHO", "desc": "La negra de la suerte", "look": 10},
-	{"id": "aguita", "name": "AGÜITA", "desc": "Vidrio transparente de a de veras", "look": 11},
-	{"id": "perla", "name": "PERLA", "desc": "Nacarada, cambia de tono", "look": 12},
-	{"id": "cebolla", "name": "CEBOLLA", "desc": "Capitas de color torcidas", "look": 13},
-	{"id": "marmol", "name": "MÁRMOL", "desc": "Piedra con vetas", "look": 14},
-	{"id": "lechosa", "name": "LECHOSA", "desc": "Blanca con cinta de color", "look": 15},
-	{"id": "trebolito", "name": "TREBOLITO", "desc": "Vidrio con trébol adentro", "look": 16},
+	{"id": "lunares", "name": "LUNARES", "desc": "Lunares grandes y chiquitos", "look": 7},
+	{"id": "ocho", "name": "BOLA OCHO", "desc": "La negra de la suerte, con su 8", "look": 10},
+	{"id": "aguita", "name": "AGÜITA", "desc": "Vidrio con burbujitas que suben", "look": 11},
+	{"id": "perla", "name": "PERLA", "desc": "Nácar que brilla de colores", "look": 12},
+	{"id": "cebolla", "name": "CEBOLLA", "desc": "Listones de color torcidos en el vidrio", "look": 13},
+	{"id": "marmol", "name": "MÁRMOL", "desc": "Piedra con vetas de oro que destellan", "look": 14},
+	{"id": "lechosa", "name": "LECHOSA", "desc": "Blanca como leche con flamas de color", "look": 15},
+	{"id": "trebolito", "name": "TREBOLITO", "desc": "Vidrio con un trébol de verdad adentro", "look": 16},
 	{"id": "holo", "name": "HOLOGRÁFICA", "desc": "Foil de figuritas que brillan de colores", "look": 17},
-	{"id": "metalica", "name": "METÁLICA", "desc": "Cromo que refleja el cielo", "look": 18},
-	{"id": "peluche", "name": "PELUCHE", "desc": "Peludita y suavecita", "look": 19},
+	{"id": "metalica", "name": "METÁLICA", "desc": "Cromo con reflejo y destellos", "look": 18},
+	{"id": "peluche", "name": "PELUCHE", "desc": "Peludita con costura de pelota", "look": 19},
 ]
 
 const COLOR_PRESETS := [
@@ -53,8 +53,15 @@ signal points_changed(new_total: int)
 ## Economía: CANICAS = moneda base (se ganan jugando; mejoras y tienda).
 ## MONEDAS = moneda premium (abrir bolsas ya, Bolsa Familiar, skins especiales).
 ## Premios por partida contra la IA (modo arenas). Una partida normal deja 10–60 canicas.
-const REWARD_WIN := 40       # 1er lugar
-const REWARD_SECOND := 20    # 2do lugar
+const REWARD_WIN := 35       # 1er lugar
+const REWARD_SECOND := 15    # 2do lugar
+## Economía (ver la revisión de la Fase 4): ~450 canicas y ~25 monedas en un día de ~10 partidas.
+const START_CANICAS := 100
+const START_MONEDAS := 10
+const DAILY_GIFT := 40
+const DAILY_GIFT_MONEDAS := 3   # monedas = moneda premium: poquitas cada día
+const MATCH_MONEDAS_WIN := 1
+const MATCH_MONEDAS_LOSS := 0
 const REWARD_PLAY := 10      # por jugar (3ro/4to)
 const REWARD_KO := 8         # por cada canica que eliminas
 ## Puntos de arena (trofeos): ganar suma, perder resta (nunca baja de 0 ni de la arena alcanzada).
@@ -76,21 +83,21 @@ const STARTER_STYLES := ["trebol", "cristalina", "cromada", "rubi"]
 ## Bolsas de Botana (cofres). weights = probabilidad por material [plástico, metal, holo, peluche].
 const BAG_KINDS := {
 	"chica": {"name": "BOLSA CHICA", "icon": "bolsa_chica", "secs": 15 * 60, "tazos": 2,
-		"canicas": [15, 30], "monedas": [0, 1], "weights": [60, 30, 9, 1], "price": 60, "currency": "canicas"},
+		"canicas": [10, 20], "monedas": [0, 0], "weights": [60, 30, 9, 1], "price": 100, "currency": "canicas"},
 	"mediana": {"name": "BOLSA MEDIANA", "icon": "bolsa_mediana", "secs": 3600, "tazos": 3,
-		"canicas": [40, 70], "monedas": [2, 4], "weights": [35, 40, 20, 5], "price": 160, "currency": "canicas"},
+		"canicas": [30, 50], "monedas": [0, 1], "weights": [35, 40, 20, 5], "price": 250, "currency": "canicas"},
 	"familiar": {"name": "BOLSA FAMILIAR", "icon": "bolsa_familiar", "secs": 3 * 3600, "tazos": 5,
-		"canicas": [100, 160], "monedas": [5, 10], "weights": [10, 40, 35, 15], "price": 25, "currency": "monedas"},
+		"canicas": [80, 120], "monedas": [2, 4], "weights": [10, 40, 35, 15], "price": 60, "currency": "monedas"},
 }
 ## ENVASES: skins del recipiente donde se juntan tus canicas (por ahora tintes del vidrio;
 ## para modelos nuevos agrega "mesh": "res://...obj" y BottleView lo usará).
 const ENVASES := {
 	"refresco": {"name": "REFRESCO", "tint": Color(0.66, 0.97, 0.82), "price": 0, "currency": ""},
-	"caguama": {"name": "CAGUAMA", "tint": Color(0.98, 0.6, 0.2), "price": 180, "currency": "canicas"},
-	"garrafon": {"name": "GARRAFÓN", "tint": Color(0.5, 0.78, 1.0), "price": 220, "currency": "canicas"},
-	"mezcal": {"name": "MEZCALITO", "tint": Color(0.95, 0.95, 0.88), "price": 260, "currency": "canicas"},
-	"rosa": {"name": "ROSA MEXICANO", "tint": Color(1.0, 0.42, 0.72), "price": 25, "currency": "monedas"},
-	"oro": {"name": "ORO RANCIO", "tint": Color(1.0, 0.82, 0.28), "price": 45, "currency": "monedas"},
+	"caguama": {"name": "CAGUAMA", "tint": Color(0.98, 0.6, 0.2), "price": 400, "currency": "canicas"},
+	"garrafon": {"name": "GARRAFÓN", "tint": Color(0.5, 0.78, 1.0), "price": 500, "currency": "canicas"},
+	"mezcal": {"name": "MEZCALITO", "tint": Color(0.95, 0.95, 0.88), "price": 600, "currency": "canicas"},
+	"rosa": {"name": "ROSA MEXICANO", "tint": Color(1.0, 0.42, 0.72), "price": 60, "currency": "monedas"},
+	"oro": {"name": "ORO RANCIO", "tint": Color(1.0, 0.82, 0.28), "price": 120, "currency": "monedas"},
 }
 ## Festejo al meter canica (se elige en Perfil)
 const FESTEJOS := {"aleatorio": "AL AZAR", "kaboom": "EXPLOSIÓN", "faahhh": "FAAAHHH", "ninguno": "NINGUNO"}
@@ -131,22 +138,22 @@ func set_envase(id: String) -> void:
 
 ## Skins de canica que se venden en la tienda (las demás ya vienen desbloqueadas).
 const SHOP_STYLES := {
-	"lechera": {"price": 120, "currency": "canicas"},
-	"ambar": {"price": 150, "currency": "canicas"},
-	"rayada": {"price": 180, "currency": "canicas"},
-	"lunares": {"price": 220, "currency": "canicas"},
-	"cuadros": {"price": 15, "currency": "monedas"},
-	"galaxia": {"price": 20, "currency": "monedas"},
-	"ocho": {"price": 30, "currency": "monedas"},
-	"lechosa": {"price": 140, "currency": "canicas"},
-	"aguita": {"price": 160, "currency": "canicas"},
-	"cebolla": {"price": 200, "currency": "canicas"},
-	"marmol": {"price": 260, "currency": "canicas"},
-	"perla": {"price": 25, "currency": "monedas"},
-	"trebolito": {"price": 35, "currency": "monedas"},
-	"metalica": {"price": 40, "currency": "monedas"},
-	"holo": {"price": 60, "currency": "monedas"},
-	"peluche": {"price": 80, "currency": "monedas"},
+	"lechera": {"price": 250, "currency": "canicas"},
+	"ambar": {"price": 350, "currency": "canicas"},
+	"rayada": {"price": 450, "currency": "canicas"},
+	"lunares": {"price": 600, "currency": "canicas"},
+	"cuadros": {"price": 40, "currency": "monedas"},
+	"galaxia": {"price": 50, "currency": "monedas"},
+	"ocho": {"price": 70, "currency": "monedas"},
+	"lechosa": {"price": 300, "currency": "canicas"},
+	"aguita": {"price": 350, "currency": "canicas"},
+	"cebolla": {"price": 450, "currency": "canicas"},
+	"marmol": {"price": 600, "currency": "canicas"},
+	"perla": {"price": 60, "currency": "monedas"},
+	"trebolito": {"price": 80, "currency": "monedas"},
+	"metalica": {"price": 100, "currency": "monedas"},
+	"holo": {"price": 150, "currency": "monedas"},
+	"peluche": {"price": 200, "currency": "monedas"},
 }
 
 var game_mode: GameMode = GameMode.VS_AI
@@ -194,15 +201,15 @@ const EMOTES := {
 	"six_seven": {"text": "Six seven 🗣️🔥", "free": true},
 	"aura": {"text": "+10,000 de aura", "free": true},
 	"cocinar": {"text": "Déjenlo cocinar", "free": true},
-	"cine": {"text": "Cine 🚬", "price": 60},
+	"cine": {"text": "Cine 🚬", "price": 120},
 	"skill_issue": {"text": "Skill issue", "free": true},
-	"pies": {"text": "Bro tiró con los pies 💀", "price": 70},
-	"npc": {"text": "¿Y ese tiro de NPC?", "price": 60},
-	"desinstala": {"text": "Desinstala pls", "price": 80},
+	"pies": {"text": "Bro tiró con los pies 💀", "price": 150},
+	"npc": {"text": "¿Y ese tiro de NPC?", "price": 120},
+	"desinstala": {"text": "Desinstala pls", "price": 160},
 	"resbalo": {"text": "Se me resbaló el dedo", "free": true},
-	"rng": {"text": "Puro RNG bro", "price": 50},
+	"rng": {"text": "Puro RNG bro", "price": 100},
 	"ez": {"text": "EZ", "free": true},
-	"domadito": {"text": "Domadito", "price": 90},
+	"domadito": {"text": "Domadito", "price": 200},
 }
 const DEFAULT_EMOTES := ["six_seven", "skill_issue", "resbalo", "ez"]
 var owned_emotes: Array = []
@@ -222,8 +229,8 @@ func load_economy() -> void:
 	if cfg.load(SAVE_PATH) != OK:
 		_new_profile()
 		return
-	marbles_bank = maxi(0, int(cfg.get_value("economy", "marbles_bank", 150)))
-	monedas = maxi(0, int(cfg.get_value("economy", "monedas", 60)))
+	marbles_bank = maxi(0, int(cfg.get_value("economy", "marbles_bank", START_CANICAS)))
+	monedas = maxi(0, int(cfg.get_value("economy", "monedas", START_MONEDAS)))
 	collection = cfg.get_value("economy", "collection", {})
 	bags = cfg.get_value("economy", "bags", [{"kind": "chica", "ready_at": 1}])
 	owned_styles = cfg.get_value("economy", "owned_styles", STARTER_STYLES.duplicate())
@@ -609,8 +616,8 @@ func is_slot_ai(slot_idx: int) -> bool:
 # ---------------------------------------------------------------- Perfil, colección y bolsas
 
 func _new_profile() -> void:
-	marbles_bank = 150
-	monedas = 60
+	marbles_bank = START_CANICAS
+	monedas = START_MONEDAS
 	bags = [{"kind": "chica", "ready_at": 1}]  # la primera bolsa viene lista para abrir
 	owned_styles = STARTER_STYLES.duplicate()
 	owned_emotes = []
@@ -662,7 +669,7 @@ func get_tazo_copies(id: String) -> int:
 func can_level_tazo(id: String) -> bool:
 	var lv := get_tazo_level(id)
 	return owns_tazo(id) and lv < TazoDB.MAX_LEVEL \
-		and monedas >= TazoDB.level_cost_monedas(lv) and get_tazo_copies(id) >= TazoDB.level_cost_copies(lv)
+		and marbles_bank >= TazoDB.level_cost_canicas(lv) and get_tazo_copies(id) >= TazoDB.level_cost_copies(lv)
 
 
 func level_up_tazo(id: String) -> bool:
@@ -671,7 +678,7 @@ func level_up_tazo(id: String) -> bool:
 	var lv := get_tazo_level(id)
 	collection[id]["copies"] = get_tazo_copies(id) - TazoDB.level_cost_copies(lv)
 	collection[id]["level"] = lv + 1
-	add_monedas(-TazoDB.level_cost_monedas(lv))
+	spend("canicas", TazoDB.level_cost_canicas(lv))
 	save_economy()
 	collection_changed.emit()
 	return true
@@ -943,8 +950,9 @@ func claim_gift() -> int:
 	if not can_claim_gift():
 		return 0
 	last_gift_day = _today()
-	add_won_marbles(25)
-	return 25
+	add_won_marbles(DAILY_GIFT)
+	add_monedas(DAILY_GIFT_MONEDAS)
+	return DAILY_GIFT
 
 
 # ---------------------------------------------------------------- Arenas (puntos)

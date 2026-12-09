@@ -62,9 +62,10 @@ void fragment() {
 		col = mix(col, INK, step(abs(r - 0.64), 0.025));
 		col = mix(col, INK * 1.6, step(abs(r - 0.80), 0.012));
 	} else {
-		// canto con estrías
-		float st = step(0.5, fract(uv.x * 90.0));
-		col = brass(0.45 + st * 0.3);
+		// canto con estrías (como moneda de verdad) y orillas más oscuras
+		float st = step(0.5, fract(uv.x * 160.0));
+		col = brass(0.3 + st * 0.45);
+		col = mix(col, INK, step(abs(uv.y - 0.5), 0.5) * step(0.42, abs(uv.y - 0.5)) * 0.8);
 	}
 	// verdín en manchas y mugre
 	float pat = noise(v_local.xz * 2.2 + seed * 13.0) * 0.6 + noise(v_local.xz * 6.0 - seed * 7.0) * 0.4;

@@ -291,7 +291,7 @@ func _ready() -> void:
 	_bag_holder.offset_bottom = -88.0
 
 	# Píldora de canicas como la del menú; su ícono es el destino de las canicas que vuelan
-	var pill := UiKit.currency_pill("bolsa_canicas", "%d" % GameConfig.marbles_bank)
+	var pill := UiKit.currency_pill("canica", "%d" % GameConfig.marbles_bank)
 	pill.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_bag_holder.add_child(pill)
 	_bank_label = pill.get_node("Amount") as Label

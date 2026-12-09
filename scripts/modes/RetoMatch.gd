@@ -154,9 +154,9 @@ func _finish_reto(win: bool) -> void:
 		winner_label.text = "¡RETO SUPERADO!"
 		if GameConfig.reto_done_day != day:
 			GameConfig.reto_done_day = day
-			GameConfig.add_monedas(12)
+			GameConfig.add_monedas(4)
 			GameConfig.add_won_marbles(60)
-			lines.append("+12 MONEDAS · +60 CANICAS")
+			lines.append("+4 MONEDAS · +60 CANICAS")
 			var bag := GameConfig.grant_win_bag()
 			if bag != "":
 				lines.append("+1 %s" % String(GameConfig.BAG_KINDS[bag]["name"]))

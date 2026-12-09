@@ -95,6 +95,10 @@ func _ready() -> void:
 	_mode_desc = UiKit.label("", 19, UiKit.CREAM, 5)
 	_mode_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_mode_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# alto fijo de 2 renglones: al cambiar de modo no se mueve nada de lugar
+	_mode_desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_mode_desc.custom_minimum_size.y = 52
+	_mode_desc.max_lines_visible = 2
 	mv.add_child(_mode_desc)
 
 	var row := HBoxContainer.new()
@@ -136,7 +140,7 @@ func refresh() -> void:
 	elif mt == "rush" and GameConfig.rush_best > 0:
 		lvl = "  ·  RÉCORD: %d" % GameConfig.rush_best
 	elif mt == "reto":
-		lvl = "  ·  HOY YA LO GANASTE" if GameConfig.reto_done_day == GameConfig.today_key() else "  ·  PREMIO: 12 MONEDAS, 60 CANICAS Y BOLSA"
+		lvl = "  ·  HOY YA LO GANASTE" if GameConfig.reto_done_day == GameConfig.today_key() else "  ·  PREMIO: 4 MONEDAS, 60 CANICAS Y BOLSA"
 	_mode_desc.text = String(MODE_DESC.get(mt, "")) + lvl
 	var solo := mt in ["casual", "rush", "reto"]
 	_count_btn.visible = false
@@ -196,7 +200,7 @@ func _refresh_bags() -> void:
 				UiKit.style_button(b, UiKit.GREEN)
 			"abriendo":
 				_cap(b, _fmt_time(GameConfig.bag_remaining(i)))
-				UiKit.style_button(b, UiKit.YELLOW if _armed_speedup == i else UiKit.BLUE)
+				UiKit.style_button(b, UiKit.BLUE)
 			_:
 				_cap(b, _fmt_time(int(GameConfig.BAG_KINDS[kind]["secs"])))
 				UiKit.style_button(b, UiKit.PURPLE)
@@ -212,19 +216,13 @@ func _on_bag_slot(i: int) -> void:
 			if not result.is_empty():
 				BagOpener.open(_overlay_parent(), result)
 		"abriendo":
-			# Dos toques para gastar monedas (evita compras por accidente)
-			var cost := GameConfig.bag_speedup_cost(i)
-			if _armed_speedup == i and Time.get_ticks_msec() < _armed_until:
-				_armed_speedup = -1
-				if GameConfig.speed_up_bag(i):
-					_refresh_bags()
-				else:
-					UiKit.toast(self, "FALTAN %d MONEDAS" % (cost - GameConfig.monedas))
-			else:
-				_armed_speedup = i
-				_armed_until = Time.get_ticks_msec() + 3000
-				UiKit.toast(self, "TOCA OTRA VEZ: ABRIR YA POR %d MONEDAS" % cost)
-				_refresh_bags()
+			# panel claro: esperar o abrir ya con monedas
+			var wp := BagWaitPanel.open(_overlay_parent(), i)
+			wp.open_now.connect(func() -> void:
+				var res := GameConfig.open_bag_slot(i)
+				if not res.is_empty():
+					BagOpener.open(_overlay_parent(), res)
+				_refresh_bags())
 		_:
 			if GameConfig.start_bag_timer(i):
 				UiKit.toast(self, "¡SE ESTÁ ABRIENDO!")

@@ -34,73 +34,49 @@ func _ready() -> void:
 var _all_styles := false
 
 
+# Colores limpios (sin oscurecer: el naranja y el amarillo oscurecidos se ven cafés)
+const SEC_GIFT := Color(1.0, 0.78, 0.22)
+const SEC_BAGS := Color(0.93, 0.36, 0.60)
+const SEC_SKINS := Color(0.27, 0.60, 1.0)
+const SEC_ENV := Color(0.62, 0.38, 0.95)
+const SEC_COINS := Color(0.20, 0.74, 0.64)
+const WINDOW := Color(0.15, 0.10, 0.21)        # ventana del arte: morado oscuro del juego
+const TILE_H := 262.0
+const RARITY_ORDER := ["BASICO", "NORMAL", "RARO", "EPICO"]
+
+
 func _rebuild() -> void:
 	for c in _list.get_children():
 		c.queue_free()
 
-	# Regalo diario
-	_list.add_child(_section("REGALO DEL DÍA"))
-	var gift := UiKit.panel(UiKit.PANEL, 20, 12)
-	var gh := HBoxContainer.new()
-	gh.add_theme_constant_override("separation", 14)
-	gift.add_child(gh)
-	gh.add_child(_icon("regalo", 96))
-	var gi := VBoxContainer.new()
-	gi.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	gi.alignment = BoxContainer.ALIGNMENT_CENTER
-	var gt := UiKit.label("25 CANICAS GRATIS", 26, Color.WHITE, 7)
-	gt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	gt.custom_minimum_size.x = 10
-	gi.add_child(gt)
-	gi.add_child(UiKit.label("Vuelve mañana", 18, UiKit.CREAM, 5))
-	gh.add_child(gi)
-	var can := GameConfig.can_claim_gift()
-	var gb := UiKit.button("GRATIS" if can else "MAÑANA", UiKit.GREEN if can else UiKit.GREY, 24, 76)
-	gb.custom_minimum_size = Vector2(150, 76)
-	gb.disabled = not can
-	gb.pressed.connect(func() -> void:
-		if GameConfig.claim_gift() > 0:
-			UiKit.toast(self, "+25 CANICAS"))
-	gh.add_child(gb)
-	_list.add_child(gift)
+	# Regalo diario: carta destacada
+	_list.add_child(_banner("REGALO DEL DÍA", "UNO CADA DÍA", SEC_GIFT))
+	_list.add_child(_featured_gift())
 
 	# Bolsas de Botana
-	_list.add_child(_section("BOLSAS DE BOTANA"))
+	_list.add_child(_banner("BOLSAS DE BOTANA", "SE ABREN AL COMPRARLAS", SEC_BAGS))
 	var bags_row := _grid(3)
 	for kind in ["chica", "mediana", "familiar"]:
 		var info: Dictionary = GameConfig.BAG_KINDS[kind]
-		var desc := "%d TAZOS" % int(info["tazos"])
-		var bc := _card("", String(info["name"]).replace("BOLSA ", ""), desc,
-			int(info["price"]), String(info["currency"]), false, func() -> void: _buy_bag(kind))
-		var bth := Thumb3D.bag(kind, 110)
-		bth.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		bc.get_node("V").add_child(bth)
-		bc.get_node("V").move_child(bth, 0)
-		bags_row.add_child(bc)
+		var k := String(kind)
+		bags_row.add_child(_tile(String(info["name"]).replace("BOLSA ", ""), Thumb3D.bag(k, 128),
+			"%d TAZOS" % int(info["tazos"]), int(info["price"]), String(info["currency"]), false, SEC_BAGS,
+			func() -> void: _confirm_bag(k)))
 	_list.add_child(bags_row)
 
 	# Canicas (skins)
-	_list.add_child(_section("CANICAS"))
+	_list.add_child(_banner("CANICAS", "SKINS PARA TU CANICA", SEC_SKINS))
 	var st_row := _grid(3)
-	var pcol: Color = UiKit.CORAL
 	var all_ids: Array = GameConfig.SHOP_STYLES.keys()
 	var shown: Array = all_ids if _all_styles else all_ids.slice(0, 3)
 	for sid in shown:
-		var offer: Dictionary = GameConfig.SHOP_STYLES[sid]
-		var name := String(sid).to_upper()
-		for s in GameConfig.MARBLE_STYLES:
-			if s["id"] == sid:
-				name = String(s["name"])
-		var owned := GameConfig.owns_style(String(sid))
-		var sc := _card("", name, "SKIN", int(offer["price"]), String(offer["currency"]), owned,
-			func() -> void: _buy_style(String(sid)))
-		var mth := Thumb3D.marble(String(sid), pcol, 84)
-		mth.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		sc.get_node("V").add_child(mth)
-		sc.get_node("V").move_child(mth, 0)
-		st_row.add_child(sc)
+		var id := String(sid)
+		var offer: Dictionary = GameConfig.SHOP_STYLES[id]
+		st_row.add_child(_tile(_style_name(id), Thumb3D.marble(id, UiKit.CORAL, 104), "",
+			int(offer["price"]), String(offer["currency"]), GameConfig.owns_style(id), SEC_SKINS,
+			func() -> void: _confirm_style(id)))
 	_list.add_child(st_row)
-	var more := UiKit.button("VER MENOS" if _all_styles else "VER TODO (%d)" % all_ids.size(), UiKit.BLUE, 24, 64)
+	var more := UiKit.button("VER MENOS" if _all_styles else "VER TODAS (%d)" % all_ids.size(), UiKit.BLUE, 22, 60)
 	more.mouse_filter = Control.MOUSE_FILTER_PASS
 	more.pressed.connect(func() -> void:
 		_all_styles = not _all_styles
@@ -114,33 +90,352 @@ func _rebuild() -> void:
 	_list.add_child(more)
 
 	# Envases (skins del recipiente): próximamente
-	_list.add_child(_section("ENVASES"))
+	_list.add_child(_banner("ENVASES", "PRÓXIMAMENTE", SEC_ENV))
 	var soon := PanelContainer.new()
-	soon.add_theme_stylebox_override("panel", UiKit.skin_box(UiKit.PANEL_SOLID, 14.0))
-	var sl := UiKit.label("PRÓXIMAMENTE", 30, UiKit.CREAM, 8)
+	soon.add_theme_stylebox_override("panel", UiKit.box(WINDOW, 16, 18, 3, UiKit.NAVY))
+	var sl := UiKit.label("¡MUY PRONTO!", 28, UiKit.CREAM, 8)
 	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	soon.add_child(sl)
 	_list.add_child(soon)
 
 	# Monedas (dinero real: pendiente)
-	_list.add_child(_section("MONEDAS"))
+	_list.add_child(_banner("MONEDAS", "PAGOS PRÓXIMAMENTE", SEC_COINS))
 	var c_row := _grid(3)
 	for pack in COIN_PACKS:
-		var card := _card(String(pack["icon"]), "%d" % int(pack["amount"]), "MONEDAS", 0, "", false,
-			func() -> void: UiKit.toast(self, "PAGOS: PRÓXIMAMENTE"))
-		var b := card.get_node("V/Buy") as Button
-		b.text = String(pack["price"])
-		b.icon = null
-		c_row.add_child(card)
+		var t := _tile("%d" % int(pack["amount"]), _icon(String(pack["icon"]), 120), "MONEDAS", 0, "", false, SEC_COINS,
+			func() -> void: UiKit.toast(_overlay_parent(), "PAGOS: PRÓXIMAMENTE"))
+		(t.get_node("Price/H/L") as Label).text = String(pack["price"])
+		c_row.add_child(t)
 	_list.add_child(c_row)
 	var pad := Control.new()
 	pad.custom_minimum_size = Vector2(0, 16)
 	_list.add_child(pad)
 
 
-func _section(text: String) -> Control:
-	var l := UiKit.label(text, 30, UiKit.YELLOW, 9)
-	return l
+func _style_name(id: String) -> String:
+	for s in GameConfig.MARBLE_STYLES:
+		if s["id"] == id:
+			return String(s["name"])
+	return id.to_upper()
+
+
+func _style_desc(id: String) -> String:
+	for s in GameConfig.MARBLE_STYLES:
+		if s["id"] == id:
+			return String(s.get("desc", ""))
+	return ""
+
+
+## Listón de sección: banda de color con puntas dobladas, título y subtítulo.
+func _banner(title: String, sub: String, col: Color) -> Control:
+	var r := Ribbon.new()
+	r.col = col
+	r.title = title
+	r.sub = sub
+	r.custom_minimum_size = Vector2(0, 76)
+	return r
+
+
+class Ribbon extends Control:
+	var col := Color.WHITE
+	var title := ""
+	var sub := ""
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var w := size.x
+		var y0 := 10.0
+		var h := 44.0
+		# puntas dobladas (más oscuras, detrás de la banda)
+		for sgn: float in [-1.0, 1.0]:
+			var x := w * 0.5 + sgn * (w * 0.5 - 6.0)
+			var tail := PackedVector2Array([Vector2(x, y0 + 8), Vector2(x - sgn * 40.0, y0 + 8),
+				Vector2(x - sgn * 40.0, y0 + h + 8), Vector2(x, y0 + h + 8), Vector2(x - sgn * 12.0, y0 + h * 0.5 + 8)])
+			draw_colored_polygon(tail, col.darkened(0.3).lerp(Color(0.35, 0.2, 0.45), 0.35))
+			var outline := tail.duplicate()
+			outline.append(tail[0])
+			draw_polyline(outline, UiKit.NAVY, 3.0)
+		var band := Rect2(Vector2(26, y0), Vector2(w - 52, h))
+		draw_style_box(UiKit.box(col, 8, 0, 3, UiKit.NAVY), band)
+		draw_style_box(UiKit.box(Color(1, 1, 1, 0.25), 6, 0), Rect2(band.position + Vector2(6, 4), Vector2(band.size.x - 12, 8)))
+		var f := UiKit.FONT
+		var fs := 26
+		var ts := f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+		var p := Vector2((w - ts.x) * 0.5, y0 + h * 0.5 + fs * 0.36)
+		draw_string_outline(f, p, title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, UiKit.NAVY)
+		draw_string(f, p, title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+		if sub != "":
+			var ss := f.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
+			var sp := Vector2((w - ss.x) * 0.5, y0 + h + 20)
+			draw_string_outline(f, sp, sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, UiKit.NAVY)
+			draw_string(f, sp, sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiKit.CREAM)
+
+
+## Regalo del día: carta grande; toda la carta se toca.
+func _featured_gift() -> Control:
+	var can := GameConfig.can_claim_gift()
+	var b := _bare_button(Vector2(0, 170))
+	var face := TileFace.new()
+	face.col = SEC_GIFT if can else UiKit.PANEL_SOLID
+	face.window_top = 12.0
+	face.window_bottom = 12.0
+	face.glow_center = Vector2(0.13, 0.5)
+	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.add_child(face)
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 26; h.offset_right = -26; h.offset_top = 14; h.offset_bottom = -18
+	h.add_theme_constant_override("separation", 16)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	h.add_child(_icon("canica", 120))
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	v.add_child(UiKit.label("%d CANICAS + %d MONEDAS" % [GameConfig.DAILY_GIFT, GameConfig.DAILY_GIFT_MONEDAS], 26, Color.WHITE, 8))
+	var sub := UiKit.label("¡TÓMALAS!" if can else "VUELVE MAÑANA", 18, UiKit.CREAM, 5)
+	v.add_child(sub)
+	var pill := _price_pill("GRATIS" if can else "MAÑANA", "", UiKit.GREEN if can else UiKit.GREY)
+	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pill.custom_minimum_size = Vector2(150, 58)
+	h.add_child(pill)
+	b.pressed.connect(func() -> void:
+		if GameConfig.claim_gift() > 0:
+			UiKit.toast(_overlay_parent(), "+%d CANICAS  +%d MONEDAS" % [GameConfig.DAILY_GIFT, GameConfig.DAILY_GIFT_MONEDAS])
+		else:
+			UiKit.toast(_overlay_parent(), "VUELVE MAÑANA POR OTRO REGALO"))
+	return b
+
+
+func _bare_button(min_size: Vector2) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = min_size
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_filter = Control.MOUSE_FILTER_PASS   # deja deslizar la lista aunque el dedo empiece aquí
+	for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	b.button_down.connect(func() -> void: UiKit.press_pop(b))
+	return b
+
+
+## Pastilla de precio (no es botón: toda la carta se toca).
+func _price_pill(text: String, currency: String, col: Color) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.name = "Price"
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := UiKit.box(col, 12, 0, 3, UiKit.NAVY)
+	sb.border_width_bottom = 6
+	p.add_theme_stylebox_override("panel", sb)
+	var h := HBoxContainer.new()
+	h.name = "H"
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 6)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(h)
+	var icn := "moneda" if currency == "monedas" else ("canica" if currency == "canicas" else "")
+	if icn != "":
+		h.add_child(_icon(icn, 30))
+	var l := UiKit.label(text, 22, Color.WHITE, 6)
+	l.name = "L"
+	h.add_child(l)
+	return p
+
+
+## Carta de producto: nombre arriba, arte en su ventana, etiqueta y precio abajo.
+## Al tocarla sale la ventanita para confirmar (no se compra de un toque).
+func _tile(title: String, art: Control, badge: String, price: int, currency: String, owned: bool, col: Color, on_tap: Callable) -> Button:
+	var b := _bare_button(Vector2(0, TILE_H))
+	var face := TileFace.new()
+	face.col = col
+	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.add_child(face)
+	var t := UiKit.label(title, 20, Color.WHITE, 7)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	t.clip_text = true
+	t.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	t.offset_left = 8; t.offset_right = -8; t.offset_top = 6; t.offset_bottom = 36
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(t)
+	var holder := CenterContainer.new()
+	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.offset_top = TileFace.TOP; holder.offset_bottom = -TileFace.BOTTOM
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(holder)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(art)
+	if badge != "":
+		var bd := UiKit.tag(badge, UiKit.NAVY, 15)
+		bd.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		bd.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		bd.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		bd.offset_right = -14; bd.offset_bottom = -(TileFace.BOTTOM + 4)
+		b.add_child(bd)
+	var afford := currency == "" or GameConfig.get_currency(currency) >= price
+	var pill := _price_pill("TIENES" if owned else str(price), "" if owned else currency,
+		UiKit.GREY if owned else (UiKit.GREEN if afford else UiKit.GREY))
+	pill.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	pill.offset_left = 12; pill.offset_right = -12; pill.offset_top = -(TileFace.BOTTOM - 4); pill.offset_bottom = -12
+	b.add_child(pill)
+	b.pressed.connect(on_tap)
+	return b
+
+
+## Fondo de la carta de producto: marco del color de la sección y ventana oscura con rayitos.
+const GLOW_SHADER := preload("res://assets/shaders/soft_glow.gdshader")
+
+
+class TileFace extends Control:
+	const TOP := 40.0
+	const BOTTOM := 66.0
+	var col := Color.WHITE
+	var window_top := TOP
+	var window_bottom := BOTTOM
+	var glow_center := Vector2(0.5, 0.5)
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	## Brillo suave (sombreador) dentro de la ventana, detrás del objeto.
+	func _ready() -> void:
+		var g := ColorRect.new()
+		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		g.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		g.offset_left = 9; g.offset_right = -9; g.offset_top = window_top; g.offset_bottom = -window_bottom
+		var m := ShaderMaterial.new()
+		m.shader = GLOW_SHADER
+		m.set_shader_parameter("col", col.lightened(0.25))
+		m.set_shader_parameter("center", glow_center)
+		g.material = m
+		g.resized.connect(func() -> void: m.set_shader_parameter("px_size", g.size))
+		add_child(g)
+
+	func _draw() -> void:
+		var r := Rect2(Vector2(1, 1), size - Vector2(2, 5))
+		draw_style_box(UiKit.box(Color(0, 0, 0, 0.35), 16, 0), Rect2(r.position + Vector2(0, 4), r.size))
+		draw_style_box(UiKit.box(col, 16, 0, 3, UiKit.NAVY), r)
+		draw_style_box(UiKit.box(Color(1, 1, 1, 0.25), 10, 0), Rect2(r.position + Vector2(6, 4), Vector2(r.size.x - 12, 7)))
+		var win := Rect2(Vector2(9, window_top), Vector2(size.x - 18, size.y - window_top - window_bottom))
+		draw_style_box(UiKit.box(WINDOW, 12, 0, 2, UiKit.NAVY), win)
+
+
+# ---------------------------------------------------------------- confirmar compra
+## Ventanita de compra: arte grande, qué trae y COMPRAR (o cuánto te falta).
+func _open_buy(title: String, art: Control, lines: Array, extra: Control, price: int, currency: String, col: Color, on_buy: Callable, owned := false) -> void:
+	var root := Control.new()
+	root.add_to_group("menu_modal")
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	var dim := ColorRect.new()
+	dim.color = Color(UiKit.NAVY, 0.8)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(dim)
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UiKit.skin_box(UiKit.PANEL_SOLID, 18.0))
+	p.custom_minimum_size = Vector2(560, 0)
+	root.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	p.add_child(v)
+	var n := UiKit.label(title, 36, col.lightened(0.35), 10)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(n)
+	var ac := CenterContainer.new()
+	ac.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(ac)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ac.add_child(art)
+	for ln in lines:
+		var l := UiKit.label(String(ln), 22, UiKit.CREAM, 6)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 500
+		v.add_child(l)
+	if extra:
+		v.add_child(extra)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	v.add_child(row)
+	var close := func() -> void:
+		root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var tw := root.create_tween()
+		tw.tween_property(root, "modulate:a", 0.0, 0.1)
+		tw.tween_callback(root.queue_free)
+	var cl := UiKit.button("CERRAR", UiKit.PANEL_SOLID, 24, 76)
+	cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cl.pressed.connect(close)
+	row.add_child(cl)
+	var afford := GameConfig.get_currency(currency) >= price
+	var icn := "moneda" if currency == "monedas" else "canica"
+	var buy: Button
+	if owned:
+		buy = UiKit.button("YA LA TIENES", UiKit.GREY, 22, 76, "check")
+		buy.disabled = true
+	elif afford:
+		buy = UiKit.button("COMPRAR  %d" % price, UiKit.GREEN, 24, 76, icn)
+	else:
+		buy = UiKit.button("FALTAN %d" % (price - GameConfig.get_currency(currency)), UiKit.GREY, 22, 76, icn)
+	buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buy.pressed.connect(func() -> void:
+		if not afford:
+			UiKit.toast(_overlay_parent(), "JUEGA PARTIDAS PARA GANAR MÁS")
+			return
+		root.queue_free()
+		on_buy.call())
+	row.add_child(buy)
+	dim.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+			close.call())
+	_overlay_parent().add_child(root)
+	await get_tree().process_frame
+	p.reset_size()
+	p.position = root.size * 0.5 - p.size * 0.5
+	p.pivot_offset = p.size * 0.5
+	p.scale = Vector2(0.7, 0.7)
+	var tw := p.create_tween()
+	tw.tween_property(p, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _confirm_bag(kind: String) -> void:
+	var info: Dictionary = GameConfig.BAG_KINDS[kind]
+	var c: Array = info["canicas"]
+	var m: Array = info["monedas"]
+	var lines := ["TRAE %d TAZOS" % int(info["tazos"]),
+		"%d A %d CANICAS  ·  %d A %d MONEDAS" % [int(c[0]), int(c[1]), int(m[0]), int(m[1])]]
+	_open_buy(String(info["name"]), Thumb3D.bag(kind, 220), lines, _odds_row(info["weights"]),
+		int(info["price"]), String(info["currency"]), SEC_BAGS, func() -> void: _buy_bag(kind))
+
+
+## Probabilidad de cada rareza por Tazo: chips del color de la rareza.
+func _odds_row(weights: Array) -> Control:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	var t := UiKit.label("PROBABILIDAD POR TAZO", 16, UiKit.CREAM, 5)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 6)
+	v.add_child(h)
+	var total := 0
+	for w in weights:
+		total += int(w)
+	for i in RARITY_ORDER.size():
+		var r := String(RARITY_ORDER[i])
+		var pct := roundi(100.0 * float(weights[i]) / float(maxi(1, total)))
+		h.add_child(UiKit.tag("%s %d%%" % [String(DeckScreen.RARITY_LABEL.get(r, r)), pct], UiKit.RARITY_COLORS[r], 16))
+	return v
+
+
+func _confirm_style(id: String) -> void:
+	var offer: Dictionary = GameConfig.SHOP_STYLES[id]
+	_open_buy(_style_name(id), Thumb3D.marble(id, UiKit.CORAL, 200), [_style_desc(id), "SE PONE EN MAZO › CANICA"], null,
+		int(offer["price"]), String(offer["currency"]), SEC_SKINS, func() -> void: _buy_style(id), GameConfig.owns_style(id))
 
 
 ## Rejilla fija: nada se sale de la pantalla (antes las filas empujaban el inicio).
@@ -162,6 +457,7 @@ func _row() -> HBoxContainer:
 func _icon(name: String, px: float) -> TextureRect:
 	var ic := TextureRect.new()
 	ic.texture = UiKit.icon(name)
+	ic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	ic.custom_minimum_size = Vector2(px, px) if ic.texture else Vector2(0, 8)
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -169,48 +465,12 @@ func _icon(name: String, px: float) -> TextureRect:
 	return ic
 
 
-## Tarjeta vertical: ícono, nombre, detalle y botón de precio (verde si alcanza, gris si no).
-func _card(icon: String, title: String, sub: String, price: int, currency: String, owned: bool, on_buy: Callable) -> Control:
-	var p := PanelContainer.new()
-	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	p.add_theme_stylebox_override("panel", UiKit.skin_box(UiKit.PANEL_SOLID, 2.0))
-	p.mouse_filter = Control.MOUSE_FILTER_PASS
-	var v := VBoxContainer.new()
-	v.name = "V"
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 4)
-	p.add_child(v)
-	if icon != "":
-		v.add_child(_icon(icon, 104))
-	var t := UiKit.label(title, 22, Color.WHITE, 7)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.clip_text = true
-	t.custom_minimum_size.x = 10
-	v.add_child(t)
-	var s := UiKit.label(sub, 16, UiKit.CREAM, 5)
-	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(s)
-	var afford := currency == "" or GameConfig.get_currency(currency) >= price
-	var b: Button
-	if owned:
-		b = UiKit.button("TIENES", UiKit.GREY, 20, 60, "check")
-		b.disabled = true
-	else:
-		b = UiKit.button(str(price), UiKit.GREEN if afford else UiKit.GREY, 22, 60,
-			"moneda" if currency == "monedas" else ("canica" if currency == "canicas" else ""))
-		b.pressed.connect(on_buy)
-	b.name = "Buy"
-	b.mouse_filter = Control.MOUSE_FILTER_PASS   # deja deslizar la lista aunque el dedo empiece en la carta
-	v.add_child(b)
-	return p
-
-
 func _buy_bag(kind: String) -> void:
 	var info: Dictionary = GameConfig.BAG_KINDS[kind]
 	var cur := String(info["currency"])
 	var price := int(info["price"])
 	if not GameConfig.spend(cur, price):
-		UiKit.toast(self, "FALTAN %d %s" % [price - GameConfig.get_currency(cur), cur.to_upper()])
+		UiKit.toast(_overlay_parent(), "FALTAN %d %s" % [price - GameConfig.get_currency(cur), cur.to_upper()])
 		return
 	var result := GameConfig.open_bag(kind)
 	BagOpener.open(_overlay_parent(), result)
@@ -219,11 +479,11 @@ func _buy_bag(kind: String) -> void:
 func _buy_envase(eid: String) -> void:
 	var info: Dictionary = GameConfig.ENVASES[eid]
 	if GameConfig.buy_envase(eid):
-		UiKit.toast(self, "¡%s! YA ES TU ENVASE" % String(info["name"]))
+		UiKit.toast(_overlay_parent(), "¡%s! YA ES TU ENVASE" % String(info["name"]))
 		_rebuild()
 	else:
 		var cur := String(info["currency"])
-		UiKit.toast(self, "FALTAN %d %s" % [int(info["price"]) - GameConfig.get_currency(cur), cur.to_upper()])
+		UiKit.toast(_overlay_parent(), "FALTAN %d %s" % [int(info["price"]) - GameConfig.get_currency(cur), cur.to_upper()])
 
 
 ## Botellita dibujada para la tienda (silueta con el color del envase).
@@ -252,9 +512,9 @@ func _buy_style(sid: String) -> void:
 	var offer: Dictionary = GameConfig.SHOP_STYLES[sid]
 	var cur := String(offer["currency"])
 	if GameConfig.buy_style(sid):
-		UiKit.toast(self, "¡CANICA NUEVA! PÓNTELA EN MAZO")
+		UiKit.toast(_overlay_parent(), "¡CANICA NUEVA! PÓNTELA EN MAZO")
 	else:
-		UiKit.toast(self, "FALTAN %d %s" % [int(offer["price"]) - GameConfig.get_currency(cur), cur.to_upper()])
+		UiKit.toast(_overlay_parent(), "FALTAN %d %s" % [int(offer["price"]) - GameConfig.get_currency(cur), cur.to_upper()])
 
 
 ## La capa de UI completa del menú (para que la pantalla de abrir bolsa tape todo).

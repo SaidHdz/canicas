@@ -39,6 +39,8 @@ const ICON_TEXT := {"flecha_izq": "<", "flecha_der": ">", "check": "OK"}
 
 
 static func icon(name: String) -> Texture2D:
+	if Icon3D.handles(name):
+		return Icon3D.get_texture(name)   # moneda y canica: modelos 3D reales
 	if not ICONS_ENABLED:
 		return null
 	var svg := ICON_DIR + name + ".svg"
@@ -181,6 +183,7 @@ static func currency_pill(icon_name: String, text: String) -> Control:
 	root.add_child(l)
 	var ic := TextureRect.new()
 	ic.texture = icon(icon_name)
+	ic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ic.position = Vector2(0, 0)

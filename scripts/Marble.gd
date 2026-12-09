@@ -579,7 +579,11 @@ func add_vertical_hop(vy: float) -> void:
 func _align_deform_pivot(flat_dir: Vector3) -> void:
 	if not deform_pivot or flat_dir.length_squared() < 0.0001:
 		return
+	# al voltear el pivote, la canica de adentro se contra-gira para no "brincar" de orientación
+	var old_y := deform_pivot.rotation.y
 	deform_pivot.rotation = Vector3(0.0, atan2(-flat_dir.x, -flat_dir.z), 0.0)
+	if sphere_mesh:
+		sphere_mesh.basis = Basis(Vector3.UP, old_y - deform_pivot.rotation.y) * sphere_mesh.basis
 
 
 func set_aim_charge(world_dir: Vector3, strength: float) -> void:
@@ -673,7 +677,7 @@ func _update_visual_state(crowned_matona: bool) -> void:
 	if matona_ring:
 		matona_ring.visible = is_matona
 	if matona_fire:
-		matona_fire.visible = is_matona
+		matona_fire.visible = is_matona or _burn_t > 0.0
 	if matona_light:
 		matona_light.visible = is_matona
 	if active_ring:
@@ -781,7 +785,40 @@ func _physics_process(delta: float) -> void:
 	prev_velocity = linear_velocity
 
 
+## En llamas (hornilla de La Estufa): fuego encima unos segundos, inclinado según la velocidad.
+var _burn_t := 0.0
+
+
+func set_burning(sec: float) -> void:
+	_burn_t = maxf(_burn_t, sec)
+	if matona_fire:
+		matona_fire.visible = true
+	if ribbon:
+		ribbon.trail_color = Color(1.0, 0.5, 0.12, 0.95)
+
+
+func is_burning() -> bool:
+	return _burn_t > 0.0
+
+
+func _tick_burn(delta: float) -> void:
+	if _burn_t <= 0.0:
+		return
+	_burn_t -= delta
+	if _fire_mat:
+		var target_lean := Vector2(-linear_velocity.x, linear_velocity.z) * 0.055
+		_current_lean = _current_lean.lerp(target_lean.limit_length(0.95), clampf(delta * 10.0, 0.0, 1.0))
+		_fire_mat.set_shader_parameter("flame_lean", _current_lean)
+	if _burn_t <= 0.0:
+		_burn_t = 0.0
+		if matona_fire:
+			matona_fire.visible = is_matona
+		if ribbon:
+			ribbon.trail_color = Color(1, 1, 1, 0.85)
+
+
 func _process(delta: float) -> void:
+	_tick_burn(delta)
 	if _white_flash_end_usec > 0 and Time.get_ticks_usec() >= _white_flash_end_usec:
 		_white_flash_end_usec = 0
 		if sphere_mesh:
@@ -819,7 +856,12 @@ func _process(delta: float) -> void:
 	if not is_menu_preview and speed > 0.02 and sphere_mesh:
 		var roll_axis := Vector3.UP.cross(linear_velocity.normalized())
 		if roll_axis.length_squared() > 0.0001:
-			sphere_mesh.rotate(roll_axis.normalized(), (speed * delta) / get_effective_radius())
+			# el eje está en coordenadas del mundo, pero rotate() gira en el espacio del padre
+			# (DeformPivot, que se voltea hacia los choques): hay que pasarlo a su espacio o
+			# la canica rueda de lado / al revés después de un golpe
+			var pb := sphere_mesh.get_parent_node_3d().global_basis.orthonormalized()
+			var la := (pb.inverse() * roll_axis).normalized()
+			sphere_mesh.rotate(la, (speed * delta) / get_effective_radius())
 
 	if _lightning_ring and _lightning_ring.visible:
 		_lightning_ring.rotate_y(delta * 5.2)

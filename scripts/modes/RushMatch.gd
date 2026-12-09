@@ -206,7 +206,7 @@ func _finish_rush() -> void:
 		m.linear_velocity = Vector3.ZERO
 	# canicas por puntos; monedas (premium) poquitas
 	var canicas := int(round(float(rush_points) / 5.0 * shooters[0].coin_luck_mult))
-	var coins := rush_points / 80
+	var coins := rush_points / 250
 	GameConfig.add_won_marbles(canicas)
 	GameConfig.add_monedas(coins)
 	var record := rush_points > GameConfig.rush_best

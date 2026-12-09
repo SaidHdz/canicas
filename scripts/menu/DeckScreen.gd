@@ -30,6 +30,106 @@ var _swap_id := ""            # Tazo esperando a que elijas a quién reemplaza
 var _popup: Control = null
 var _cancel_btn: Button
 var _wiggles: Array[Tween] = []
+var _coll_box: VBoxContainer
+var _coll_title: Label
+var _coll_order := ""
+var _coll_scroll: ScrollContainer
+var _all_btn: Button
+var _full: Control = null          # vista completa (pantalla entera) con todos los Tazos
+var _deck_home: Node = null
+var _replace_slot := -1            # CAMBIAR: hueco del mazo esperando qué Tazo entra
+var _bobs: Array[Tween] = []
+const CARD_H := 186.0
+## Orden de secciones: de la rareza más alta a la más baja
+const RARITY_ORDER := ["peluche", "holografico", "metal", "plastico"]
+const RARITY_LABEL := {"BASICO": "BÁSICO", "NORMAL": "NORMAL", "RARO": "RARO", "EPICO": "ÉPICO"}
+const ADRENALINA_COL := Color(1.0, 0.55, 0.2)
+
+
+## Colección por rareza (secciones con encabezado); las que ya puedes mejorar van primero.
+## Al final, las que te faltan. Solo se rearma si cambió el orden.
+func _rebuild_collection() -> void:
+	var groups := {}
+	var locked: Array = []
+	for id in TazoDB.TAZOS.keys():
+		var tid := String(id)
+		if not GameConfig.owns_tazo(tid):
+			locked.append(tid)
+			continue
+		if _deck.has(tid):
+			continue
+		var m := GameConfig.get_tazo_material(tid)
+		if not groups.has(m):
+			groups[m] = []
+		groups[m].append(tid)
+	var order_key := ""
+	for m in RARITY_ORDER:
+		if groups.has(m):
+			(groups[m] as Array).sort_custom(func(x: String, y: String) -> bool:
+				var ux := GameConfig.can_level_tazo(x)
+				var uy := GameConfig.can_level_tazo(y)
+				if ux != uy:
+					return ux
+				var lx := GameConfig.get_tazo_level(x)
+				var ly := GameConfig.get_tazo_level(y)
+				if lx != ly:
+					return lx > ly
+				return TazoDB.get_display_name(x) < TazoDB.get_display_name(y))
+			order_key += m + ":" + ",".join(groups[m]) + ";"
+	order_key += "x:" + ",".join(locked)
+	var owned_n := TazoDB.TAZOS.size() - locked.size()
+	_coll_title.text = "COLECCIÓN  %d/%d" % [owned_n, TazoDB.TAZOS.size()]
+	if _all_btn:
+		var t := _all_btn.get_node("Tile") as AllTile
+		t.owned = owned_n
+		t.total = TazoDB.TAZOS.size()
+		t.full = _full != null
+		var sum := 0
+		for d in _deck:
+			sum += maxi(10, TazoDB.get_cost(String(d)) - TazoDB.level_cost_discount(GameConfig.get_tazo_level(String(d))))
+		t.avg = roundi(float(sum) / maxf(1.0, float(_deck.size())))
+		t.queue_redraw()
+	if order_key == _coll_order:
+		return
+	_coll_order = order_key
+	for c in _coll_box.get_children():
+		c.queue_free()
+	_coll_cards.clear()
+	for m in RARITY_ORDER:
+		if groups.has(m):
+			var mat: Dictionary = TazoDB.MATERIALS[m]
+			_add_section(String(mat["name"]) + " · " + String(RARITY_LABEL.get(String(mat["rarity"]), "")),
+				UiKit.RARITY_COLORS.get(String(mat["rarity"]), UiKit.GREY), groups[m])
+	if not locked.is_empty():
+		_add_section("POR CONSEGUIR · SALEN EN BOLSAS", UiKit.GREY, locked)
+
+
+func _add_section(title: String, col: Color, ids: Array) -> void:
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	_coll_box.add_child(head)
+	var chip := Panel.new()
+	chip.custom_minimum_size = Vector2(18, 18)
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chip.add_theme_stylebox_override("panel", UiKit.box(col, 9, 0, 2, UiKit.NAVY))
+	head.add_child(chip)
+	var l := UiKit.label("%s  (%d)" % [title, ids.size()], 20, col.lightened(0.35), 6)
+	head.add_child(l)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	_coll_box.add_child(grid)
+	for id in ids:
+		var tid := String(id)
+		var c := _make_card(Vector2(0, CARD_H))
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.pressed.connect(func() -> void: _pick(tid, c))
+		grid.add_child(c)
+		_coll_cards[tid] = c
+		_fill_card(c, tid)
+		_style_card(c, tid, tid == _swap_id, (_swap_id != "" and tid != _swap_id) or not GameConfig.owns_tazo(tid))
 
 
 func _ready() -> void:
@@ -70,16 +170,34 @@ func _build_deck_page() -> Control:
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	v.add_theme_constant_override("separation", 10)
 	v.add_child(UiKit.label("TU MAZO", 24, UiKit.YELLOW, 7))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
+	var row := GridContainer.new()
+	row.columns = 4
+	row.add_theme_constant_override("h_separation", 8)
 	v.add_child(row)
 	for i in 3:
-		var c := _make_card(Vector2(0, 196))
+		var c := _make_card(Vector2(0, CARD_H))
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var idx := i
 		c.pressed.connect(func() -> void: _on_deck_card(idx, c))
 		row.add_child(c)
 		_deck_cards.append(c)
+	_all_btn = Button.new()
+	_all_btn.custom_minimum_size = Vector2(0, CARD_H)
+	_all_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_all_btn.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+		_all_btn.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	var tile := AllTile.new()
+	tile.name = "Tile"
+	tile.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_all_btn.add_child(tile)
+	_all_btn.button_down.connect(func() -> void:
+		if _full == null:
+			UiKit.press_pop(_all_btn))
+	_all_btn.pressed.connect(func() -> void:
+		if _full == null:
+			_open_full())
+	row.add_child(_all_btn)
 	_info = UiKit.label("", 18, UiKit.CREAM, 5)
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_info.custom_minimum_size = Vector2(0, 48)
@@ -89,103 +207,353 @@ func _build_deck_page() -> Control:
 	_lvl_btn.pressed.connect(_on_level_up)
 	_cancel_btn = UiKit.button("CANCELAR", UiKit.CORAL, 22, 60)
 	_cancel_btn.visible = false
-	_cancel_btn.pressed.connect(_end_swap)
+	_cancel_btn.pressed.connect(_cancel_modes)
 	v.add_child(_cancel_btn)
-	v.add_child(UiKit.label("COLECCIÓN", 24, UiKit.YELLOW, 7))
+	_coll_title = UiKit.label("COLECCIÓN", 24, UiKit.YELLOW, 7)
+	v.add_child(_coll_title)
 	var scroll := ScrollContainer.new()
+	_coll_scroll = scroll
+	for st in ["panel", "focus"]:
+		scroll.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	DragScroll.attach(scroll)
 	scroll.scroll_deadzone = 14
 	v.add_child(scroll)
-	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	scroll.add_child(grid)
-	for id in TazoDB.TAZOS.keys():
-		var c := _make_card(Vector2(0, 176))
-		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_fill_card(c, String(id))
-		var tid := String(id)
-		c.pressed.connect(func() -> void: _pick(tid, c))
-		grid.add_child(c)
-		_coll_cards[tid] = c
+	_coll_box = VBoxContainer.new()
+	_coll_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_coll_box.add_theme_constant_override("separation", 8)
+	scroll.add_child(_coll_box)
+	_rebuild_collection()
 	return v
 
 
+const CARD_FX := preload("res://assets/shaders/card_fx.gdshader")
+const FX_MODE := {"plastico": 0, "metal": 1, "holografico": 2, "peluche": 3}
+const NAME_H := 26.0
+const BAR_H := 24.0
+
+
+## Carta de colección (no un botón): marco del color de la rareza con contorno de tinta,
+## ventana oscura para el arte con su efecto según rareza, franja con el nombre y barra de mejora.
 func _make_card(min_size: Vector2) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = min_size
 	b.focus_mode = Control.FOCUS_NONE
-	b.clip_contents = true
 	b.mouse_filter = Control.MOUSE_FILTER_PASS   # deja deslizar la lista aunque el dedo empiece en la carta
-	var v := VBoxContainer.new()
-	v.name = "V"
-	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# Dentro del trazo: libre de las rayitas "//" y de la sombra (abajo/derecha)
-	v.offset_left = 10; v.offset_top = 22; v.offset_right = -14; v.offset_bottom = -18
-	v.add_theme_constant_override("separation", 0)
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(v)
+	for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	b.button_down.connect(func() -> void: UiKit.press_pop(b))
+	var shadow := CardShadow.new()
+	shadow.name = "Shadow"
+	shadow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.add_child(shadow)
+	var body := Control.new()
+	body.name = "Body"
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.add_child(body)
+	var face := CardFace.new()
+	face.name = "Face"
+	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	body.add_child(face)
 	var art := TextureRect.new()
 	art.name = "Art"
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	art.offset_left = 14; art.offset_top = 14; art.offset_right = -14; art.offset_bottom = -(CardFace.BOTTOM + 6)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(art)
-	var tg := UiKit.tag("", UiKit.GREY, 13)
-	tg.name = "Tag"
-	tg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	tg.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	tg.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	tg.position.y = 6
-	b.add_child(tg)
-	var n := UiKit.label("", 17, Color.WHITE, 6)
+	body.add_child(art)
+	var fx := ColorRect.new()
+	fx.name = "Fx"
+	fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fx.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fx.offset_left = CardFace.PAD; fx.offset_top = CardFace.PAD; fx.offset_right = -CardFace.PAD; fx.offset_bottom = -CardFace.BOTTOM
+	var fm := ShaderMaterial.new()
+	fm.shader = CARD_FX
+	fm.set_shader_parameter("seed", randf())
+	fx.material = fm
+	fx.resized.connect(func() -> void: fm.set_shader_parameter("px_size", fx.size))
+	body.add_child(fx)
+	var n := UiKit.label("", 16, Color.WHITE, 6)
 	n.name = "Name"
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(n)
-	var c := UiKit.label("", 15, UiKit.YELLOW, 5)
-	c.name = "Cost"
-	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(c)
+	n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	n.clip_text = true
+	n.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	n.offset_left = 8; n.offset_right = -8; n.offset_top = -(CardFace.BOTTOM - 2); n.offset_bottom = -(CardFace.BOTTOM - 2 - NAME_H)
+	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(n)
+	var bar := LvlBar.new()
+	bar.name = "Bar"
+	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	bar.offset_left = 10; bar.offset_right = -10; bar.offset_top = -(BAR_H + 9); bar.offset_bottom = -9
+	body.add_child(bar)
+	var cost := CostBadge.new()
+	cost.name = "Cost"
+	cost.position = Vector2(4, 4)
+	cost.size = Vector2(36, 36)
+	body.add_child(cost)
+	var cnt := CountPill.new()
+	cnt.name = "Count"
+	cnt.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	cnt.offset_left = -50; cnt.offset_right = -12; cnt.offset_top = -(CardFace.BOTTOM + 26); cnt.offset_bottom = -(CardFace.BOTTOM + 4)
+	body.add_child(cnt)
+	var bang := Bang.new()
+	bang.name = "Bang"
+	bang.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	bang.offset_left = -40; bang.offset_right = -2; bang.offset_top = 2; bang.offset_bottom = 40
+	body.add_child(bang)
 	return b
 
 
 func _fill_card(b: Button, id: String) -> void:
 	var owned := GameConfig.owns_tazo(id)
-	var art := b.get_node("V/Art") as TextureRect
+	var mat_id := GameConfig.get_tazo_material(id)
+	var mat: Dictionary = TazoDB.MATERIALS[mat_id]
+	var face := b.get_node("Body/Face") as CardFace
+	face.col = (UiKit.RARITY_COLORS.get(String(mat["rarity"]), UiKit.GREY) as Color) if owned else Color(0.32, 0.3, 0.38)
+	face.owned = owned
+	face.queue_redraw()
+	var fm := (b.get_node("Body/Fx") as ColorRect).material as ShaderMaterial
+	fm.set_shader_parameter("mode", int(FX_MODE.get(mat_id, 0)) if owned else 0)
+	var art := b.get_node("Body/Art") as TextureRect
 	art.texture = TazoIcons.get_texture(id)
-	art.modulate = Color.WHITE if owned else Color(0.15, 0.15, 0.25)
-	(b.get_node("V/Name") as Label).text = TazoDB.get_display_name(id)
-	var mat: Dictionary = TazoDB.MATERIALS[GameConfig.get_tazo_material(id)]
+	art.modulate = Color.WHITE if owned else Color(0.1, 0.1, 0.18)
+	(b.get_node("Body/Name") as Label).text = TazoDB.get_display_name(id) if owned else "???"
 	var lv := GameConfig.get_tazo_level(id)
-	var cost := TazoDB.get_cost(id) - TazoDB.level_cost_discount(lv)
-	(b.get_node("V/Cost") as Label).text = ("NV%d · %d" % [lv, maxi(10, cost)]) if owned else "BLOQUEADO"
-	var tg := b.get_node("Tag") as PanelContainer
-	(tg.get_child(0) as Label).text = String(mat["name"]) if owned else "???"
-	var sb := tg.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-	var rc: Color = UiKit.RARITY_COLORS.get(String(mat["rarity"]), UiKit.GREY)
-	sb.bg_color = rc
-	tg.add_theme_stylebox_override("panel", sb)
+	var cost := b.get_node("Body/Cost") as CostBadge
+	cost.visible = owned
+	cost.value = maxi(10, TazoDB.get_cost(id) - TazoDB.level_cost_discount(lv))
+	cost.queue_redraw()
+	var bar := b.get_node("Body/Bar") as LvlBar
+	bar.visible = owned
+	bar.lv = lv
+	bar.copies = GameConfig.get_tazo_copies(id)
+	bar.need = TazoDB.level_cost_copies(lv)
+	bar.maxed = lv >= TazoDB.MAX_LEVEL
+	bar.can_up = GameConfig.can_level_tazo(id)
+	bar.queue_redraw()
+	var cnt := b.get_node("Body/Count") as CountPill
+	cnt.visible = owned
+	cnt.n = 1 + GameConfig.get_tazo_copies(id)
+	cnt.queue_redraw()
+	(b.get_node("Body/Bang") as Bang).visible = owned and bar.can_up
 
 
-func _style_card(b: Button, id: String, highlight: bool, dim: bool) -> void:
-	var col := TazoDB.get_color(id).darkened(0.25)
-	if highlight:
-		col = col.lerp(UiKit.YELLOW, 0.5)
-	var sb := UiKit.skin_box(col, 0.0)
-	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	b.add_theme_stylebox_override("normal", sb)
-	b.add_theme_stylebox_override("hover", sb)
-	var sp := UiKit.skin_box(col.darkened(0.15), 0.0)
-	sp.content_margin_top += 3.0
-	sp.content_margin_bottom -= 3.0
-	b.add_theme_stylebox_override("pressed", sp)
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	# Atenuado opaco (la transparencia dejaba ver la sombra negra y se veía borroso)
+## Sombra en el piso: crece y se aclara cuando la carta se levanta.
+class CardShadow extends Control:
+	var lift := 0.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var r := Rect2(Vector2(1, 1), size - Vector2(2, 5))
+		var k := lift / 12.0
+		var grow := 4.0 * k
+		draw_style_box(UiKit.box(Color(0, 0, 0, 0.35 - 0.12 * k), 14, 0),
+			Rect2(r.position + Vector2(-grow, 4.0 + 2.0 * k), r.size + Vector2(grow * 2.0, 0.0)))
+
+
+## Cara de la carta dibujada (marco de rareza, ventana del arte, franja del nombre).
+class CardFace extends Control:
+	const PAD := 9.0
+	const BOTTOM := 64.0       # alto de la franja de abajo (nombre + barra)
+	var col := Color.GRAY
+	var owned := true
+	var glow := false          # resaltada (elegir a quién cambiar)
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var r := Rect2(Vector2(1, 1), size - Vector2(2, 5))
+		var frame := UiKit.box(col, 14, 0, 3, UiKit.NAVY)
+		draw_style_box(frame, r)
+		# brillo arriba del marco
+		draw_style_box(UiKit.box(Color(1, 1, 1, 0.22), 10, 0), Rect2(r.position + Vector2(5, 4), Vector2(r.size.x - 10, 6)))
+		# ventana del arte
+		var win := Rect2(Vector2(PAD, PAD), Vector2(size.x - PAD * 2.0, size.y - PAD - BOTTOM))
+		draw_style_box(UiKit.box(col.darkened(0.55) if owned else Color(0.1, 0.09, 0.14), 10, 0, 2, col.darkened(0.75)), win)
+		# rayos sutiles dentro de la ventana
+		var c := win.get_center()
+		for i in range(8):
+			var a := TAU * float(i) / 8.0
+			var d1 := Vector2.from_angle(a)
+			var d2 := Vector2.from_angle(a + 0.18)
+			var L := win.size.length()
+			var pts := PackedVector2Array([c, c + d1 * L, c + d2 * L])
+			var clipped := Geometry2D.intersect_polygons(pts, PackedVector2Array([win.position, Vector2(win.end.x, win.position.y), win.end, Vector2(win.position.x, win.end.y)]))
+			for poly in clipped:
+				draw_colored_polygon(poly, Color(1, 1, 1, 0.05))
+		# franja del nombre
+		draw_style_box(UiKit.box(col.darkened(0.3), 8, 0), Rect2(Vector2(6, size.y - BOTTOM + 4), Vector2(size.x - 12, 24)))
+
+
+## Casilla junto al mazo: abre la vista completa (abanico de cartas + "VER TODOS" + n/27).
+class AllTile extends Control:
+	var full := false
+	var owned := 0
+	var total := 0
+	var avg := 0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var r := Rect2(Vector2(1, 1), size - Vector2(2, 5))
+		draw_style_box(UiKit.box(Color(0, 0, 0, 0.35), 14, 0), Rect2(r.position + Vector2(0, 4), r.size))
+		draw_style_box(UiKit.box(UiKit.PANEL_SOLID.darkened(0.25) if full else UiKit.PANEL_SOLID, 14, 0, 3, UiKit.NAVY), r)
+		draw_style_box(UiKit.box(Color(1, 1, 1, 0.18), 10, 0), Rect2(r.position + Vector2(5, 4), Vector2(r.size.x - 10, 6)))
+		var c := Vector2(size.x * 0.5, size.y * 0.36)
+		var f := UiKit.FONT
+		if full:
+			# adrenalina promedio del mazo (bolita naranja grande)
+			var rr := minf(size.x * 0.3, 36.0)
+			draw_circle(c + Vector2(0, 3), rr, UiKit.NAVY)
+			draw_circle(c, rr, UiKit.NAVY)
+			draw_circle(c, rr - 4.0, Color(1.0, 0.55, 0.2))
+			draw_circle(c + Vector2(-rr * 0.3, -rr * 0.34), rr * 0.2, Color(1, 1, 1, 0.45))
+			var avs := str(avg)
+			var ats := f.get_string_size(avs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24)
+			var ap := Vector2(c.x - ats.x * 0.5, c.y + 24 * 0.36)
+			draw_string_outline(f, ap, avs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 6, UiKit.NAVY)
+			draw_string(f, ap, avs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
+		else:
+			var cw := minf(size.x * 0.34, 46.0)
+			var ch := cw * 1.3
+			var cols := [UiKit.RARITY_COLORS["BASICO"], UiKit.RARITY_COLORS["RARO"], UiKit.RARITY_COLORS["EPICO"]]
+			for i in 3:
+				draw_set_transform(c + Vector2((i - 1) * cw * 0.42, absf(i - 1) * 4.0), (i - 1) * 0.28)
+				draw_style_box(UiKit.box(cols[i], 6, 0, 3, UiKit.NAVY), Rect2(-cw * 0.5, -ch * 0.5, cw, ch))
+				draw_style_box(UiKit.box(Color(0, 0, 0, 0.25), 4, 0), Rect2(-cw * 0.5 + 5, -ch * 0.5 + 5, cw - 10, ch * 0.55))
+			draw_set_transform(Vector2.ZERO, 0.0)
+		var lines := ["ADRENALINA", "PROMEDIO"] if full else ["VER", "TODOS"]
+		var fs := 14 if full else 18
+		var y := size.y * 0.64
+		for ln in lines:
+			var ts := f.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+			var pp := Vector2((size.x - ts.x) * 0.5, y)
+			draw_string_outline(f, pp, ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, UiKit.NAVY)
+			draw_string(f, pp, ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+			y += fs + 2
+		var cnt := "%d/%d" % [owned, total]
+		var ts2 := f.get_string_size(cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
+		var pr := Rect2(Vector2((size.x - ts2.x) * 0.5 - 8, size.y - 34), Vector2(ts2.x + 16, 22))
+		draw_style_box(UiKit.box(UiKit.NAVY, 10, 0), pr)
+		draw_string(f, Vector2(pr.position.x + 8, pr.position.y + 16), cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, UiKit.YELLOW)
+
+
+## "x3": cuántos tienes de ese Tazo.
+class CountPill extends Control:
+	var n := 1
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		draw_style_box(UiKit.box(UiKit.NAVY, 10, 0, 2, Color(1, 1, 1, 0.5)), Rect2(Vector2.ZERO, size))
+		var txt := "x%d" % n
+		var fs := 15
+		var f := UiKit.FONT
+		var ts := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+		draw_string(f, Vector2((size.x - ts.x) * 0.5, size.y * 0.5 + fs * 0.36), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+
+
+## "!" rojo que rebota: ya puedes mejorar este Tazo.
+class Bang extends Control:
+	var _t := randf() * 3.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(delta: float) -> void:
+		if is_visible_in_tree():
+			_t += delta
+			queue_redraw()
+
+	func _draw() -> void:
+		var hop := absf(sin(_t * 4.0)) * 4.0 if fposmod(_t, 2.0) < 0.8 else 0.0
+		var c := size * 0.5 - Vector2(0, hop)
+		var rr := minf(size.x, size.y) * 0.5 - 2.0
+		draw_circle(c + Vector2(0, 3), rr, UiKit.NAVY)
+		draw_circle(c, rr, UiKit.NAVY)
+		draw_circle(c, rr - 3.0, UiKit.CORAL.lightened(0.1))
+		draw_circle(c + Vector2(-rr * 0.3, -rr * 0.35), rr * 0.2, Color(1, 1, 1, 0.5))
+		var fs := 24
+		var f := UiKit.FONT
+		var ts := f.get_string_size("!", HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+		var p := Vector2(c.x - ts.x * 0.5, c.y + fs * 0.36)
+		draw_string_outline(f, p, "!", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, UiKit.NAVY)
+		draw_string(f, p, "!", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+
+
+## Barra de mejora: "NV2 · 1/2" (repetidos que tienes / que pide). Verde con ▲ si ya se puede.
+class LvlBar extends Control:
+	var lv := 1
+	var copies := 0
+	var need := 1
+	var maxed := false
+	var can_up := false
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		draw_style_box(UiKit.box(UiKit.NAVY, 8, 0), r)
+		var k := 1.0 if (maxed or can_up) else clampf(float(copies) / float(maxi(1, need)), 0.0, 1.0)
+		var col := UiKit.YELLOW if maxed else (UiKit.GREEN.lightened(0.15) if can_up else UiKit.BLUE.lightened(0.1))
+		if k > 0.0:
+			draw_style_box(UiKit.box(col, 8, 0), Rect2(r.position + Vector2(2, 2), Vector2((r.size.x - 4) * k, r.size.y - 4)))
+		var txt := "NV MÁX" if maxed else ("▲ NV%d" % (lv + 1) if can_up else "NV%d · %d/%d" % [lv, copies, need])
+		var fs := 15
+		var f := UiKit.FONT
+		var ts := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+		var p := Vector2((size.x - ts.x) * 0.5, size.y * 0.5 + fs * 0.36)
+		draw_string_outline(f, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, UiKit.NAVY)
+		draw_string(f, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+
+
+## Costo de adrenalina: bolita naranja con el número.
+class CostBadge extends Control:
+	var value := 0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var rr := minf(size.x, size.y) * 0.5
+		draw_circle(c + Vector2(0, 2), rr, UiKit.NAVY)
+		draw_circle(c, rr, UiKit.NAVY)
+		draw_circle(c, rr - 3.0, Color(1.0, 0.55, 0.2))
+		draw_circle(c + Vector2(-rr * 0.3, -rr * 0.32), rr * 0.2, Color(1, 1, 1, 0.45))
+		var txt := str(value)
+		var fs := 17
+		var f := UiKit.FONT
+		var ts := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+		var p := Vector2(c.x - ts.x * 0.5, c.y + fs * 0.36)
+		draw_string_outline(f, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, UiKit.NAVY)
+		draw_string(f, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+
+
+func _style_card(b: Button, _id: String, highlight: bool, dim: bool) -> void:
+	var body := b.get_node("Body") as Control
+	var sh := b.get_node("Shadow") as CardShadow
+	var target := -12.0 if highlight else 0.0
+	if not is_equal_approx(body.offset_top, target):
+		var tw := b.create_tween().set_parallel()
+		var up := func(v: float) -> void:
+			body.offset_top = v
+			body.offset_bottom = v
+			sh.lift = -v
+			sh.queue_redraw()
+		tw.tween_method(up, body.offset_top, target, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# atenuado opaco (la transparencia dejaba ver la sombra y se veía borroso)
 	b.modulate = Color(0.6, 0.62, 0.7) if dim else Color.WHITE
 
 
@@ -194,7 +562,12 @@ func _pick(id: String, card: Button) -> void:
 	if _swap_id != "":
 		_end_swap()
 	if not GameConfig.owns_tazo(id):
-		UiKit.toast(self, "CONSÍGUELO EN LAS BOLSAS DE BOTANA")
+		UiKit.toast(_overlay_parent(), "CONSÍGUELO EN LAS BOLSAS DE BOTANA")
+		return
+	if _replace_slot >= 0:
+		var si := _replace_slot
+		_end_replace()
+		_put_in_deck(si, id)
 		return
 	_focus_id = id
 	_info.text = _short(id)
@@ -207,21 +580,134 @@ func _pick(id: String, card: Button) -> void:
 func _on_deck_card(idx: int, c: Button) -> void:
 	UiKit.press_pop(c)
 	if _swap_id != "":
-		_deck[idx] = _swap_id
-		GameConfig.set_player_deck(slot, _deck)
-		deck_changed.emit(_deck.duplicate())
-		_focus_id = _swap_id
+		var nid := _swap_id
 		_end_swap()
-		var tw := c.create_tween()
-		c.pivot_offset = c.size * 0.5
-		tw.tween_property(c, "scale", Vector2(1.15, 1.15), 0.08)
-		tw.tween_property(c, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		_info.text = _short(_focus_id)
+		_put_in_deck(idx, nid)
+		return
+	if _replace_slot >= 0:
+		var same := _replace_slot == idx
+		_end_replace()
+		if same:
+			return
+		_begin_replace(idx)
 		return
 	var id := String(_deck[idx])
 	_focus_id = id
 	_info.text = _short(id)
-	_show_popup(c, [["INFO", UiKit.BLUE, func() -> void: _open_info(id)]])
+	_show_popup(c, [["INFO", UiKit.BLUE, func() -> void: _open_info(id)],
+		["CAMBIAR", UiKit.GREEN, func() -> void: _begin_replace(idx)]])
+
+
+## Mete el Tazo en el hueco del mazo, con brinquito de la carta.
+func _put_in_deck(idx: int, id: String) -> void:
+	_deck[idx] = id
+	GameConfig.set_player_deck(slot, _deck)
+	deck_changed.emit(_deck.duplicate())
+	_focus_id = id
+	_refresh_deck()
+	var c := _deck_cards[idx]
+	c.pivot_offset = c.size * 0.5
+	var tw := c.create_tween()
+	tw.tween_property(c, "scale", Vector2(1.15, 1.15), 0.08)
+	tw.tween_property(c, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_info.text = _short(id)
+
+
+## CAMBIAR (desde una carta del mazo): se abre la vista completa y las cartas que pueden
+## entrar laten; tocas una y entra en ese hueco.
+func _begin_replace(idx: int) -> void:
+	_close_popup()
+	if _swap_id != "":
+		_end_swap()
+	_open_full()
+	_replace_slot = idx
+	_info.text = "ELIGE QUÉ TAZO ENTRA EN LUGAR DE %s" % TazoDB.get_display_name(String(_deck[idx]))
+	_cancel_btn.visible = true
+	_refresh_deck()
+	if _coll_scroll:
+		_coll_scroll.scroll_vertical = 0
+	for id in _coll_cards:
+		if GameConfig.owns_tazo(id):
+			var c: Button = _coll_cards[id]
+			c.pivot_offset = c.size * 0.5
+			var tw := c.create_tween().set_loops()
+			tw.tween_property(c, "scale", Vector2(1.04, 1.04), 0.35).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(c, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_SINE)
+			_bobs.append(tw)
+
+
+func _end_replace() -> void:
+	_replace_slot = -1
+	_info.text = "Toca un Tazo para ver qué hace o usarlo"
+	_cancel_btn.visible = false
+	for tw in _bobs:
+		if tw and tw.is_valid():
+			tw.kill()
+	_bobs.clear()
+	for id in _coll_cards:
+		(_coll_cards[id] as Button).scale = Vector2.ONE
+	_refresh_deck()
+
+
+func _cancel_modes() -> void:
+	if _swap_id != "":
+		_end_swap()
+	if _replace_slot >= 0:
+		_end_replace()
+
+
+## Vista completa: la misma página del mazo se pasa a pantalla entera (más espacio para la
+## colección) y al cerrar regresa a su lugar.
+func _open_full() -> void:
+	if _full:
+		return
+	_close_popup()
+	var root := Control.new()
+	root.add_to_group("menu_modal")
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	var bg := ColorRect.new()
+	bg.color = UiKit.NAVY
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(bg)
+	var pnl := PanelContainer.new()
+	pnl.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL_SOLID.darkened(0.35), 18, 16, 3, Color(0, 0, 0, 0.4)))
+	pnl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pnl.offset_left = 14; pnl.offset_right = -14; pnl.offset_top = 40; pnl.offset_bottom = -24
+	root.add_child(pnl)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	pnl.add_child(vb)
+	var holder := Control.new()
+	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(holder)
+	var done := UiKit.button("LISTO", UiKit.YELLOW, 26, 72)
+	done.pressed.connect(_close_full)
+	vb.add_child(done)
+	_overlay_parent().add_child(root)
+	_deck_home = _deck_page.get_parent()
+	_deck_page.reparent(holder, false)
+	_deck_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_full = root
+	_coll_order = ""
+	_refresh_deck()
+	root.modulate.a = 0.0
+	var tw := root.create_tween()
+	tw.tween_property(root, "modulate:a", 1.0, 0.14)
+
+
+func _close_full() -> void:
+	if _full == null:
+		return
+	_cancel_modes()
+	_deck_page.reparent(_deck_home, false)
+	_deck_home.move_child(_deck_page, 0)
+	_deck_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_deck_page.visible = not _is_skin
+	_full.queue_free()
+	_full = null
+	_coll_order = ""
+	_refresh_deck()
 
 
 ## Modo "elige cuál cambiar": tu mazo tiembla y la colección se apaga.
@@ -241,6 +727,7 @@ func _begin_swap(id: String) -> void:
 
 func _end_swap() -> void:
 	_swap_id = ""
+	_info.text = "Toca un Tazo para ver qué hace o usarlo"
 	_cancel_btn.visible = false
 	for tw in _wiggles:
 		if tw and tw.is_valid():
@@ -254,12 +741,14 @@ func _end_swap() -> void:
 func _show_popup(card: Button, opts: Array) -> void:
 	_close_popup()
 	var catcher := Control.new()
+	catcher.add_to_group("menu_modal")
 	catcher.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	catcher.mouse_filter = Control.MOUSE_FILTER_STOP
 	catcher.gui_input.connect(func(e: InputEvent) -> void:
 		if (e is InputEventMouseButton and (e as InputEventMouseButton).pressed) or (e is InputEventScreenTouch and (e as InputEventScreenTouch).pressed):
 			_close_popup())
-	add_child(catcher)
+	var host := _overlay_parent()
+	host.add_child(catcher)
 	_popup = catcher
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
@@ -273,12 +762,12 @@ func _show_popup(card: Button, opts: Array) -> void:
 			cb.call())
 		box.add_child(b)
 	var r := card.get_global_rect()
-	var origin := get_global_rect().position
+	var origin := host.get_global_rect().position
 	box.reset_size()
 	var h := 68.0 * opts.size()
 	var y := r.position.y + r.size.y * 0.5 - h * 0.5
 	box.position = Vector2(r.position.x + r.size.x * 0.5 - maxf(card.size.x, 150.0) * 0.5, y) - origin
-	box.position.x = clampf(box.position.x, 8.0, size.x - maxf(card.size.x, 150.0) - 8.0)
+	box.position.x = clampf(box.position.x, 8.0, host.size.x - maxf(card.size.x, 150.0) - 8.0)
 	box.pivot_offset = Vector2(maxf(card.size.x, 150.0) * 0.5, h * 0.5)
 	box.scale = Vector2(0.6, 0.6)
 	var tw := box.create_tween()
@@ -294,6 +783,7 @@ func _close_popup() -> void:
 ## Ficha completa del Tazo: arte grande, qué hace, material, stats, nivel y botones.
 func _open_info(id: String) -> void:
 	var root := Control.new()
+	root.add_to_group("menu_modal")
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
@@ -301,7 +791,8 @@ func _open_info(id: String) -> void:
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(dim)
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UiKit.skin_box(TazoDB.get_color(id).darkened(0.35), 16.0))
+	var prc: Color = UiKit.RARITY_COLORS.get(String(TazoDB.MATERIALS[GameConfig.get_tazo_material(id)]["rarity"]), UiKit.GREY)
+	p.add_theme_stylebox_override("panel", UiKit.skin_box(prc.darkened(0.55), 16.0))
 	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	p.custom_minimum_size = Vector2(580, 0)
 	root.add_child(p)
@@ -314,31 +805,60 @@ func _open_info(id: String) -> void:
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	v.add_child(art)
+	var insp := UiKit.button("VER EN 3D", UiKit.BLUE, 18, 52)
+	insp.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	insp.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	insp.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	insp.offset_right = -4; insp.offset_bottom = -4
+	insp.pressed.connect(func() -> void: TazoViewer.open(_overlay_parent(), id))
+	art.add_child(insp)
 	var n := UiKit.label(TazoDB.get_display_name(id), 40, Color.WHITE, 10)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(n)
 	var mat: Dictionary = TazoDB.MATERIALS[GameConfig.get_tazo_material(id)]
 	var lv := GameConfig.get_tazo_level(id)
-	var tg := UiKit.tag("%s · NIVEL %d · %d ADRENALINA" % [String(mat["name"]), lv, maxi(10, TazoDB.get_cost(id) - TazoDB.level_cost_discount(lv))], UiKit.RARITY_COLORS.get(String(mat["rarity"]), UiKit.GREY), 18)
-	tg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(tg)
+	var rc: Color = UiKit.RARITY_COLORS.get(String(mat["rarity"]), UiKit.GREY)
+	var tags := HBoxContainer.new()
+	tags.alignment = BoxContainer.ALIGNMENT_CENTER
+	tags.add_theme_constant_override("separation", 8)
+	v.add_child(tags)
+	tags.add_child(UiKit.tag("%s · %s" % [String(mat["name"]), String(RARITY_LABEL.get(String(mat["rarity"]), ""))], rc, 18))
+	tags.add_child(UiKit.tag("NIVEL %d" % lv, UiKit.BLUE, 18))
+	tags.add_child(UiKit.tag("%d ADRENALINA" % maxi(10, TazoDB.get_cost(id) - TazoDB.level_cost_discount(lv)), ADRENALINA_COL, 18))
 	var d := UiKit.label(String(TazoDB.get_info(id).get("desc", "")), 24, UiKit.CREAM, 6)
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	d.custom_minimum_size.x = 520
 	v.add_child(d)
+	var n_sub := int(mat["substats"])
+	var sh := UiKit.label("EXTRAS POR SER %s: %d" % [String(mat["name"]), n_sub] if n_sub > 0 else "PLÁSTICO: SIN EXTRAS (LAS RAREZAS ALTAS TRAEN MÁS)", 18, rc.lightened(0.35), 5)
+	sh.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(sh)
 	for st in GameConfig.get_tazo_stats(id):
-		var sl := UiKit.label(TazoDB.stat_text(st, lv), 22, UiKit.GREEN.lightened(0.35), 6)
+		var sl := UiKit.label("+ " + TazoDB.stat_text(st, lv), 22, UiKit.GREEN.lightened(0.35), 6)
 		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(sl)
+	# mejora: barra de repetidos + costo, claro
+	if lv < TazoDB.MAX_LEVEL:
+		var up_l := UiKit.label("MEJORAR A NIVEL %d: -2 DE COSTO Y +8%% A SUS EXTRAS" % (lv + 1), 18, UiKit.CREAM, 5)
+		up_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(up_l)
+		var bar := LvlBar.new()
+		bar.custom_minimum_size = Vector2(0, 34)
+		bar.lv = lv
+		bar.copies = GameConfig.get_tazo_copies(id)
+		bar.need = TazoDB.level_cost_copies(lv)
+		bar.can_up = GameConfig.can_level_tazo(id)
+		v.add_child(bar)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	v.add_child(row)
 	var close := func() -> void: root.queue_free()
 	if lv < TazoDB.MAX_LEVEL:
-		var up := UiKit.button("SUBIR NV%d\n%d MON · %d/%d REP" % [lv + 1, TazoDB.level_cost_monedas(lv), GameConfig.get_tazo_copies(id), TazoDB.level_cost_copies(lv)], UiKit.YELLOW, 18, 76)
+		var can := GameConfig.can_level_tazo(id)
+		var up := UiKit.button("MEJORAR  %d" % TazoDB.level_cost_canicas(lv), UiKit.GREEN if can else UiKit.GREY, 24, 76, "canica")
 		up.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		up.disabled = not GameConfig.can_level_tazo(id)
+		up.disabled = not can
 		up.pressed.connect(func() -> void:
 			_focus_id = id
 			_on_level_up()
@@ -385,10 +905,13 @@ func _refresh_deck() -> void:
 	_deck = GameConfig.get_player_deck(slot) if _deck.is_empty() else _deck
 	for i in 3:
 		_fill_card(_deck_cards[i], String(_deck[i]))
-		_style_card(_deck_cards[i], String(_deck[i]), _swap_id != "", false)
+		_style_card(_deck_cards[i], String(_deck[i]), _swap_id != "" or i == _replace_slot, _replace_slot >= 0 and i != _replace_slot)
+	_rebuild_collection()
 	for id in _coll_cards:
+		var own := GameConfig.owns_tazo(id)
 		_fill_card(_coll_cards[id], id)
-		_style_card(_coll_cards[id], id, id == _swap_id, (_swap_id != "" and id != _swap_id) or not GameConfig.owns_tazo(id))
+		_style_card(_coll_cards[id], id, id == _swap_id,
+			(_swap_id != "" and id != _swap_id) or not own)
 	if _info.text == "":
 		_info.text = "Toca un Tazo para ver qué hace o usarlo"
 	_refresh_level_btn()
@@ -406,14 +929,14 @@ func _refresh_level_btn() -> void:
 		_lvl_btn.text = "NIVEL MÁXIMO"
 		_lvl_btn.disabled = true
 		return
-	_lvl_btn.text = "SUBIR A NV%d · %d MONEDAS · %d/%d REPETIDOS" % [lv + 1, TazoDB.level_cost_monedas(lv), GameConfig.get_tazo_copies(_focus_id), TazoDB.level_cost_copies(lv)]
+	_lvl_btn.text = "SUBIR A NV%d · %d CANICAS · %d/%d REPETIDOS" % [lv + 1, TazoDB.level_cost_canicas(lv), GameConfig.get_tazo_copies(_focus_id), TazoDB.level_cost_copies(lv)]
 	_lvl_btn.disabled = not GameConfig.can_level_tazo(_focus_id)
 
 
 func _on_level_up() -> void:
 	if GameConfig.level_up_tazo(_focus_id):
 		UiKit.press_pop(_lvl_btn)
-		UiKit.toast(self, "¡%s SUBIÓ A NIVEL %d!" % [TazoDB.get_display_name(_focus_id), GameConfig.get_tazo_level(_focus_id)])
+		UiKit.toast(_overlay_parent(), "¡%s SUBIÓ A NIVEL %d!" % [TazoDB.get_display_name(_focus_id), GameConfig.get_tazo_level(_focus_id)])
 		_info.text = _describe(_focus_id)
 		_refresh_deck()
 

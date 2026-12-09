@@ -183,8 +183,9 @@ const BILLIARD_ONLY := ["portalito", "traicionero", "pinball", "hidra", "bomba",
 
 ## Subir de nivel: cuesta monedas y copias repetidas. Nivel máximo 10.
 const MAX_LEVEL := 10
-static func level_cost_monedas(level: int) -> int:
-	return 10 * level * level
+## Mejorar cuesta canicas (moneda común); las monedas son premium y no se usan aquí.
+static func level_cost_canicas(level: int) -> int:
+	return 40 * level * level   # 40, 160, 360, 640...
 static func level_cost_copies(level: int) -> int:
 	return level
 ## Cada nivel arriba del 1: -2 de costo y +8% a sus substats.

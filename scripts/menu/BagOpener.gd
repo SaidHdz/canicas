@@ -28,6 +28,7 @@ static func open(parent: Control, result: Dictionary) -> BagOpener:
 
 
 func _ready() -> void:
+	add_to_group("menu_modal")
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -64,7 +65,28 @@ func _ready() -> void:
 	_stage.add_child(_bag_icon)
 	_thumb = Thumb3D.bag(String(_result.get("kind", "chica")), 360)
 	_thumb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_thumb.modulate.a = 0.0   # solo se usa su imagen para los pedazos al romperse
 	_bag_icon.add_child(_thumb)
+	# bolsa 3D en vivo: respira, se mece y de vez en cuando da un brinquito
+	var svc := SubViewportContainer.new()
+	svc.stretch = true
+	svc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# el visor es el doble de grande que la bolsa (y la cámara el doble de lejos): así al
+	# crecer, brincar o mecerse no se corta por los bordes
+	svc.offset_left = -180; svc.offset_right = 180; svc.offset_top = -180; svc.offset_bottom = 180
+	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bag_icon.add_child(svc)
+	var vp := SubViewport.new()
+	vp.transparent_bg = true
+	vp.own_world_3d = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	svc.add_child(vp)
+	var cam := Camera3D.new()
+	cam.fov = 30.0
+	cam.position = Vector3(0, 0.05, 4.8)
+	vp.add_child(cam)
+	_live_bag = BotanaBag.for_kind(String(_result.get("kind", "chica")))
+	vp.add_child(_live_bag)
 	if false:
 		# Sin ícono cartoon: bolsa provisional como caja de color con su nombre
 		var ph := PanelContainer.new()
@@ -94,23 +116,89 @@ func _ready() -> void:
 	_hint.offset_bottom = -170
 	add_child(_hint)
 
-	# Se balancea mientras espera
-	var tw := _bag_icon.create_tween().set_loops()
-	tw.tween_property(_bag_icon, "rotation", 0.05, 0.6).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(_bag_icon, "rotation", -0.05, 0.6).set_trans(Tween.TRANS_SINE)
+
 
 
 func _process(delta: float) -> void:
+	_crinkle_cd -= delta
 	if _step != -1 or _busy:
 		return
 	# se calma cuando dejas de rascar
 	_shake_t = maxf(0.0, _shake_t - delta)
 	var k := _shake_t * 6.0
 	_bag_icon.position.x = _bag_base_x() + randf_range(-k, k) * 4.0
+	_idle_t += delta
+	if _base_y == INF:
+		_base_y = _bag_icon.position.y
+	# brinquito cada ~3 s (con apretón al caer)
+	var ph := fposmod(_idle_t, 3.2)
+	var hop := sin(ph / 0.45 * PI) * 30.0 if ph < 0.45 else 0.0
+	_bag_icon.position.y = _base_y + sin(_idle_t * 1.5) * 8.0 - hop
+	if _live_bag:
+		var br := sin(_idle_t * 2.3)
+		var land := 0.0
+		if ph > 0.42 and ph < 0.62:
+			land = sin((ph - 0.42) / 0.2 * PI)
+		_live_bag.scale = Vector3(1.0 + 0.03 * br + 0.08 * land, 1.0 + 0.02 * br - 0.1 * land, 1.0 + 0.05 * br)
+		_live_bag.rotation = Vector3(sin(_idle_t * 0.9) * 0.06, -0.3 + sin(_idle_t * 0.75) * 0.4, 0.1 + sin(_idle_t * 1.2) * 0.05)
 	_bar.value = _scratch
 
 
+## Sonidos: arrugar (pedacitos al azar mientras rascas), rasgar (se corta la tapa) y pop (abre).
+const SFX_CRINKLE := [preload("res://assets/sfx/bolsa/arruga_0.wav"), preload("res://assets/sfx/bolsa/arruga_1.wav"),
+	preload("res://assets/sfx/bolsa/arruga_2.wav"), preload("res://assets/sfx/bolsa/arruga_3.wav"),
+	preload("res://assets/sfx/bolsa/arruga_4.wav"), preload("res://assets/sfx/bolsa/arruga_5.wav"),
+	preload("res://assets/sfx/bolsa/arruga_6.wav"), preload("res://assets/sfx/bolsa/arruga_7.wav"),
+	preload("res://assets/sfx/bolsa/arruga_8.wav"), preload("res://assets/sfx/bolsa/arruga_9.wav")]
+const SFX_RIP := preload("res://assets/sfx/bolsa/rasgar.wav")
+const SFX_POP := preload("res://assets/sfx/bolsa/pop.wav")
+var _crinkle_players: Array[AudioStreamPlayer] = []
+var _crinkle_i := 0
+var _crinkle_last := -1
+var _crinkle_cd := 0.0
+var _crinkle_speed := 0.0
+
+
+func _sfx(stream: AudioStream, vol_db: float, pitch: float) -> void:
+	var p := AudioStreamPlayer.new()
+	p.stream = stream
+	p.volume_db = vol_db
+	p.pitch_scale = pitch
+	add_child(p)
+	p.play()
+	p.finished.connect(p.queue_free)
+
+
+## Un pedacito de arrugado distinto cada vez, con tono y volumen según qué tan rápido rascas;
+## el tono sube tantito conforme se va abriendo (se siente que "ya mero").
+func _crinkle(px: float) -> void:
+	_crinkle_speed = maxf(_crinkle_speed, px)
+	if _crinkle_cd > 0.0:
+		return
+	if _crinkle_players.is_empty():
+		for i in range(3):
+			var p := AudioStreamPlayer.new()
+			add_child(p)
+			_crinkle_players.append(p)
+	var idx := randi() % SFX_CRINKLE.size()
+	if idx == _crinkle_last:
+		idx = (idx + 1 + randi() % (SFX_CRINKLE.size() - 1)) % SFX_CRINKLE.size()
+	_crinkle_last = idx
+	var p := _crinkle_players[_crinkle_i]
+	_crinkle_i = (_crinkle_i + 1) % _crinkle_players.size()
+	p.stream = SFX_CRINKLE[idx]
+	var spd := clampf(_crinkle_speed / 45.0, 0.0, 1.0)
+	p.volume_db = lerpf(-14.0, -3.0, spd) + randf_range(-1.5, 1.5)
+	p.pitch_scale = randf_range(0.9, 1.1) + 0.14 * _scratch + 0.06 * spd
+	p.play(randf_range(0.0, 0.04))
+	_crinkle_cd = randf_range(0.075, 0.13) * lerpf(1.3, 0.8, spd)
+	_crinkle_speed = 0.0
+
+
 var _base_x := INF
+var _base_y := INF
+var _idle_t := 0.0
+var _live_bag: BotanaBag = null
 func _bag_base_x() -> float:
 	if _base_x == INF:
 		_base_x = _bag_icon.position.x
@@ -121,6 +209,7 @@ func _scratch_by(px: float, at: Vector2) -> void:
 	if _step != -1 or _busy:
 		return
 	_scratch = minf(1.0, _scratch + px / SCRATCH_PX)
+	_crinkle(px)
 	_shake_t = 0.18
 	if randf() < 0.35:
 		_crumb(at)
@@ -231,7 +320,7 @@ func _tazo_card(t: Dictionary) -> Control:
 	v.add_child(res_l)
 
 	var art := TextureRect.new()
-	art.texture = TazoIcons.get_texture(id, mat)
+	art.texture = TazoIcons.get_texture(id, mat, true)
 	art.custom_minimum_size = Vector2(380, 380)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -285,7 +374,7 @@ func _reward_row(icon: String, text: String) -> Control:
 	h.add_theme_constant_override("separation", 12)
 	var ic := TextureRect.new()
 	ic.texture = UiKit.icon(icon)
-	ic.custom_minimum_size = Vector2(64, 64) if ic.texture else Vector2.ZERO
+	ic.custom_minimum_size = Vector2(84, 84) if ic.texture else Vector2.ZERO
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	h.add_child(ic)
@@ -344,6 +433,13 @@ func _tear_open() -> void:
 	tw.tween_property(_bag_icon, "scale", Vector2(1.18, 0.82), 0.10)
 	tw.tween_property(_bag_icon, "scale", Vector2(0.92, 1.12), 0.08)
 	await tw.finished
+	# se corta la tapa (rasgado) y luego un pop suavecito al abrirse del todo
+	for p in _crinkle_players:
+		p.stop()
+	_sfx(SFX_RIP, -2.0, randf_range(0.96, 1.05))
+	get_tree().create_timer(0.2).timeout.connect(func() -> void:
+		if is_instance_valid(self):
+			_sfx(SFX_POP, -9.0, randf_range(0.95, 1.08)))
 	if tex:
 		_bag_icon.visible = false
 		var top := _piece(tex, Rect2(0, 0, 256, 80), rect, 0.0, 80.0 / 256.0)

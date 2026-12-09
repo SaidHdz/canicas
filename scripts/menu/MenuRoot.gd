@@ -173,8 +173,10 @@ func _rebuild_deck_tazos(deck: Array) -> void:
 func _process(delta: float) -> void:
 	for m in [_home_marble, _deck_marble]:
 		if m and m.sphere_mesh:
-			m.sphere_mesh.rotate_y(delta * 1.2)
-			m.sphere_mesh.rotate_x(delta * 0.4)
+			var sp := float(_spin.get(m.get_instance_id(), 0.0))
+			_spin[m.get_instance_id()] = maxf(0.0, sp - delta * sp * 2.5 - delta)
+			m.sphere_mesh.rotate_y(delta * (1.2 + sp))
+			m.sphere_mesh.rotate_x(delta * (0.4 + sp * 0.5))
 	var tt := Time.get_ticks_msec() * 0.001
 	if _home_marble:
 		_home_marble.position.y = 1.5 + sin(tt * 1.4) * 0.14
@@ -351,12 +353,58 @@ func _input(event: InputEvent) -> void:
 			return
 		if t.pressed:
 			_touch_start = t.position
-			_touching = true
+			# con una ventana encima (visor 3D, ficha, bolsa…) deslizar no cambia de pestaña
+			_touching = get_tree().get_first_node_in_group("menu_modal") == null
 		elif _touching:
 			_touching = false
+			if get_tree().get_first_node_in_group("menu_modal") != null:
+				return
 			var d := t.position - _touch_start
 			if absf(d.x) > SWIPE_MIN and absf(d.y) < absf(d.x) * 0.6:
 				_go_to(tab + (1 if d.x < 0 else -1))
+
+
+## Tocar la canica (Inicio o Mazo) = como si le pegaras: brinca aplastándose, gira y suena el golpe.
+const HIT_SFX := preload("res://assets/sfx/marble_hit.wav")
+var _spin := {}           # id de canica -> giro extra que se va calmando
+var _tap_start := Vector2.ZERO
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventScreenTouch) or (event as InputEventScreenTouch).index != 0:
+		return
+	var t := event as InputEventScreenTouch
+	if t.pressed:
+		_tap_start = t.position
+		return
+	if t.position.distance_to(_tap_start) > 24.0 or _cam == null:
+		return
+	for m in [_home_marble, _deck_marble]:
+		if m == null or not is_instance_valid(m) or _cam.is_position_behind(m.global_position):
+			continue
+		var c := _cam.unproject_position(m.global_position)
+		var edge := _cam.unproject_position(m.global_position + _cam.global_transform.basis.x * m.scale.x * Marble.MARBLE_RADIUS)
+		if t.position.distance_to(c) <= c.distance_to(edge) * 1.15:
+			_poke_marble(m)
+			get_viewport().set_input_as_handled()
+			return
+
+
+func _poke_marble(m: Marble) -> void:
+	# se aplasta solo lo visual (escalar el cuerpo físico de forma desigual no le gusta a Jolt)
+	var vis: Node3D = m.visual if m.visual else m
+	var tw := vis.create_tween()
+	tw.tween_property(vis, "scale", Vector3(1.22, 0.8, 1.22), 0.06)
+	tw.tween_property(vis, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	_spin[m.get_instance_id()] = 14.0
+	var p := AudioStreamPlayer.new()
+	p.stream = HIT_SFX
+	p.pitch_scale = randf_range(0.9, 1.15)
+	p.volume_db = -2.0
+	add_child(p)
+	p.play()
+	p.finished.connect(p.queue_free)
+	Input.vibrate_handheld(20)
 
 
 func _exit_tree() -> void:

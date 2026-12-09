@@ -14,6 +14,7 @@ var _vel := 0.0
 
 
 func _ready() -> void:
+	add_to_group("menu_modal")
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var bg := ColorRect.new()

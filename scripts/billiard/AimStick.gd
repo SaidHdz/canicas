@@ -59,7 +59,7 @@ func _power_col(k: float) -> Color:
 
 
 func _draw() -> void:
-	var a := _a
+	var a := _a * 0.55   # transparente: que no tape la mesa
 	var pull := (base - knob)          # el tiro va al revés de la palanca (resortera)
 	var k := clampf(pull.length() / max_pull, 0.0, 1.0)
 	var cancel := pull.length() < deadzone

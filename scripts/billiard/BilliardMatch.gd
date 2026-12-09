@@ -136,6 +136,19 @@ func _exit_tree() -> void:
 
 func start_round() -> void:
 	_botellazo_used = [false, false]
+	_bonus_turn_p = -1
+	_clear_slip()
+	# lo que quedó colgado de la partida anterior (volado a medias, bola en mano, joystick)
+	if _active_coin and is_instance_valid(_active_coin):
+		_active_coin.queue_free()
+	_active_coin = null
+	_place_drag = false
+	_show_place_hint(false)
+	if _stick:
+		_stick.stop()
+	if _status_tween and _status_tween.is_valid():
+		_status_tween.kill()
+	_status.visible = false
 	get_tree().paused = false
 	pause_modal.visible = false
 	game_over_modal.visible = false
@@ -275,6 +288,8 @@ func _begin_turn() -> void:
 		floating_hud._tazo_bar.refresher = _update_hud
 	_tick_blink()
 	_maybe_smoke()
+	_stove_new_turn()
+	_clock_tick()
 	state = State.AIMING
 	_tazo_used = false
 	_used_tazo_id = ""
@@ -737,6 +752,9 @@ func _physics_process(delta: float) -> void:
 			juice.spawn_callout(hud, camera.unproject_position(pa + Vector3(0, 1.2, 0)), "¡TRUEQUE!", TazoDB.get_color("trueque"))
 	_tick_surfaces_and_portals(delta)
 	_tick_extras(delta)
+	_tick_slip(delta)
+	_enforce_round_obs()
+	_tick_table_gimmicks(delta)
 	_tick_paint()
 	_tick_dice(delta)
 	# Final rápido: la canica corre mucho pero se planta en seco al final
@@ -1013,6 +1031,7 @@ func _respawn_shooter(p: int, xz: Vector2) -> void:
 # ------------------------------------------------------------------ Reglas
 
 func _resolve_shot() -> void:
+	_slip_shot_done()
 	var p := current
 	var q := 1 - p
 	if _quake_turn:
@@ -1035,6 +1054,8 @@ func _resolve_shot() -> void:
 		if shooters[p].is_bot:
 			_plan_ai_shot()
 		return
+	var bonus := _bonus_turn_p == p
+	_bonus_turn_p = -1          # solo vale para el primer tiro de la partida
 	var own_in := 0
 	var rival_in := 0
 	var own_shooter_in := false
@@ -1109,6 +1130,10 @@ func _resolve_shot() -> void:
 	if _skip_next[q] and not own_shooter_in:
 		_skip_next[q] = false
 		_flash_status("¡RAYO! %s PIERDE SU TURNO" % _name(q), TazoDB.get_color("rayo"))
+		_begin_turn()
+		return
+	if bonus and not own_shooter_in and rival_in == 0:
+		_flash_status("¡TURNO DOBLE! TIRA OTRA VEZ", UiKit.YELLOW)
 		_begin_turn()
 		return
 	current = q
@@ -1374,7 +1399,7 @@ func _finish(winner: int) -> void:
 	GameConfig.add_won_marbles(reward)
 	rows.append(["canica", "+%d" % reward, "CANICAS · TIENES %d" % GameConfig.marbles_bank, UiKit.CREAM])
 	var human := shooters[0]
-	var coins := int(round((6.0 if place == 1 else 2.0) * human.coin_luck_mult))
+	var coins := int(round(float(GameConfig.MATCH_MONEDAS_WIN if place == 1 else GameConfig.MATCH_MONEDAS_LOSS) * human.coin_luck_mult))
 	GameConfig.add_monedas(coins)
 	rows.append(["moneda", "+%d" % coins, "MONEDAS", UiKit.YELLOW])
 	if GameConfig.game_mode == GameConfig.GameMode.VS_AI:
@@ -1450,6 +1475,7 @@ func _build_result(rows: Array) -> void:
 		if tex:
 			var ic := TextureRect.new()
 			ic.texture = tex
+			ic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			ic.custom_minimum_size = Vector2(48, 48)
@@ -1468,6 +1494,19 @@ func _build_result(rows: Array) -> void:
 
 ## Entrada escalonada: resultado, marcador y cada recompensa aparecen uno tras otro.
 func _pop_result() -> void:
+	# entra como popup: el fondo se oscurece y el panel brinca desde chiquito
+	var bg := game_over_modal as ColorRect
+	var panel := game_over_modal.get_node("Center/ModalPanel") as Control
+	var bg_a := 0.0
+	if bg:
+		if not bg.has_meta("base_a"):
+			bg.set_meta("base_a", bg.color.a)
+		bg_a = float(bg.get_meta("base_a"))
+		bg.color.a = 0.0
+		var tb := bg.create_tween().set_ignore_time_scale(true)
+		tb.tween_property(bg, "color:a", bg_a, 0.3)
+	panel.modulate.a = 0.0
+	panel.scale = Vector2.ONE * 0.4
 	var items: Array = [winner_label]
 	if _result_box:
 		items.append(_result_box.get_child(0))
@@ -1478,13 +1517,21 @@ func _pop_result() -> void:
 		var c := it as Control
 		c.modulate.a = 0.0
 		var tw := c.create_tween()
-		tw.tween_interval(d)
+		tw.tween_interval(d + 0.45)
 		tw.tween_property(c, "modulate:a", 1.0, 0.18)
 		d += 0.25 if it == winner_label else 0.12
 	await get_tree().process_frame
+	panel.pivot_offset = panel.size * 0.5
+	var tp := panel.create_tween().set_ignore_time_scale(true)
+	tp.tween_interval(0.15)
+	tp.tween_property(panel, "modulate:a", 1.0, 0.12)
+	tp.parallel().tween_property(panel, "scale", Vector2.ONE, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	juice.play_bounce_sfx(0.6, 1.2, -4.0)
 	winner_label.pivot_offset = winner_label.size * 0.5
 	winner_label.scale = Vector2.ONE * 1.6
-	winner_label.create_tween().tween_property(winner_label, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var tl := winner_label.create_tween()
+	tl.tween_interval(0.45)
+	tl.tween_property(winner_label, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _update_hud() -> void:
@@ -1713,7 +1760,7 @@ func _activate_tazo(m: Marble, id: String) -> bool:
 	var t3d := Tazo3D.new()
 	t3d.setup(id)
 	holder.add_child(t3d)
-	t3d.play_activation(m, 1.35)
+	t3d.play_activation(m, 1.9)
 	t3d.tree_exited.connect(holder.queue_free)
 	juice.spawn_impact_vfx(m.global_position, 0.8, col, false)
 	juice.play_bumper_sfx(0.7)
@@ -2085,32 +2132,26 @@ func _spawn_rebote_wall(xz: Vector2) -> void:
 	arena.get_props_container().add_child(body)
 
 
+const PORTAL_SHADER := preload("res://assets/shaders/portal_spiral.gdshader")
+
+
 func _spawn_portal_visual(xz: Vector2, col: Color) -> Node3D:
+	# disco con espiral girando (se nota de lejos que es un portal)
 	var mi := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.75
-	tm.outer_radius = 1.05
-	mi.mesh = tm
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = col
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(2.3, 2.3)
+	mi.mesh = pm
+	var mat := ShaderMaterial.new()
+	mat.shader = PORTAL_SHADER
+	mat.set_shader_parameter("portal_color", col)
 	mi.material_override = mat
-	mi.scale = Vector3(1.0, 0.25, 1.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
-	mi.global_position = Vector3(xz.x, 0.08, xz.y)
-	var inner := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.78
-	cyl.bottom_radius = 0.78
-	cyl.height = 0.02
-	inner.mesh = cyl
-	var im := StandardMaterial3D.new()
-	im.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	im.albedo_color = col.darkened(0.55)
-	inner.material_override = im
-	mi.add_child(inner)
+	mi.global_position = Vector3(xz.x, 0.06, xz.y)
+	# late suavecito
 	var tw := mi.create_tween().set_loops()
-	tw.tween_property(mi, "rotation:y", TAU, 2.0).from(0.0)
+	tw.tween_property(mi, "scale", Vector3(1.08, 1, 1.08), 0.5).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(mi, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_SINE)
 	return mi
 
 
@@ -2152,7 +2193,15 @@ func _on_prop_hit(m: Marble, body: Node3D, contact_pos: Vector3, speed: float) -
 			juice.spawn_impact_vfx(contact_pos, 0.8, UiKit.YELLOW, false)
 			juice.haptic(20)
 		"bumper":
-			m.linear_velocity = (m.linear_velocity * (1.45 if _pinball else 1.12)).limit_length(40.0)
+			# rebota SIEMPRE hacia afuera del centro del bumper (si la señal llega antes que el
+			# rebote del motor, multiplicar la velocidad la metía más y la atravesaba)
+			var v := m.linear_velocity
+			var bn := Vector3(m.global_position.x - body.global_position.x, 0.0, m.global_position.z - body.global_position.z)
+			if bn.length() > 0.01:
+				bn = bn.normalized()
+				if v.dot(bn) < 0.0:
+					v -= 2.0 * v.dot(bn) * bn
+			m.linear_velocity = (v * (1.45 if _pinball else 1.12)).limit_length(40.0)
 			juice.play_bumper_sfx(clampf(speed / 18.0, 0.3, 1.0))
 		"breakable":
 			if speed < 5.0:
@@ -2524,7 +2573,8 @@ class StarLayer extends Node2D:
 
 ## Formas de mesa para experimentar. En 1v1 se elige al azar (con peso al rectángulo).
 const SHAPES := ["rect", "ovalo", "estadio", "hexagono", "cacahuate", "cruz", "octagono", "redondo", "cuadrado",
-	"dona", "reloj", "pinball", "islas", "hex_plano", "muescas", "hex_plano", "muescas", "hexagono", "octagono"]
+	"dona", "reloj", "pinball", "islas", "hex_plano", "muescas", "hex_plano", "muescas", "hexagono", "octagono",
+	"reloj_arena", "estufa", "dona", "reloj", "estufa"]
 const SHAPES_IN_1V1 := true
 var table_shape := "rect"
 var _table_poly: PackedVector2Array = PackedVector2Array()
@@ -2536,6 +2586,9 @@ var force_shape := ""   # pruebas: fuerza una forma de mesa
 func _pick_shape() -> String:
 	if force_shape != "":
 		return force_shape
+	# pruebas: `-- --mesas_nuevas` saca solo las mesas nuevas
+	if "--mesas_nuevas" in OS.get_cmdline_user_args():
+		return String(["dona", "reloj", "estufa"].pick_random())
 	# menos rectángulos: las mesas con forma (sobre todo hexágonos y muescas) salen más
 	if not SHAPES_IN_1V1 or randf() < 0.15:
 		return "rect"
@@ -2551,6 +2604,7 @@ func _build_table(kind: String) -> void:
 	var poly: Array = []
 	var pk_raw: Array = []
 	_center_obstacle_r = 0.0
+	_rack_ring_r = 0.0
 	_round_obs.clear()
 	_clear_table_extras()
 	match kind:
@@ -2563,7 +2617,7 @@ func _build_table(kind: String) -> void:
 				var a2 := deg_to_rad(deg)
 				pk_raw.append(Vector2(cos(a2) * W, sin(a2) * H))
 			_center_obstacle_r = 3.0
-		"reloj":
+		"reloj_arena":
 			# Reloj de arena: dos salas anchas y un pasillo angosto en medio
 			var wz := 3.6
 			var cz2 := 2.4
@@ -2571,6 +2625,22 @@ func _build_table(kind: String) -> void:
 				Vector2(W, H * 0.38), Vector2(W, H), Vector2(-W, H), Vector2(-W, H * 0.38), Vector2(-wz, cz2),
 				Vector2(-wz, -cz2), Vector2(-W, -H * 0.38)]
 			pk_raw = [Vector2(-W, -H), Vector2(W, -H), Vector2(W, H), Vector2(-W, H), Vector2(wz, 0), Vector2(-wz, 0)]
+		"reloj":
+			# EL RELOJ: mesa ovalada con carátula al centro y una manecilla que barre
+			for i in range(44):
+				var a := TAU * float(i) / 44.0
+				poly.append(Vector2(cos(a) * W, sin(a) * H))
+			for deg in [45.0, 135.0, 225.0, 315.0, 90.0, 270.0]:
+				var a2 := deg_to_rad(deg)
+				pk_raw.append(Vector2(cos(a2) * W, sin(a2) * H))
+			_center_obstacle_r = CLOCK_HUB_R
+			_rack_ring_r = CLOCK_HAND_LEN + R + 1.0
+		"estufa":
+			# LA ESTUFA: rectángulo con 4 hornillas; cada turno se prenden 1 o 2
+			poly = [Vector2(-W, -H), Vector2(W, -H), Vector2(W, H), Vector2(-W, H)]
+			pk_raw = poly.duplicate()
+			pk_raw.append(Vector2(W, 0))
+			pk_raw.append(Vector2(-W, 0))
 		"pinball":
 			# Cancha de pinball: arriba curva y dos "resorteras" abajo que rebotan durísimo
 			# la curva queda lejos del jugador (arriba en pantalla) y las resorteras cerca
@@ -2696,6 +2766,11 @@ func _build_table(kind: String) -> void:
 	else:
 		_set_poly_walls(poly)
 	_build_table_extras(poly)
+	match table_shape:
+		"reloj":
+			_build_clock()
+		"estufa":
+			_build_stove(W, H)
 	_frame_camera(poly if table_shape != "islas" else [])
 	# Casas de las tiradoras: sobre el eje largo, a 3.5 de la banda
 	var from_y := 1.0 if table_shape == "islas" else 0.0
@@ -2765,8 +2840,8 @@ func _rack_spots(total: int) -> Array[Vector2]:
 		for v in b:
 			out.append(v + Vector2(0, -7.0))
 		return out
-	if _center_obstacle_r > 0.0:
-		var ring_r := _center_obstacle_r + R + 1.1
+	if _center_obstacle_r > 0.0 or _rack_ring_r > 0.0:
+		var ring_r := _rack_ring_r if _rack_ring_r > 0.0 else _center_obstacle_r + R + 1.1
 		for i in range(total):
 			var a := TAU * float(i) / float(total) + PI * 0.5
 			var rr := ring_r + (0.0 if i % 2 == 0 else 0.0)
@@ -2804,6 +2879,272 @@ func _rattle_ok(m: Marble) -> bool:
 
 
 var _center_obstacle_r: float = 0.0
+var _rack_ring_r: float = 0.0   # radio del anillo inicial si no es el del tapón (El Reloj)
+
+
+## Nada atraviesa los obstáculos redondos "duros" (tapón, dona, moneda pesada, eje del reloj):
+## si una canica quedó adentro (tiro muy rápido), se saca a la orilla y rebota hacia afuera.
+func _enforce_round_obs() -> void:
+	for ob in _round_obs:
+		if not bool(ob.get("hard", false)):
+			continue
+		var c: Vector2 = ob["c"]
+		var rr: float = float(ob["r"]) + R
+		for m in _table_marbles():
+			if m.freeze or m.collision_mask == 0 or m.ghost_active:
+				continue
+			var d := Vector2(m.global_position.x, m.global_position.z) - c
+			var dl := d.length()
+			if dl >= rr - 0.03:
+				continue
+			var n := d / dl if dl > 0.001 else Vector2(0, 1)
+			m.global_position = Vector3(c.x + n.x * (rr + 0.02), m.global_position.y, c.y + n.y * (rr + 0.02))
+			var v := Vector2(m.linear_velocity.x, m.linear_velocity.z)
+			if v.dot(n) < 0.0:
+				v -= 2.0 * v.dot(n) * n
+			m.linear_velocity = Vector3(v.x * 0.95, m.linear_velocity.y, v.y * 0.95)
+
+
+# ------------------------------------------------------------------ Mesas con gimmick: Dona, Reloj, Estufa, Pendiente
+
+## LA DONA: la isla del centro es una dona (pan, glaseado rosa y chispitas).
+func _build_donut_visual(body: Node3D, r: float) -> void:
+	var bread := MeshInstance3D.new()
+	var tb := TorusMesh.new()
+	tb.inner_radius = r * 0.32
+	tb.outer_radius = r
+	tb.rings = 40
+	tb.ring_segments = 16
+	bread.mesh = tb
+	bread.scale = Vector3(1, 0.62, 1)
+	bread.position.y = 0.45
+	bread.material_override = arena.make_prop_material(Color(0.86, 0.58, 0.3))
+	body.add_child(bread)
+	var icing := MeshInstance3D.new()
+	var ti := TorusMesh.new()
+	ti.inner_radius = r * 0.38
+	ti.outer_radius = r * 0.93
+	ti.rings = 40
+	ti.ring_segments = 16
+	icing.mesh = ti
+	icing.scale = Vector3(1, 0.5, 1)
+	icing.position.y = 0.7
+	icing.material_override = arena.make_prop_material(Color(1.0, 0.55, 0.75))
+	body.add_child(icing)
+	var cols := [Color(1, 0.95, 0.3), Color(0.4, 0.85, 1.0), Color(1, 1, 1), Color(0.5, 1.0, 0.55), Color(0.75, 0.45, 1.0)]
+	for i in range(26):
+		var a := randf() * TAU
+		var rad := randf_range(r * 0.45, r * 0.85)
+		var sp := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.12, 0.08, 0.38)
+		sp.mesh = bm
+		sp.position = Vector3(cos(a) * rad, 1.0, sin(a) * rad)
+		sp.rotation.y = randf() * TAU
+		var mt := StandardMaterial3D.new()
+		mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mt.albedo_color = cols[i % cols.size()]
+		sp.material_override = mt
+		body.add_child(sp)
+	# el último hijo respira (lo usa el tween del tapón)
+	var breath := MeshInstance3D.new()
+	body.add_child(breath)
+
+
+## EL RELOJ: carátula en el piso, eje al centro (tapón) y manecilla que barre.
+const CLOCK_HUB_R := 0.85
+const CLOCK_HAND_LEN := 4.6
+const CLOCK_SPEED := deg_to_rad(40.0)   # mientras ruedan las canicas
+var _clock_hand: AnimatableBody3D = null
+
+
+func _build_clock() -> void:
+	var face_r := CLOCK_HAND_LEN + 0.7
+	var face := MeshInstance3D.new()
+	var fm := CylinderMesh.new()
+	fm.top_radius = face_r
+	fm.bottom_radius = face_r
+	fm.height = 0.02
+	fm.radial_segments = 48
+	face.mesh = fm
+	var fmat := StandardMaterial3D.new()
+	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fmat.albedo_color = Color(1.0, 0.97, 0.88, 0.22)
+	face.material_override = fmat
+	face.position.y = 0.02
+	add_child(face)
+	_table_nodes.append(face)
+	for i in range(12):
+		var tick := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.22, 0.02, 0.9 if i % 3 == 0 else 0.5)
+		tick.mesh = bm
+		var tm := StandardMaterial3D.new()
+		tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		tm.albedo_color = Color(0.07, 0.04, 0.1, 0.8)
+		tm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		tick.material_override = tm
+		var a := TAU * float(i) / 12.0
+		tick.position = Vector3(sin(a) * (face_r - 0.6), 0.04, -cos(a) * (face_r - 0.6))
+		tick.rotation.y = -a
+		add_child(tick)
+		_table_nodes.append(tick)
+	var hand := AnimatableBody3D.new()
+	hand.sync_to_physics = true
+	hand.set_meta("obstacle_type", "manecilla")
+	hand.collision_layer = Marble.LAYER_SOLID_OBSTACLES
+	hand.collision_mask = 0
+	var pm := PhysicsMaterial.new()
+	pm.bounce = 0.6
+	pm.friction = 0.0
+	hand.physics_material_override = pm
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.7, 1.6, CLOCK_HAND_LEN - CLOCK_HUB_R)
+	cs.shape = box
+	cs.position = Vector3(0, 0.6, -(CLOCK_HUB_R + (CLOCK_HAND_LEN - CLOCK_HUB_R) * 0.5))
+	hand.add_child(cs)
+	var vis := MeshInstance3D.new()
+	var hm := BoxMesh.new()
+	hm.size = Vector3(0.55, 0.7, CLOCK_HAND_LEN - CLOCK_HUB_R)
+	vis.mesh = hm
+	vis.position = cs.position + Vector3(0, -0.15, 0)
+	vis.material_override = arena.make_prop_material(Color(0.95, 0.3, 0.3))
+	hand.add_child(vis)
+	var tip := MeshInstance3D.new()
+	var pr := PrismMesh.new()
+	pr.size = Vector3(1.3, 1.1, 0.7)
+	tip.mesh = pr
+	tip.rotation = Vector3(-PI * 0.5, 0, 0)
+	tip.position = Vector3(0, 0.45, -CLOCK_HAND_LEN - 0.3)
+	tip.material_override = arena.make_prop_material(Color(0.95, 0.3, 0.3))
+	hand.add_child(tip)
+	hand.rotation.y = randf() * TAU
+	arena.get_props_container().add_child(hand)
+	_table_nodes.append(hand)
+	_clock_hand = hand
+
+
+## Cada turno la manecilla brinca una hora (tic).
+func _clock_tick() -> void:
+	if _clock_hand == null or not is_instance_valid(_clock_hand):
+		return
+	var tw := _clock_hand.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.tween_property(_clock_hand, "rotation:y", _clock_hand.rotation.y - TAU / 12.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	juice.play_combo_clack(0.4, 0)
+
+
+## LA ESTUFA: 4 hornillas; cada turno se prenden 1 o 2. Si una canica pasa por una prendida, sale disparada.
+const BURNER_R := 1.7
+var _burners: Array = []   # {c, lit, coils: Array[StandardMaterial3D], glow: MeshInstance3D}
+var _burn_cd := {}
+
+
+func _build_stove(W: float, H: float) -> void:
+	for c in [Vector2(W * 0.5, H * 0.47), Vector2(-W * 0.5, H * 0.47), Vector2(W * 0.5, -H * 0.47), Vector2(-W * 0.5, -H * 0.47)]:
+		var root := Node3D.new()
+		add_child(root)
+		root.position = Vector3(c.x, 0.0, c.y)
+		_table_nodes.append(root)
+		var base := MeshInstance3D.new()
+		var bm := CylinderMesh.new()
+		bm.top_radius = BURNER_R
+		bm.bottom_radius = BURNER_R
+		bm.height = 0.03
+		base.mesh = bm
+		var bmat := StandardMaterial3D.new()
+		bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bmat.albedo_color = Color(0.14, 0.12, 0.16)
+		base.material_override = bmat
+		base.position.y = 0.02
+		root.add_child(base)
+		var coils: Array = []
+		for rr in [0.55, 1.05, 1.45]:
+			var ring := MeshInstance3D.new()
+			var tm := TorusMesh.new()
+			tm.inner_radius = rr - 0.1
+			tm.outer_radius = rr + 0.1
+			tm.rings = 32
+			tm.ring_segments = 6
+			ring.mesh = tm
+			ring.scale = Vector3(1, 0.4, 1)
+			ring.position.y = 0.06
+			var cm := StandardMaterial3D.new()
+			cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			cm.albedo_color = Color(0.32, 0.3, 0.34)
+			ring.material_override = cm
+			root.add_child(ring)
+			coils.append(cm)
+		var glow := MeshInstance3D.new()
+		var gm := CylinderMesh.new()
+		gm.top_radius = BURNER_R + 0.35
+		gm.bottom_radius = BURNER_R + 0.35
+		gm.height = 0.01
+		glow.mesh = gm
+		var glm := StandardMaterial3D.new()
+		glm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		glm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		glm.albedo_color = Color(1.0, 0.35, 0.05, 0.0)
+		glm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glow.material_override = glm
+		glow.position.y = 0.05
+		root.add_child(glow)
+		_burners.append({"c": c, "lit": false, "coils": coils, "glow": glm})
+
+
+func _stove_new_turn() -> void:
+	if _burners.is_empty():
+		return
+	var idx := range(_burners.size())
+	idx.shuffle()
+	var n := 1 if randf() < 0.5 else 2
+	for i in range(_burners.size()):
+		_set_burner(i, idx.find(i) < n)
+
+
+func _set_burner(i: int, on: bool) -> void:
+	var b: Dictionary = _burners[i]
+	b["lit"] = on
+	for cm in b["coils"]:
+		(cm as StandardMaterial3D).albedo_color = Color(1.0, 0.45, 0.1) if on else Color(0.32, 0.3, 0.34)
+	var glm: StandardMaterial3D = b["glow"]
+	glm.albedo_color.a = 0.5 if on else 0.0
+
+
+func _tick_table_gimmicks(delta: float) -> void:
+	# la manecilla barre mientras ruedan las canicas
+	if _clock_hand and is_instance_valid(_clock_hand):
+		_clock_hand.rotation.y -= CLOCK_SPEED * delta
+	# las hornillas prendidas avientan lo que pasa encima
+	if not _burners.is_empty():
+		var now := Time.get_ticks_msec()
+		var pulse := 0.4 + 0.15 * sin(float(now) * 0.012)
+		for b in _burners:
+			if not bool(b["lit"]):
+				continue
+			(b["glow"] as StandardMaterial3D).albedo_color.a = pulse
+			var c: Vector2 = b["c"]
+			for m in _table_marbles():
+				if m.freeze:
+					continue
+				var d := Vector2(m.global_position.x, m.global_position.z) - c
+				if d.length() > BURNER_R or now < int(_burn_cd.get(m.get_instance_id(), 0)):
+					continue
+				_burn_cd[m.get_instance_id()] = now + 900
+				# agarra velocidad extra hacia donde ya iba y se prende en llamas
+				var v := Vector2(m.linear_velocity.x, m.linear_velocity.z)
+				var spd := v.length()
+				if spd < 0.5:
+					continue
+				v = v / spd * minf(maxf(spd * 1.6, 14.0), 32.0)
+				m.linear_velocity = Vector3(v.x, m.linear_velocity.y, v.y)
+				m.set_burning(2.2)
+				m.boost_trail(0.5)
+				juice.spawn_impact_vfx(m.global_position, 0.8, Color(1.0, 0.5, 0.1), false)
+				juice.spawn_onomatopoeia(camera.unproject_position(m.global_position + Vector3(0, 1, 0)), "¡EN LLAMAS!", Color(1.0, 0.55, 0.15))
+
+
 var _round_obs: Array = []   # obstáculos redondos {c, r} (para el visor y para no aparecer encima)
 
 
@@ -2824,25 +3165,48 @@ func _spawn_center_plug(r: float) -> void:
 	cs.position.y = 0.6
 	body.add_child(cs)
 	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = r
-	cm.bottom_radius = r
-	cm.height = 1.1
-	mi.mesh = cm
-	mi.position.y = 0.4
-	mi.material_override = arena.make_prop_material(Color(1.0, 0.80, 0.25))
-	body.add_child(mi)
-	var cap := MeshInstance3D.new()
-	var cm2 := CylinderMesh.new()
-	cm2.top_radius = r * 0.55
-	cm2.bottom_radius = r * 0.55
-	cm2.height = 1.2
-	cap.mesh = cm2
-	cap.position.y = 0.5
-	cap.material_override = arena.make_prop_material(Color(1.0, 0.39, 0.38))
-	body.add_child(cap)
+	if table_shape == "dona":
+		_build_donut_visual(body, r)
+		mi = body.get_child(body.get_child_count() - 1) as MeshInstance3D
+	elif table_shape == "reloj":
+		# eje del reloj: tuerca oscura con tapa dorada
+		var cmh := CylinderMesh.new()
+		cmh.top_radius = r
+		cmh.bottom_radius = r
+		cmh.height = 1.3
+		mi.mesh = cmh
+		mi.position.y = 0.5
+		mi.material_override = arena.make_prop_material(Color(0.25, 0.22, 0.3))
+		body.add_child(mi)
+		var capg := MeshInstance3D.new()
+		var cmg := CylinderMesh.new()
+		cmg.top_radius = r * 0.55
+		cmg.bottom_radius = r * 0.55
+		cmg.height = 1.45
+		capg.mesh = cmg
+		capg.position.y = 0.55
+		capg.material_override = arena.make_prop_material(Color(1.0, 0.8, 0.25))
+		body.add_child(capg)
+	else:
+		var cm := CylinderMesh.new()
+		cm.top_radius = r
+		cm.bottom_radius = r
+		cm.height = 1.1
+		mi.mesh = cm
+		mi.position.y = 0.4
+		mi.material_override = arena.make_prop_material(Color(1.0, 0.80, 0.25))
+		body.add_child(mi)
+		var cap := MeshInstance3D.new()
+		var cm2 := CylinderMesh.new()
+		cm2.top_radius = r * 0.55
+		cm2.bottom_radius = r * 0.55
+		cm2.height = 1.2
+		cap.mesh = cm2
+		cap.position.y = 0.5
+		cap.material_override = arena.make_prop_material(Color(1.0, 0.39, 0.38))
+		body.add_child(cap)
 	arena.get_props_container().add_child(body)
-	_round_obs.append({"c": Vector2.ZERO, "r": r})
+	_round_obs.append({"c": Vector2.ZERO, "r": r, "hard": true})
 	# respira como la banda
 	var tw := mi.create_tween().set_loops()
 	tw.tween_property(mi, "scale", Vector3(1.04, 0.94, 1.04), 0.6).set_trans(Tween.TRANS_SINE)
@@ -3084,14 +3448,40 @@ func _swap_with(s: Marble, b: Marble) -> void:
 ## Dados: dirección (8 flechas) y segundos (1 a 3). Tus canicas se deslizan hacia allá.
 func _roll_dice() -> void:
 	var dirs := [Vector2(0, -1), Vector2(1, -1), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1), Vector2(-1, 1), Vector2(-1, 0), Vector2(-1, -1)]
-	var di := randi() % 8
-	var secs := randi_range(1, 3)
-	var dice := DiceRoll.new()
-	dice.final_dir = di
-	dice.final_secs = secs
-	hud.add_child(dice)
+	# dos dados físicos (modelo de Blender): ruedan, rebotan y el resultado es la cara de arriba.
+	# Piso invisible que solo ven los dados (las canicas ni los sienten).
+	var floor_b := StaticBody3D.new()
+	floor_b.collision_layer = Dice3D.LAYER_DICE
+	floor_b.collision_mask = 0
+	var fcs := CollisionShape3D.new()
+	fcs.shape = WorldBoundaryShape3D.new()
+	floor_b.add_child(fcs)
+	add_child(floor_b)
+	var from := shooters[current].global_position
+	var side := Vector3(1.2, 0, 0)
+	var d1 := Dice3D.create("flecha", arena.make_prop_material)
+	var d2 := Dice3D.create("puntos", arena.make_prop_material)
+	var clack := func(v: float) -> void: juice.play_combo_clack(v, 0)
+	for d in [d1, d2]:
+		d.on_clack = clack
+		add_child(d)
+		for mb in _table_marbles():
+			d.add_collision_exception_with(mb)
+	d1.throw(from - side, Vector3(-2.0, 0, from.z * 0.25))
+	d2.throw(from + side, Vector3(2.0, 0, from.z * 0.25))
 	var owner_p := current
-	await get_tree().create_timer(1.25).timeout
+	while not ((not is_instance_valid(d1) or d1.done) and (not is_instance_valid(d2) or d2.done)):
+		await get_tree().physics_frame
+	var di: int = d1.value if is_instance_valid(d1) else randi() % 8
+	var secs: int = d2.value if is_instance_valid(d2) else randi_range(1, 3)
+	if is_instance_valid(d2):
+		juice.spawn_callout(hud, camera.unproject_position(d2.global_position + Vector3(0, 1.8, 0)), "%d SEG" % secs, TazoDB.get_color("dados"))
+	juice.haptic(15)
+	await get_tree().create_timer(0.75).timeout
+	for d in [d1, d2]:
+		if is_instance_valid(d):
+			d.vanish()
+	floor_b.queue_free()
 	if state != State.AIMING:
 		return
 	_dice_dir = (dirs[di] as Vector2).normalized()
@@ -3353,8 +3743,8 @@ func _toss_in(list: Array, msg: String) -> void:
 	if gen != _toss_gen or not is_inside_tree():
 		return
 	if _wants_coin_flip():
-		await _coin_flip()
-		if gen != _toss_gen or not is_inside_tree():
+		var handled: bool = await _coin_flip()
+		if gen != _toss_gen or not is_inside_tree() or handled:
 			return
 	_flash_status(msg, Color.WHITE)
 	_begin_turn()
@@ -3371,6 +3761,8 @@ func _table_news() -> Array:
 		out.append("portales")
 	if table_shape == "pinball":
 		out.append("pinball")
+	if table_shape in ["dona", "reloj", "estufa"]:
+		out.append(table_shape)
 	for d in _specials.values():
 		out.append(String(d["type"]))
 	return out
@@ -3382,27 +3774,358 @@ func _wants_coin_flip() -> bool:
 
 
 ## Volado con la moneda rancia: cara = tu foto, cruz = la del rival. Decide `current`.
-func _coin_flip() -> void:
+## Devuelve true si ya no hay que llamar _begin_turn (un evento arrancó la jugada o se reinició).
+var _active_coin: Node3D = null
+
+
+func _coin_flip() -> bool:
+	var gen := _toss_gen
 	var coin := CoinFlip.new()
 	add_child(coin)
+	_active_coin = coin
 	var cam_y := camera.global_position.y
 	var base_y := 2.0
-	var peak_y := minf(cam_y * 0.5, 14.0)
-	coin.position = Vector3(0, base_y, 0)
+	var peak_y := minf(cam_y * 0.5, 14.0) * randf_range(0.8, 1.05)
+	coin.position = Vector3(randf_range(-0.8, 0.8), base_y, randf_range(-0.8, 0.8))
 	juice.play_combo_clack(0.5, 1)
 	await coin.flip(current, GameConfig.avatar_tex(GameConfig.avatar_id), GameConfig.avatar_tex(_rival_avatar), base_y, peak_y)
-	if not is_instance_valid(coin):
-		return
+	if gen != _toss_gen or not is_instance_valid(coin):
+		return true
 	juice.play_pocket_pop()
 	juice.haptic(30)
 	var sp := camera.unproject_position(coin.global_position + Vector3(0, 0, -2.2))
 	juice.spawn_callout(hud, sp, "¡ROMPES TÚ!" if (current == 0 and GameConfig.game_mode == GameConfig.GameMode.VS_AI) else "¡ROMPE %s!" % _name(current), UiKit.YELLOW)
 	await get_tree().create_timer(0.8).timeout
-	if not is_instance_valid(coin):
-		return
+	if gen != _toss_gen or not is_instance_valid(coin):
+		return true
+	var ev := _roll_volado_event()
+	if ev != "":
+		return await _run_volado_event(ev, coin, gen)
+	_shrink_coin(coin)
+	return false
+
+
+# ------------------------------------------------------------------ Eventos rancios del volado
+
+const VOLADO_EVENT_CHANCE := 0.10   # en TOTAL (luego se elige uno de los 5)
+const VOLADO_EVENTS := {
+	"explota": ["NADIE ROMPE, LO HAGO YO", "La moneda revienta el triángulo"],
+	"papeles": ["CAMBIO DE PAPELES", "Las tiradoras cambian de lugar"],
+	"pesada": ["MONEDA PESADA", "Se queda en la mesa como bumper toda la partida"],
+	"doble": ["TURNO DOBLE GRATIS", "Tu primer turno tiras 2 veces y +50 de adrenalina"],
+	"resbalosa": ["MESA RESBALOSA", "Todo resbala los primeros 2 turnos"],
+}
+var _slip_turns := 0
+var _bonus_turn_p := -1   # TURNO DOBLE: ese jugador repite UNA vez en su primer turno
+var _slip_overlay: MeshInstance3D = null
+
+
+## Para probar: correr el juego con `-- --volado_evento` (siempre al azar) o `--volado_evento=pesada`.
+func _roll_volado_event() -> String:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--volado_evento"):
+			var parts := arg.split("=")
+			if parts.size() > 1 and VOLADO_EVENTS.has(parts[1]):
+				return parts[1]
+			return String(VOLADO_EVENTS.keys().pick_random())
+	if randf() < VOLADO_EVENT_CHANCE:
+		return String(VOLADO_EVENTS.keys().pick_random())
+	return ""
+
+
+## La moneda "dice" el evento: globito chico que sale de ella (no tapa la mesa).
+func _coin_says(id: String, coin: Node3D) -> void:
+	var info: Array = VOLADO_EVENTS[id]
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UiBox.make(UiKit.CREAM, 16, 5, 3))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	p.add_child(v)
+	var t := UiKit.label(String(info[0]), 26, UiKit.CORAL, 6)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	var d := UiKit.label(String(info[1]), 20, Color.WHITE, 6)   # blanco con contorno negro: se lee mejor
+	d.add_theme_color_override("font_outline_color", UiBox.INK)
+	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.custom_minimum_size.x = 320
+	v.add_child(d)
+	var pad := Control.new()
+	pad.custom_minimum_size.y = 10   # el labio del panel tapaba la última línea
+	v.add_child(pad)
+	var tail := BubbleTail.new()
+	p.add_child(tail)
+	hud.add_child(p)
+	p.reset_size()
+	var vs := get_viewport().get_visible_rect().size
+	var cp := camera.unproject_position(coin.global_position)
+	# arriba de la orilla de la moneda (no encima de su cara)
+	var rim := camera.unproject_position(coin.global_position + Vector3(CoinFlip.RADIUS * coin.scale.x, 0, 0))
+	var cr := rim.distance_to(cp)
+	cp.y -= cr
+	var pos := cp + Vector2(-p.size.x * 0.5, -p.size.y - 40.0)
+	pos.x = clampf(pos.x, 12.0, vs.x - p.size.x - 12.0)
+	pos.y = maxf(pos.y, 120.0)
+	p.position = pos
+	tail.tip = cp - pos
+	tail.base_y = p.size.y - 4.0
+	p.pivot_offset = Vector2(clampf(cp.x - pos.x, 0.0, p.size.x), p.size.y)
+	p.scale = Vector2.ONE * 0.2
+	var tw := p.create_tween()
+	tw.tween_property(p, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(2.1)
+	tw.tween_property(p, "modulate:a", 0.0, 0.2)
+	tw.tween_callback(p.queue_free)
+	# la moneda brinca como si hablara
+	var hop := coin.create_tween()
+	hop.tween_property(coin, "position:y", coin.position.y + 0.8, 0.12).set_ease(Tween.EASE_OUT)
+	hop.tween_property(coin, "position:y", coin.position.y, 0.16).set_ease(Tween.EASE_IN)
+	juice.play_bumper_sfx(0.6)
+	juice.haptic(25)
+
+
+## Colita del globito apuntando a la moneda.
+class BubbleTail extends Control:
+	var tip := Vector2.ZERO
+	var base_y := 0.0
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var bx := clampf(tip.x, 30.0, get_parent().size.x - 30.0)
+		var a := Vector2(bx - 14, base_y)
+		var b := Vector2(bx + 14, base_y)
+		var t := Vector2(lerpf(bx, tip.x, 0.5), base_y + 34)
+		draw_colored_polygon(PackedVector2Array([a + Vector2(-4, 0), b + Vector2(4, 0), t + Vector2(0, 6)]), UiBox.INK)
+		draw_colored_polygon(PackedVector2Array([a, b, t]), UiKit.CREAM)
+
+
+func _run_volado_event(id: String, coin: CoinFlip, gen: int) -> bool:
+	_coin_says(id, coin)
+	await get_tree().create_timer(1.1).timeout
+	if gen != _toss_gen or not is_instance_valid(coin):
+		return true
+	match id:
+		"explota":
+			await _ev_explota(coin, gen)
+			return true
+		"papeles":
+			_shrink_coin(coin)
+			_ev_papeles()
+		"pesada":
+			await _ev_pesada(coin, gen)
+		"doble":
+			_shrink_coin(coin)
+			_bonus_turn_p = current
+			shooters[current].add_adrenaline(50)
+			_fly_adrenaline(shooters[current], 50)
+		"resbalosa":
+			_shrink_coin(coin)
+			_ev_resbalosa()
+	await get_tree().create_timer(1.0).timeout
+	return gen != _toss_gen
+
+
+func _shrink_coin(coin: Node3D) -> void:
 	var tw := coin.create_tween()
 	tw.tween_property(coin, "scale", Vector3.ONE * 0.01, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tw.tween_callback(coin.queue_free)
+
+
+## La moneda cae sobre el triángulo y revienta: es el tiro de ruptura del que ganó el volado.
+func _ev_explota(coin: Node3D, gen: int) -> void:
+	var c := Vector3.ZERO
+	var n := 0
+	for b in balls:
+		if is_instance_valid(b) and not b.is_eliminated:
+			c += b.global_position
+			n += 1
+	if n > 0:
+		c /= float(n)
+	c.y = R
+	var tw := coin.create_tween()
+	tw.tween_property(coin, "position", Vector3(c.x, coin.position.y + 3.0, c.z), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(coin, "position", Vector3(c.x, 0.4, c.z), 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await tw.finished
+	if gen != _toss_gen:
+		return
+	if is_instance_valid(coin):
+		coin.queue_free()
+	var at := camera.unproject_position(c)
+	var edge := camera.unproject_position(c + Vector3(POCKET_R, 0, 0))
+	Festejos.play(hud, "kaboom", at, Vector2.ZERO, Color.WHITE, Callable(), edge.distance_to(at) * 2.0 * 2.6)
+	camera_rig.add_trauma(0.6, 0.0, Vector3.ZERO)
+	juice.trigger_hitstop(0.06)
+	juice.haptic(80)
+	for m in balls:
+		if not is_instance_valid(m) or m.is_eliminated:
+			continue
+		var d := m.global_position - c
+		d.y = 0.0
+		var dist := d.length()
+		var dir := d.normalized() if dist > 0.05 else Vector3(cos(randf() * TAU), 0, sin(randf() * TAU))
+		m.linear_velocity = dir * (randf_range(16.0, 24.0) * clampf(1.2 - dist / 6.0, 0.4, 1.0))
+	# se resuelve como el terremoto: lo que caiga cuenta para su dueño y luego tira el que ganó
+	_quake_turn = true
+	_shot_pocketed.clear()
+	_shot_hits = 0
+	_shot_walls = 0
+	_shot_elapsed = 0.0
+	shooters[current].is_active_turn = false
+	state = State.MOVING
+
+
+## Cambio de papeles: o las tiradoras cambian de lado, o cada una cambia de lugar con una canica.
+func _ev_papeles() -> void:
+	var a := shooters[0]
+	var b := shooters[1]
+	if randf() < 0.5:
+		_swap_pos(a, b)
+		_flash_status("¡LAS TIRADORAS CAMBIARON DE LADO!", UiKit.YELLOW)
+	else:
+		var pool: Array = balls.filter(func(x): return is_instance_valid(x) and not x.is_eliminated)
+		pool.shuffle()
+		for i in range(mini(2, pool.size())):
+			_swap_pos(shooters[i], pool[i])
+		_flash_status("¡LAS TIRADORAS SE METIERON AL TRIÁNGULO!", UiKit.YELLOW)
+
+
+func _swap_pos(a: Marble, b: Marble) -> void:
+	var pa := a.global_position
+	a.global_position = b.global_position
+	b.global_position = pa
+	a.linear_velocity = Vector3.ZERO
+	b.linear_velocity = Vector3.ZERO
+	for m in [a, b]:
+		juice.spawn_impact_vfx(m.global_position, 0.7, Color(1.0, 0.85, 0.3), false)
+		m.visual.scale = Vector3.ONE * 0.3
+		m.create_tween().tween_property(m.visual, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Moneda pesada: cae acostada en un hueco libre cerca del centro y se queda como bumper.
+const HEAVY_R := 1.25
+
+
+func _ev_pesada(coin: CoinFlip, gen: int) -> void:
+	var spot := Vector2(999, 999)
+	for ring in range(0, 9):
+		var cnt := maxi(1, ring * 8)
+		for k in range(cnt):
+			var cnd := Vector2.from_angle(TAU * float(k) / float(cnt) + 0.3) * float(ring) * 0.9
+			if not _inside_table(cnd, HEAVY_R + 0.6):
+				continue
+			var ok := true
+			for m in _table_marbles():
+				if Vector2(m.global_position.x, m.global_position.z).distance_to(cnd) < HEAVY_R + R + 0.5:
+					ok = false
+					break
+			for pk in pockets:
+				if ok and pk.distance_to(cnd) < POCKET_R + HEAVY_R + 1.2:
+					ok = false
+			for ob in _round_obs:
+				if ok and (ob["c"] as Vector2).distance_to(cnd) < float(ob["r"]) + HEAVY_R + 1.0:
+					ok = false
+			if ok:
+				spot = cnd
+				break
+		if spot.x < 900.0:
+			break
+	if spot.x > 900.0:
+		_shrink_coin(coin)
+		return
+	var k := HEAVY_R / CoinFlip.RADIUS
+	var tw := coin.create_tween()
+	tw.tween_property(coin, "position", Vector3(spot.x, 0.45, spot.y), 0.4).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(coin, "scale", Vector3.ONE * k, 0.4)
+	await tw.finished
+	if gen != _toss_gen or not is_instance_valid(coin):
+		return
+	_active_coin = null   # ahora es parte de la mesa (se borra con _table_nodes)
+	camera_rig.add_trauma(0.3, 0.0, Vector3.ZERO)
+	juice.play_bumper_sfx(1.0)
+	var body := StaticBody3D.new()
+	body.set_meta("obstacle_type", "bumper")
+	body.collision_layer = Marble.LAYER_SOLID_OBSTACLES
+	body.collision_mask = 0
+	var pm := PhysicsMaterial.new()
+	pm.bounce = 0.95
+	pm.friction = 0.0
+	body.physics_material_override = pm
+	var cs := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = HEAVY_R
+	cyl.height = 2.0
+	cs.shape = cyl
+	cs.position.y = 0.6
+	body.add_child(cs)
+	body.position = Vector3(spot.x, 0, spot.y)
+	arena.get_props_container().add_child(body)
+	_table_nodes.append(body)
+	_table_nodes.append(coin)
+	_round_obs.append({"c": spot, "r": HEAVY_R, "hard": true})
+
+
+## Mesa resbalosa: hielo en toda la mesa durante los primeros 2 tiros.
+func _ev_resbalosa() -> void:
+	_slip_turns = 2
+	if _slip_overlay == null or not is_instance_valid(_slip_overlay):
+		_slip_overlay = MeshInstance3D.new()
+		_slip_overlay.mesh = _floor_shape_mesh()
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(0.65, 0.92, 1.0, 0.0)
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_slip_overlay.material_override = mat
+		_slip_overlay.position.y = 0.03
+		_slip_overlay.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_slip_overlay)
+	var m3 := _slip_overlay.material_override as StandardMaterial3D
+	_slip_overlay.create_tween().tween_property(m3, "albedo_color:a", 0.22, 0.4)
+
+
+## Malla plana con la forma exacta del suelo de la mesa (para capas como el hielo).
+func _floor_shape_mesh() -> ArrayMesh:
+	var poly: PackedVector2Array = PackedVector2Array(_table_poly)
+	if poly.size() < 3:
+		var hw := arena.half_width
+		var hl := arena.half_length
+		poly = PackedVector2Array([Vector2(-hw, -hl), Vector2(hw, -hl), Vector2(hw, hl), Vector2(-hw, hl)])
+	var idx := Geometry2D.triangulate_polygon(poly)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	for i in idx:
+		st.add_vertex(Vector3(poly[i].x, 0.0, poly[i].y))
+	return st.commit()
+
+
+func _tick_slip(delta: float) -> void:
+	if _slip_turns <= 0:
+		return
+	for m in _table_marbles():
+		if m.freeze:
+			continue
+		var v := m.linear_velocity
+		var spd := v.length()
+		if spd > 0.3:
+			m.linear_velocity += v / spd * (Marble.ROLLING_DECEL * 0.85 * delta)
+
+
+func _slip_shot_done() -> void:
+	if _slip_turns <= 0:
+		return
+	_slip_turns -= 1
+	if _slip_turns == 0:
+		_clear_slip()
+		_flash_status("SE SECÓ LA MESA", UiKit.CREAM)
+
+
+func _clear_slip() -> void:
+	_slip_turns = 0
+	if _slip_overlay and is_instance_valid(_slip_overlay):
+		_slip_overlay.queue_free()
+	_slip_overlay = null
 
 
 const TOSS_GAP := 0.085        # separación entre canica y canica al acomodarse
@@ -3636,6 +4359,8 @@ func _clear_table_extras() -> void:
 		if is_instance_valid(n):
 			n.queue_free()
 	_table_nodes.clear()
+	_burners.clear()
+	_clock_hand = null
 	_blocker_polys.clear()
 	_zones.clear()
 	_table_portals.clear()
@@ -3652,8 +4377,8 @@ func _build_table_extras(_poly: Array) -> void:
 			_build_islas()
 		"pinball":
 			_build_pinball()
-	if not _gimmicks_allowed():
-		return
+	if not _gimmicks_allowed() or table_shape in ["reloj", "estufa", "dona"]:
+		return   # las mesas con gimmick propio no llevan además zonas al azar
 	var chaos := _chaos()
 	if chaos or randf() < 0.45:
 		var kinds := [ZONE_ICE, ZONE_OIL, ZONE_BELT]
@@ -4096,10 +4821,12 @@ func _special_hit(sm: Marble, other: Marble, speed: float) -> void:
 			d["hits"] = int(d["hits"]) - 1
 			if d["label"]:
 				(d["label"] as Label3D).text = str(maxi(int(d["hits"]), 0))
-			GameConfig.add_monedas(1)
-			juice.spawn_callout(hud, sp, "+1 MONEDA", UiKit.YELLOW)
+			# canicas por golpe; la moneda (premium) solo al romperla
+			GameConfig.add_won_marbles(3)
+			juice.spawn_callout(hud, sp, "+3 CANICAS" if int(d["hits"]) > 0 else "+1 MONEDA", UiKit.YELLOW)
 			juice.spawn_impact_vfx(sm.global_position, 0.7, [UiKit.YELLOW, UiKit.CORAL, UiKit.BLUE, UiKit.GREEN].pick_random(), false)
 			if int(d["hits"]) <= 0:
+				GameConfig.add_monedas(1)
 				_burst_pinata.call_deferred(sm)
 
 

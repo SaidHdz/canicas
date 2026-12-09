@@ -261,7 +261,7 @@ func _finish_casual(win: bool) -> void:
 		var canicas := int(round(float(10 + st * 5) * shooters[0].coin_luck_mult))
 		GameConfig.add_won_marbles(canicas)
 		lines.append("+%d CANICAS" % canicas)
-		var coins := maxi(st - prev, 0) * 2
+		var coins := maxi(st - prev, 0)
 		GameConfig.save_economy()
 		winner_label.text = "¡NIVEL %d SUPERADO!" % level
 		_star_row.stars = st

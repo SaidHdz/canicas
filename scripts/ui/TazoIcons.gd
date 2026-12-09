@@ -9,9 +9,10 @@ const SIZE := 256
 static var _cache: Dictionary = {}
 
 
-static func get_texture(tazo_id: String, material_id: String = "") -> Texture2D:
+## frontal: la cara viendo EXACTO a la cámara (para la bolsa); si no, un poco inclinado.
+static func get_texture(tazo_id: String, material_id: String = "", frontal: bool = false) -> Texture2D:
 	var mat := material_id if material_id != "" else GameConfig.get_tazo_material(tazo_id)
-	var key := tazo_id + "|" + mat
+	var key := tazo_id + "|" + mat + ("|f" if frontal else "")
 	if _cache.has(key):
 		return _cache[key]
 	var tree := Engine.get_main_loop() as SceneTree
@@ -44,7 +45,7 @@ static func get_texture(tazo_id: String, material_id: String = "") -> Texture2D:
 	var tazo := Tazo3D.new()
 	tazo.setup(tazo_id, mat)
 	# Un poco inclinado para que se note que es una ficha 3D (canto y brillo)
-	tazo.rotation_degrees = Vector3(62.0, 0.0, -8.0)
+	tazo.rotation_degrees = Vector3(90.0, 0.0, 0.0) if frontal else Vector3(62.0, 0.0, -8.0)
 	vp.add_child(tazo)
 
 	var cam := Camera3D.new()

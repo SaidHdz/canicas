@@ -117,16 +117,18 @@ func _find_meshes(n: Node) -> Array[MeshInstance3D]:
 
 
 ## Animación al activar un Tazo: brinca sobre la canica dando vueltas y se mete en ella.
+## La cara del disco es su +Y: se gira 90° para que vea al +Z del padre (que apunta a la cámara).
 func play_activation(target: Node3D, base_scale: float = 0.8) -> void:
 	scale = Vector3.ONE * 0.01
+	rotation = Vector3(PI * 0.5, 0.0, 0.0)
 	var tw := create_tween()
 	tw.set_ignore_time_scale(true)
 	tw.set_parallel(true)
 	tw.tween_property(self, "scale", Vector3.ONE * base_scale, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(self, "position:y", position.y + 0.9, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(self, "rotation:x", TAU, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(self, "rotation:y", TAU, 0.7)   # vuelta completa: termina mostrando la cara
-	tw.chain().tween_interval(0.15)
+	tw.tween_property(self, "rotation:x", PI * 0.5 + TAU, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "rotation:z", TAU, 0.7)   # vuelta completa sobre su eje: termina de cara a la cámara
+	tw.chain().tween_interval(0.35)
 	tw.chain().set_parallel(true)
 	var end_pos := target.global_position if is_instance_valid(target) else global_position
 	tw.tween_property(self, "global_position", end_pos, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
