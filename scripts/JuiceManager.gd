@@ -501,6 +501,19 @@ func _acquire_audio_player() -> AudioStreamPlayer:
 	return fallback
 
 
+## Choque de vidrio que sube de tono con cada choque seguido del mismo tiro (combo musical).
+## Escala mayor: do re mi sol la do...
+const COMBO_STEPS := [1.0, 1.122, 1.26, 1.498, 1.682, 2.0, 2.245]
+func play_combo_clack(intensity: float, combo: int) -> void:
+	var step: float = COMBO_STEPS[clampi(combo, 0, COMBO_STEPS.size() - 1)]
+	_play_stream(_hit_stream, intensity, step / lerpf(1.07, 0.92, clampf(intensity, 0.0, 1.0)), 0.0)
+
+
+## Pop grave al caer al hoyo.
+func play_pocket_pop() -> void:
+	_play_stream(_hit_stream, 1.0, 0.5, 2.0)
+
+
 func play_marble_hit(intensity: float) -> void:
 	play_bounce_sfx(intensity, 1.0, 0.0)
 

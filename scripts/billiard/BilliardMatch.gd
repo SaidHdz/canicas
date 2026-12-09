@@ -292,6 +292,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if pl >= max_pull - 0.5 and not _max_pull_buzzed:
 				_max_pull_buzzed = true
 				juice.haptic(15)
+				camera_rig.add_trauma(0.12, 0.0, Vector3.ZERO)
 			elif pl < max_pull * 0.92:
 				_max_pull_buzzed = false
 			_refresh_aim_visual()
@@ -388,7 +389,8 @@ func _launch(vel: Vector3) -> void:
 		s.split_armed = false
 		_spawn_clone(s, dir.rotated(Vector3.UP, deg_to_rad(20.0)), speed)
 	camera_rig.release_aim_snap(strength)
-	camera_rig.add_trauma(0.15 * strength, 0.0, -dir)
+	# Kickback: la cámara se va hacia atrás del tiro y el FOV da un empujón
+	camera_rig.add_trauma(0.18 * strength, -1.6 * strength, -dir)
 	_shot_pocketed.clear()
 	_shot_hits = 0
 	_shot_walls = 0
@@ -461,7 +463,7 @@ func _physics_process(delta: float) -> void:
 				# Labio del hoyo: lo jala tantito hacia adentro (con Imán, mucho más)
 				var to := (pk - xz) / d
 				m.linear_velocity += Vector3(to.x, 0.0, to.y) * (pull * delta)
-	var moving := false
+	var moving := _spinning > 0
 	for m in _table_marbles():
 		if m.linear_velocity.length() > STOP_SPEED:
 			moving = true
@@ -509,14 +511,30 @@ func _on_marble_impact(m: Marble, other: Node, contact_pos: Vector3, speed: floa
 		_trigger_onda(contact_pos)
 	if other is Marble:
 		if m.get_instance_id() < other.get_instance_id():
+			var inten := clampf(speed / 20.0, 0.1, 1.0)
+			juice.play_combo_clack(inten, _shot_hits)
 			_shot_hits += 1
-			juice.play_marble_hit(clampf(speed / 20.0, 0.1, 1.0))
 			juice.spawn_impact_vfx(contact_pos, clampf(speed / 22.0, 0.1, 1.0), m.marble_color)
-			if speed > 14.0:
+			# Squash & stretch: ambas se aplastan en la dirección del golpe
+			var om := other as Marble
+			var n := (om.global_position - m.global_position)
+			n.y = 0.0
+			if speed > 9.0:
+				m.play_elastic_squash(clampf(speed / 24.0, 0.3, 1.0))
+				om.play_elastic_squash(clampf(speed / 24.0, 0.3, 1.0))
+			# Micro hit-stop progresivo: suave = nada, fuerte = 0.03 s con destello
+			if speed > 13.0:
 				juice.trigger_hitstop(0.03)
+				m.hit_flash_white(0.05)
+				om.hit_flash_white(0.05)
+				camera_rig.add_trauma(clampf(speed / 60.0, 0.08, 0.3), 0.0, n.normalized())
+			if _shot_hits >= 3 and _shot_hits % 2 == 1:
+				juice.spawn_onomatopoeia(camera.unproject_position(contact_pos + Vector3(0, 1.0, 0)), "x%d" % _shot_hits, UiKit.YELLOW)
 	else:
 		_shot_walls += 1
-		juice.play_bounce_sfx(clampf(speed / 20.0, 0.1, 0.8))
+		juice.play_bounce_sfx(clampf(speed / 20.0, 0.1, 0.8), 0.9)
+		if speed > 12.0:
+			camera_rig.add_trauma(0.08, 0.0, -m.linear_velocity.normalized())
 
 
 func _pocket(m: Marble, pk: Vector2) -> void:
@@ -526,6 +544,8 @@ func _pocket(m: Marble, pk: Vector2) -> void:
 		m.eliminate(true)
 		return
 	var shooter_idx := shooters.find(m)
+	var slow := m.linear_velocity.length() < 7.0
+	var spin_from := Vector2(m.global_position.x, m.global_position.z)
 	if shooter_idx >= 0:
 		entry = {"kind": "shooter", "owner": shooter_idx}
 		_shooter_pocketed[shooter_idx] = true
@@ -533,15 +553,29 @@ func _pocket(m: Marble, pk: Vector2) -> void:
 	else:
 		var o := int(ball_owner.get(m.get_instance_id(), 0))
 		entry = {"kind": "gold" if o == -1 else "ball", "owner": o}
-		m.global_position = Vector3(pk.x, m.global_position.y, pk.y)
-		m.eliminate(true)
 		balls.erase(m)
+		if slow:
+			_rim_spin(m, pk, spin_from)
+		else:
+			m.global_position = Vector3(pk.x, m.global_position.y, pk.y)
+			m.eliminate(true)
 	_shot_pocketed.append(entry)
+	var delay := 0.55 if (slow and shooter_idx < 0) else 0.0
+	if delay > 0.0:
+		await get_tree().create_timer(delay).timeout
+	_pocket_fx(m, pk, entry)
+
+
+## Remate del hoyo: pop grave, columna de chispas, destello, hit-stop y letrero.
+func _pocket_fx(m: Marble, pk: Vector2, entry: Dictionary) -> void:
+	var fx_col: Color = m.marble_color if is_instance_valid(m) else Color.WHITE
 	var sp := camera.unproject_position(Vector3(pk.x, 0.6, pk.y))
-	juice.spawn_impact_vfx(Vector3(pk.x, 0.2, pk.y), 0.8, m.marble_color, true)
-	juice.trigger_hitstop(0.07)
-	juice.haptic(25)
-	camera_rig.add_trauma(0.18, 0.0, Vector3.ZERO)
+	for i in range(4):
+		juice.spawn_impact_vfx(Vector3(pk.x, 0.2 + float(i) * 0.7, pk.y), 0.9 - float(i) * 0.15, fx_col if i % 2 == 0 else UiKit.YELLOW, i == 0)
+	juice.play_pocket_pop()
+	juice.trigger_hitstop(0.07, true)
+	juice.haptic(30)
+	camera_rig.add_trauma(0.22, 0.6, Vector3.ZERO)
 	var txt := "¡AL HOYO!"
 	var col := Color.WHITE
 	if entry["kind"] == "gold":
@@ -552,6 +586,12 @@ func _pocket(m: Marble, pk: Vector2) -> void:
 		col = UiKit.CORAL
 	elif int(entry["owner"]) == current:
 		col = UiKit.YELLOW
+		var n_own := 0
+		for e in _shot_pocketed:
+			if String(e["kind"]) == "ball" and int(e["owner"]) == current:
+				n_own += 1
+		if n_own >= 2:
+			txt = "¡COMBO x%d!" % n_own
 	else:
 		txt = "¡ERA DEL RIVAL!"
 		col = UiKit.CORAL
@@ -1177,3 +1217,32 @@ func _tick_clock(delta: float) -> void:
 		shooters[current].on_owner_turn_finished()
 		current = 1 - current
 		_begin_turn()
+
+
+# ------------------------------------------------------------------ Suspenso en el borde
+
+var _spinning: int = 0
+
+
+## Entró despacio: gira rápido alrededor del borde medio segundo y luego cae.
+func _rim_spin(m: Marble, pk: Vector2, from: Vector2) -> void:
+	_spinning += 1
+	m.linear_velocity = Vector3.ZERO
+	m.set_deferred("freeze", true)
+	m.set_deferred("collision_layer", 0)
+	m.set_deferred("collision_mask", 0)
+	var start_a := (from - pk).angle()
+	var r0 := clampf(from.distance_to(pk), POCKET_R * 0.45, POCKET_R * 0.8)
+	var y := m.global_position.y
+	var tw := create_tween()
+	tw.tween_method(func(t: float) -> void:
+		if not is_instance_valid(m):
+			return
+		var a := start_a + t * TAU * 1.6
+		var r := lerpf(r0, 0.0, t * t)
+		m.global_position = Vector3(pk.x + cos(a) * r, y - t * 0.15, pk.y + sin(a) * r), 0.0, 1.0, 0.55).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		_spinning -= 1
+		if is_instance_valid(m):
+			m.eliminate(true))
+	juice.play_bounce_sfx(0.3, 1.4, -4.0)
