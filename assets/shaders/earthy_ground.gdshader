@@ -7,7 +7,7 @@ uniform sampler2D grid_tex : source_color, filter_linear_mipmap, repeat_enable;
 // Fase actual del rediseño ("mesas rancias"): suelo de prototipo (cuadrícula) mientras se
 // dibujan las texturas finales de cada mesa. Apágalo para volver a la tierra de garabatos.
 uniform bool prototype_floor = true;
-uniform vec4 proto_tint : source_color = vec4(0.62, 0.68, 0.82, 1.0);
+uniform vec4 proto_tint : source_color = vec4(0.80, 0.84, 0.93, 1.0);
 uniform float proto_tile = 2.0;
 // Hoyos del billar (modo 1v1): agujeros planos con borde de tinta, hasta 6.
 uniform int pocket_count = 0;
@@ -104,7 +104,15 @@ void fragment() {
 	soil = mix(soil, earth_light.rgb, smoothstep(0.62 - ap, 0.62 + ap, patch2) * 0.85);
 
 	if (prototype_floor) {
-		soil = texture(grid_tex, wp / proto_tile).rgb * proto_tint.rgb;
+		// Prototipo: cuadros de dos tonos + líneas de cuadrícula (no un color liso)
+		vec2 cp = wp / proto_tile;
+		vec2 cf = fract(cp) - 0.5;
+		vec2 cw = fwidth(cp) * 0.75;
+		vec2 cs = smoothstep(-cw, cw, cf) * 2.0 - 1.0;
+		float chk = 0.5 - 0.5 * cs.x * cs.y;
+		vec3 base = mix(proto_tint.rgb, proto_tint.rgb * 0.86, chk);
+		vec3 g = texture(grid_tex, wp / (proto_tile * 0.5)).rgb;
+		soil = base * mix(vec3(1.0), g, 0.6);
 	}
 	// Garabatos por celda: piedritas con contorno, rayitas "//" y alguna "x"
 	vec2 cell_sz = vec2(1.6);

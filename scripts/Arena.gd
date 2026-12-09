@@ -53,7 +53,22 @@ var _shared_box_mesh: BoxMesh = null
 @onready var rim_mesh: MeshInstance3D = $RimMesh
 
 
+const LAWN_SHADER := preload("res://assets/shaders/checker_lawn.gdshader")
+
+
+## Suelo de fuera de la mesa (nodo BackgroundFloor de la escena): cuadros + cuadrícula de prototipo.
+func _style_background_floor() -> void:
+	var bg := get_parent().get_node_or_null("BackgroundFloor") as MeshInstance3D
+	if bg == null:
+		return
+	var m := ShaderMaterial.new()
+	m.shader = LAWN_SHADER
+	m.set_shader_parameter("grid_tex", load("res://assets/textures/grid_512x512/grid_white_512x512.png"))
+	bg.set_surface_override_material(0, m)
+
+
 func _ready() -> void:
+	_style_background_floor.call_deferred()
 	var wall_phys := PhysicsMaterial.new()
 	wall_phys.bounce = 0.88
 	wall_phys.friction = 0.02
