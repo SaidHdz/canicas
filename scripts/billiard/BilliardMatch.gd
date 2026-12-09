@@ -3204,7 +3204,7 @@ func _place_zone(kind: int) -> void:
 	var hw := arena.half_width
 	var hl := arena.half_length
 	for attempt in range(30):
-		var sz := Vector2(5.4, 1.9) if kind == ZONE_BELT else Vector2(randf_range(3.6, 5.6), randf_range(2.2, 3.2))
+		var sz := Vector2(5.4, 1.9) if kind == ZONE_BELT else Vector2(randf_range(4.0, 5.6), randf_range(3.0, 4.0))
 		var c := Vector2(randf_range(-hw * 0.55, hw * 0.55), randf_range(-hl * 0.62, hl * 0.62))
 		if c.length() < 4.8:
 			continue

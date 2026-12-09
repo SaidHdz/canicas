@@ -1188,6 +1188,7 @@ func add_floor_zone(kind: int, center: Vector2, size: Vector2, angle: float) -> 
 	m.set_shader_parameter("kind", kind)
 	m.set_shader_parameter("size", size)
 	m.set_shader_parameter("ink_color", _felt_color.darkened(0.75))
+	m.set_shader_parameter("seed", randf())
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = Vector3(center.x, 0.006, center.y)
