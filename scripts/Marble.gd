@@ -347,7 +347,7 @@ func is_tazo_usable(tazo_id: String) -> bool:
 			return not puas_active and not is_matona
 		"trueque":
 			return not trueque_armed
-		"barricada", "terremoto", "portalito", "traicionero", "pinball", "hidra", "bomba":
+		"barricada", "terremoto", "portalito", "traicionero", "pinball", "hidra", "bomba", "cambiazo", "pintura", "abduccion", "relevo", "dados", "petardo":
 			return true
 	return false
 
@@ -623,13 +623,17 @@ func _apply_player_appearance() -> void:
 		_surface_mat.next_pass = _outline_mat
 
 	var target_shader: Shader = RUBY_SHADER if style_id == "rubi" else STYLES_SHADER
-	if flat_look >= 0:
+	# Skins planas en todo el juego (GameConfig.marble_look >= 0): la skin sale del estilo
+	var eff_look := flat_look
+	if eff_look < 0 and GameConfig.marble_look >= 0:
+		eff_look = GameConfig.style_look(style_id)
+	if eff_look >= 0:
 		target_shader = FLAT_SHADER
 	if _surface_mat.shader != target_shader:
 		_surface_mat.shader = target_shader
 
-	if flat_look >= 0:
-		_surface_mat.set_shader_parameter("look", flat_look)
+	if eff_look >= 0:
+		_surface_mat.set_shader_parameter("look", eff_look)
 		_surface_mat.set_shader_parameter("primary_color", marble_color)
 		_surface_mat.set_shader_parameter("secondary_color", secondary_color)
 		_outline_mat.set_shader_parameter("outline_width", 0.035)
@@ -647,7 +651,7 @@ func _apply_player_appearance() -> void:
 
 	_update_matona_shader_glow()
 	sphere_mesh.material_override = _surface_mat
-	if ribbon and flat_look < 0:
+	if ribbon and eff_look < 0:
 		ribbon.trail_color = marble_color.lerp(Color.WHITE, 0.18)
 
 

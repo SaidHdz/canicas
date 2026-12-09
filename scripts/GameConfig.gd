@@ -4,13 +4,18 @@ enum GameMode { VS_AI, LOCAL_MULTIPLAYER }
 enum ControlType { HUMAN, AI }
 
 const MARBLE_STYLES := [
-	{"id": "trebol", "name": "TREBOL", "desc": "Cristal con petalos internos"},
-	{"id": "cristalina", "name": "CRISTALINA", "desc": "Vidrio puro con burbujas"},
-	{"id": "cromada", "name": "CROMADA", "desc": "Acero espejo metalico"},
-	{"id": "rubi", "name": "FACETADA", "desc": "Gema tallada estilizada"},
-	{"id": "lechera", "name": "LECHERA", "desc": "Porcelana marmoleada"},
-	{"id": "galaxia", "name": "GALAXIA", "desc": "Nebulosa con destellos"},
-	{"id": "ambar", "name": "AMBAR", "desc": "Resina translucida calida"},
+	# "look" = skin del shader plano (marble_flat.gdshader). Los ids viejos se conservan.
+	{"id": "trebol", "name": "LISA", "desc": "Color liso con su brillito", "look": 0},
+	{"id": "cristalina", "name": "PASTEL", "desc": "Mate y suavecita", "look": 1},
+	{"id": "cromada", "name": "BOLA DE BILLAR", "desc": "Con su círculo blanco", "look": 2},
+	{"id": "rubi", "name": "OJO DE GATO", "desc": "Vidrio con veta de color", "look": 3},
+	{"id": "lechera", "name": "REMOLINO", "desc": "Dos colores en espiral", "look": 9},
+	{"id": "galaxia", "name": "GALAXIA", "desc": "Nebulosa con estrellitas", "look": 8},
+	{"id": "ambar", "name": "GIS", "desc": "Grano de gis de pizarrón", "look": 4},
+	{"id": "rayada", "name": "RAYADA", "desc": "Bola de billar de franja", "look": 5},
+	{"id": "cuadros", "name": "CUADROS", "desc": "Cuadros de dos colores", "look": 6},
+	{"id": "lunares", "name": "LUNARES", "desc": "Con puntitos", "look": 7},
+	{"id": "ocho", "name": "BOLA OCHO", "desc": "La negra de la suerte", "look": 10},
 ]
 
 const COLOR_PRESETS := [
@@ -69,8 +74,12 @@ const BAG_KINDS := {
 ## Skins de canica que se venden en la tienda (las demás ya vienen desbloqueadas).
 const SHOP_STYLES := {
 	"lechera": {"price": 120, "currency": "canicas"},
-	"ambar": {"price": 200, "currency": "canicas"},
+	"ambar": {"price": 150, "currency": "canicas"},
+	"rayada": {"price": 180, "currency": "canicas"},
+	"lunares": {"price": 220, "currency": "canicas"},
+	"cuadros": {"price": 15, "currency": "monedas"},
 	"galaxia": {"price": 20, "currency": "monedas"},
+	"ocho": {"price": 30, "currency": "monedas"},
 }
 
 var game_mode: GameMode = GameMode.VS_AI
@@ -179,6 +188,13 @@ func set_player_deck(slot_idx: int, deck: Array) -> void:
 		return
 	players[slot_idx]["deck"] = deck.duplicate()
 	save_economy()
+
+
+func style_look(style_id: String) -> int:
+	for st in MARBLE_STYLES:
+		if st["id"] == style_id:
+			return int(st.get("look", 0))
+	return 0
 
 
 func _is_valid_style(style_id: String) -> bool:

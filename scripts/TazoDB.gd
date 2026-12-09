@@ -95,6 +95,36 @@ const TAZOS := {
 		"color": Color(0.95, 0.30, 0.20),
 		"desc": "2.5 s después de tirar, tu tiradora explota y empuja todo",
 	},
+	"cambiazo": {
+		"name": "CAMBIAZO", "role": Role.TACTICO, "cost": 55,
+		"color": Color(0.30, 0.80, 0.95),
+		"desc": "Tus canicas cambian de lugar con las del rival",
+	},
+	"pintura": {
+		"name": "PINTURA", "role": Role.TACTICO, "cost": 60,
+		"color": Color(1.00, 0.45, 0.75),
+		"desc": "Cae un bote de pintura: las canicas rivales que pasen por ahí se vuelven tuyas",
+	},
+	"abduccion": {
+		"name": "ABDUCCIÓN", "role": Role.TACTICO, "cost": 50,
+		"color": Color(0.45, 1.00, 0.45),
+		"desc": "Un ovni se lleva 2 de tus canicas y las deja junto a los hoyos",
+	},
+	"relevo": {
+		"name": "RELEVO", "role": Role.TACTICO, "cost": 35,
+		"color": Color(1.00, 0.85, 0.30),
+		"desc": "Cambias de lugar con cualquiera de tus canicas",
+	},
+	"dados": {
+		"name": "DADOS", "role": Role.TACTICO, "cost": 45,
+		"color": Color(0.95, 0.95, 0.95),
+		"desc": "Un dado dice hacia dónde y otro cuántos segundos se mueven tus canicas",
+	},
+	"petardo": {
+		"name": "PETARDO", "role": Role.OFENSIVO, "cost": 40,
+		"color": Color(1.00, 0.40, 0.15),
+		"desc": "Te vuelves bomba: al primer choque haces una mini explosión",
+	},
 }
 
 const DEFAULT_DECK := ["bombocha", "rayo", "freno"]
@@ -115,11 +145,13 @@ const _DEFAULT_MATERIAL := {
 	"fantasma": "plastico", "onda": "holografico", "dividido": "plastico", "barricada": "metal",
 	"puas": "peluche", "terremoto": "plastico", "trueque": "peluche",
 	"portalito": "metal", "traicionero": "holografico", "pinball": "plastico", "hidra": "peluche",
-	"bomba": "metal",
+	"bomba": "metal", "cambiazo": "holografico", "pintura": "peluche", "abduccion": "holografico",
+	"relevo": "metal", "dados": "plastico", "petardo": "metal",
 }
 
 ## Tazos que solo existen en el billar (en Caos se rechazan)
-const BILLIARD_ONLY := ["portalito", "traicionero", "pinball", "hidra", "bomba"]
+const BILLIARD_ONLY := ["portalito", "traicionero", "pinball", "hidra", "bomba",
+	"cambiazo", "pintura", "abduccion", "relevo", "dados", "petardo"]
 
 ## Subir de nivel: cuesta monedas y copias repetidas. Nivel máximo 10.
 const MAX_LEVEL := 10
