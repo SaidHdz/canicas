@@ -104,6 +104,8 @@ var marble_look: int = 0
 ## Modo Casual: nivel elegido, nivel más alto desbloqueado y estrellas por nivel
 var casual_level: int = 1
 var casual_unlocked: int = 1
+var rush_best: int = 0          # récord del Contrarreloj
+var reto_done_day: int = 0      # último Reto Diario ganado (aaaammdd)
 var casual_stars: Dictionary = {}
 ## Al volver de una partida Casual, el menú abre directo el mapa de niveles
 var open_casual_map: bool = false
@@ -116,26 +118,20 @@ var owned_styles: Array = []
 
 ## Frases rancias (emotes). Las "free" vienen de inicio; las demás se compran o salen en bolsas.
 const EMOTES := {
-	"ni_modo": {"text": "¡NI MODO!", "free": true},
-	"ahi_nomas": {"text": "AHÍ NOMÁS", "free": true},
-	"toma": {"text": "¡TOMA!", "free": true},
-	"se_puso_bueno": {"text": "SE PUSO BUENO", "free": true},
-	"esa_mero": {"text": "¡ESA MERO!", "free": true},
-	"la_quedada": {"text": "¿Y LA QUEDADA?", "free": true},
-	"bien_gacho": {"text": "BIEN GACHO", "free": true},
-	"que_pex": {"text": "¿QUÉ PEX?", "free": true},
-	"chiquito": {"text": "ESTOY CHIQUITO", "price": 50},
-	"canso_ganso": {"text": "¡ME CANSO GANSO!", "price": 50},
-	"no_esta_padre": {"text": "NO ESTÁ PADRE", "price": 60},
-	"actitud": {"text": "ES CUESTIÓN DE ACTITUD", "price": 60},
-	"chispoteo": {"text": "SE ME CHISPOTEÓ", "price": 70},
-	"andale_pues": {"text": "¡ÁNDALE PUES!", "price": 70},
-	"su_canica": {"text": "SEÑORA, SU CANICA", "price": 80},
-	"lo_tengo": {"text": "LO TENGO TODO CALCULADO", "price": 90},
-	"aguas": {"text": "¡AGUAS!", "price": 50},
-	"suave": {"text": "SUAVE COMO LA SEDA", "price": 80},
+	"six_seven": {"text": "Six seven 🗣️🔥", "free": true},
+	"aura": {"text": "+10,000 de aura", "free": true},
+	"cocinar": {"text": "Déjenlo cocinar", "free": true},
+	"cine": {"text": "Cine 🚬", "price": 60},
+	"skill_issue": {"text": "Skill issue", "free": true},
+	"pies": {"text": "Bro tiró con los pies 💀", "price": 70},
+	"npc": {"text": "¿Y ese tiro de NPC?", "price": 60},
+	"desinstala": {"text": "Desinstala pls", "price": 80},
+	"resbalo": {"text": "Se me resbaló el dedo", "free": true},
+	"rng": {"text": "Puro RNG bro", "price": 50},
+	"ez": {"text": "EZ", "free": true},
+	"domadito": {"text": "Domadito", "price": 90},
 }
-const DEFAULT_EMOTES := ["ni_modo", "toma", "se_puso_bueno", "la_quedada"]
+const DEFAULT_EMOTES := ["six_seven", "skill_issue", "resbalo", "ez"]
 var owned_emotes: Array = []
 var equipped_emotes: Array = []
 var last_gift_day: String = ""
@@ -173,6 +169,8 @@ func load_economy() -> void:
 	marble_look = int(cfg.get_value("settings", "marble_look", 0))
 	casual_unlocked = int(cfg.get_value("economy", "casual_unlocked", 1))
 	casual_stars = cfg.get_value("economy", "casual_stars", {})
+	rush_best = int(cfg.get_value("economy", "rush_best", 0))
+	reto_done_day = int(cfg.get_value("economy", "reto_done_day", 0))
 	for i in range(players.size()):
 		var section := "slot_%d" % i
 		var style_id := String(cfg.get_value(section, "style_id", players[i]["style_id"]))
@@ -204,6 +202,8 @@ func save_economy() -> void:
 	cfg.set_value("settings", "marble_look", marble_look)
 	cfg.set_value("economy", "casual_unlocked", casual_unlocked)
 	cfg.set_value("economy", "casual_stars", casual_stars)
+	cfg.set_value("economy", "rush_best", rush_best)
+	cfg.set_value("economy", "reto_done_day", reto_done_day)
 	for i in range(players.size()):
 		var section := "slot_%d" % i
 		cfg.set_value(section, "style_id", players[i]["style_id"])
@@ -258,7 +258,16 @@ func get_match_scene() -> String:
 			return "res://scenes/Billiard.tscn"
 		"casual":
 			return "res://scenes/Casual.tscn"
+		"rush":
+			return "res://scenes/Rush.tscn"
+		"reto":
+			return "res://scenes/Reto.tscn"
 	return "res://scenes/Main.tscn"
+
+
+static func today_key() -> int:
+	var d := Time.get_date_dict_from_system()
+	return int(d["year"]) * 10000 + int(d["month"]) * 100 + int(d["day"])
 
 
 func set_player_count(count: int) -> void:

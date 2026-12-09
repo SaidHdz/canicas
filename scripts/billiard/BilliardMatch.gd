@@ -149,6 +149,11 @@ func start_round() -> void:
 	_trap_pocket_idx = -1
 	_portal_turns = 0
 	_puas_owner = -1
+	_specials.clear()
+	_gum_stuck.clear()
+	_sniper = false
+	_smoke_armed = false
+	_clear_smoke()
 	for bp in _blocked_pockets:
 		if is_instance_valid(bp["node"]):
 			(bp["node"] as Node).queue_free()
@@ -209,6 +214,7 @@ func start_round() -> void:
 	_update_hud()
 	_build_trays()
 	_toss_in(balls.duplicate(), "EMPIEZA %s" % _name(current))
+	_spawn_random_specials()
 
 
 func _spawn_marble(xz: Vector2, col: Color, col2: Color, style: String) -> Marble:
@@ -241,6 +247,8 @@ func _name(p: int) -> String:
 
 
 func _begin_turn() -> void:
+	_tick_blink()
+	_maybe_smoke()
 	state = State.AIMING
 	_tazo_used = false
 	_used_tazo_id = ""
@@ -471,12 +479,23 @@ func _update_guide(s: Marble, d: Vector2, strength: float) -> void:
 	var cur := o
 	var dir := d
 	var reach := lerpf(10.0, 40.0, strength)
-	while reach > 0.0 and bounces <= 1:
+	var max_b := 1
+	if _sniper:
+		reach = 140.0
+		max_b = 3
+	var blind := _smoke_on and current == _smoke_for
+	if blind:
+		# a ciegas: la guía apenas asoma
+		reach = minf(reach, 4.0)
+		max_b = 0
+	while reach > 0.0 and bounces <= max_b:
 		var h := _cast(cur, dir, s, reach)
 		var t: float = h["t"]
 		var end := cur + dir * t
 		segs.append([_scr(cur), _scr(end)])
 		reach -= t
+		if h["kind"] == "ball" and blind:
+			break
 		if h["kind"] == "ball":
 			ghost = end
 			var bc := Vector2((h["ball"] as Marble).global_position.x, (h["ball"] as Marble).global_position.z)
@@ -653,6 +672,7 @@ func _physics_process(delta: float) -> void:
 			b.linear_velocity = va
 			juice.spawn_callout(hud, camera.unproject_position(pa + Vector3(0, 1.2, 0)), "¡TRUEQUE!", TazoDB.get_color("trueque"))
 	_tick_surfaces_and_portals(delta)
+	_tick_extras(delta)
 	_tick_paint()
 	_tick_dice(delta)
 	# Final rápido: la canica corre mucho pero se planta en seco al final
@@ -732,6 +752,11 @@ func _table_marbles() -> Array[Marble]:
 func _on_marble_impact(m: Marble, other: Node, contact_pos: Vector3, speed: float) -> void:
 	if state != State.MOVING:
 		return
+	if other is Marble:
+		if _specials.has(m.get_instance_id()):
+			_special_hit(m, other as Marble, speed)
+		elif _specials.has((other as Marble).get_instance_id()):
+			_special_hit(other as Marble, m, speed)
 	var s := shooters[current]
 	if (m == s or other == s) and other is Marble:
 		var tgt: Marble = (other as Marble) if m == s else m
@@ -814,6 +839,9 @@ func _pocket(m: Marble, pk: Vector2) -> void:
 	else:
 		var o := int(ball_owner.get(m.get_instance_id(), 0))
 		entry = {"kind": "gold" if o == -1 else "ball", "owner": o}
+		if _specials.has(m.get_instance_id()):
+			entry = {"kind": "special", "owner": -3, "type": String(_specials[m.get_instance_id()]["type"])}
+			_drop_special(m)
 		balls.erase(m)
 		if slow:
 			_rim_spin(m, pk, spin_from)
@@ -849,6 +877,9 @@ func _pocket_fx(m: Marble, pk: Vector2, entry: Dictionary) -> void:
 	if entry["kind"] == "gold":
 		txt = "¡DORADA!"
 		col = GOLD_COLOR
+	elif entry["kind"] == "special":
+		txt = "¡BOMBA AL HOYO! +50" if String(entry["type"]) == "bomba" else "¡FUERA %s!" % String(SPECIAL_NAMES.get(String(entry["type"]), "")).to_upper()
+		col = UiKit.PURPLE
 	elif entry["kind"] == "shooter":
 		txt = "¡TIRADORA!"
 		col = UiKit.CORAL
@@ -915,7 +946,7 @@ func _resolve_shot() -> void:
 			elif String(e["kind"]) == "gold":
 				gold_fell = true
 		if gold_fell:
-			_finish(p)
+			_gold_result(p, false)
 			return
 		_maybe_spawn_gold()
 		state = State.AIMING
@@ -944,6 +975,10 @@ func _resolve_shot() -> void:
 					rival_shooter_in = true
 			"gold":
 				gold_in = true
+			"special":
+				if String(e["type"]) == "bomba":
+					shooters[p].add_adrenaline(50)
+					_fly_adrenaline(shooters[p], 50)
 	_ai_react(p, own_in, rival_in, own_shooter_in)
 	# Púas: las canicas protegidas que el rival metió regresan a la mesa (y no cuentan)
 	if _puas_owner == q and rival_in > 0:
@@ -965,7 +1000,7 @@ func _resolve_shot() -> void:
 		_fly_adrenaline(shooters[p], adr)
 
 	if gold_in:
-		_finish(q if own_shooter_in else p)
+		_gold_result(p, own_shooter_in)
 		return
 
 	if rival_shooter_in:
@@ -1010,6 +1045,18 @@ func _own_left(p: int) -> int:
 	return n
 
 
+## La dorada solo gana si ya metiste TODAS las tuyas; si la metes antes, pierdes al instante.
+func _gold_result(p: int, shooter_in: bool) -> void:
+	if shooter_in:
+		_flash_status("¡TE METISTE CON LA DORADA! PIERDES", UiKit.CORAL)
+		_finish(1 - p)
+	elif _own_left(p) > 0:
+		_flash_status("¡DORADA ANTES DE TIEMPO! PIERDE %s" % _name(p), UiKit.CORAL)
+		_finish(1 - p)
+	else:
+		_finish(p)
+
+
 func _maybe_spawn_gold() -> void:
 	if gold != null:
 		return
@@ -1022,7 +1069,7 @@ func _maybe_spawn_gold() -> void:
 	ball_owner[gold.get_instance_id()] = -1
 	gold.visual.scale = Vector3.ONE * 0.05
 	gold.create_tween().tween_property(gold.visual, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_flash_status("¡CANICA DORADA! QUIEN LA META GANA", GOLD_COLOR)
+	_flash_status("¡DORADA! GANA QUIEN LA META SIN CANICAS PROPIAS", GOLD_COLOR)
 	juice.haptic(40)
 
 
@@ -1047,6 +1094,12 @@ func _spot_ok(c: Vector2, hw: float, hl: float, ignore: Marble = null) -> bool:
 	for ob in _round_obs:
 		if c.distance_to(ob["c"]) < float(ob["r"]) + R + 0.3:
 			return false
+	for bp in _blocker_polys:
+		if Geometry2D.is_point_in_polygon(c, bp):
+			return false
+		for i in range(bp.size()):
+			if Geometry2D.get_closest_point_to_segment(c, bp[i], bp[(i + 1) % bp.size()]).distance_to(c) < R + 0.3:
+				return false
 	for pk in pockets:
 		if c.distance_to(pk) < POCKET_R + 1.0:
 			return false
@@ -1119,12 +1172,16 @@ func _ai_best_plan() -> Dictionary:
 		if not is_instance_valid(b) or b.is_eliminated:
 			continue
 		var o := int(ball_owner.get(b.get_instance_id(), -2))
-		if o == p or o == -1:
+		# la dorada solo le sirve si ya no le quedan canicas propias
+		if o == p or (o == -1 and _own_left(p) == 0):
 			targets.append(b)
 	var cands: Array[Dictionary] = []
 	for b in targets:
 		var bp := Vector2(b.global_position.x, b.global_position.z)
-		for pk in pockets:
+		for pki in range(pockets.size()):
+			if _pocket_blocked(pki):
+				continue
+			var pk := pockets[pki]
 			var to_pk := pk - bp
 			var d2 := to_pk.length()
 			var dir_bp := to_pk / maxf(d2, 0.001)
@@ -1356,9 +1413,22 @@ func _activate_tazo(m: Marble, id: String) -> bool:
 		if not m.is_bot:
 			floating_hud._on_tazo_denied(-1, "NO CABE OTRO HOYO")
 		return false
+	if id == "hoyo_portatil" and (pockets.size() >= 6 or _center_free_spot().x > 900.0 or _trap_pocket_idx >= 0):
+		if not m.is_bot:
+			floating_hud._on_tazo_denied(-1, "NO CABE OTRO HOYO")
+		return false
 	if not m.activate_tazo(id):
 		return false
 	match id:
+		"hoyo_portatil":
+			_drop_portable_hole()
+		"humo":
+			_smoke_for = 1 - current
+			_smoke_armed = true
+		"chiras_pelas":
+			_chiras_pelas()
+		"francotirador":
+			_sniper = true
 		"barricada":
 			var pi := _best_pocket_to_block(current)
 			var node := arena.spawn_barricade(pockets[pi])
@@ -1419,6 +1489,8 @@ func _activate_tazo(m: Marble, id: String) -> bool:
 
 
 func _pocket_blocked(pi: int) -> bool:
+	if pi == _blink_idx and _blink_closed:
+		return true
 	for bp in _blocked_pockets:
 		if int(bp["idx"]) == pi:
 			return true
@@ -1489,6 +1561,10 @@ func _spawn_clone(s: Marble, dir: Vector3, speed: float) -> void:
 func _end_shot_effects(p: int) -> void:
 	var s := shooters[p]
 	_petardo_armed = false
+	_sniper = false
+	_gum_stuck.clear()
+	if _smoke_on and _smoke_for == p:
+		_clear_smoke()
 	_clear_paint()
 	_pinball = false
 	_hidra_armed = false
@@ -1528,7 +1604,7 @@ func _ai_maybe_use_tazo() -> void:
 	var opts: Array[String] = []
 	for id in s.deck:
 		var sid := String(id)
-		if sid in ["freno", "trueque", "dados"]:
+		if sid in ["freno", "trueque", "dados", "francotirador"]:
 			continue
 		if s.can_afford_tazo(sid) and s.is_tazo_usable(sid):
 			opts.append(sid)
@@ -1799,6 +1875,11 @@ func _on_prop_hit(m: Marble, body: Node3D, contact_pos: Vector3, speed: float) -
 			juice.spawn_impact_vfx(contact_pos, 0.6, Color(0.62, 0.36, 1.0), false)
 			if state == State.MOVING:
 				shooters[current].add_adrenaline(3)
+		"kicker":
+			m.linear_velocity = (m.linear_velocity * 1.55 + m.linear_velocity.normalized() * 6.0).limit_length(44.0)
+			juice.play_bumper_sfx(1.0)
+			juice.spawn_impact_vfx(contact_pos, 0.8, UiKit.YELLOW, false)
+			juice.haptic(20)
 		"bumper":
 			m.linear_velocity = (m.linear_velocity * (1.45 if _pinball else 1.12)).limit_length(40.0)
 			juice.play_bumper_sfx(clampf(speed / 18.0, 0.3, 1.0))
@@ -2005,9 +2086,14 @@ func _fly_to_tray(pk: Vector2, entry: Dictionary) -> void:
 	var o := int(entry["owner"])
 	if o < 0 or o >= _trays.size() or not is_instance_valid(_trays[o]):
 		return
-	var dot := TrayDot.new()
+	var dot: TrayDot = _dot_pool.pop_back() if not _dot_pool.is_empty() else null
+	if dot == null or not is_instance_valid(dot):
+		dot = TrayDot.new()
+		hud.add_child(dot)
 	dot.color = shooters[o].marble_color
-	hud.add_child(dot)
+	dot.queue_redraw()
+	dot.visible = true
+	dot.scale = Vector2.ONE
 	var from := camera.unproject_position(Vector3(pk.x, 0.3, pk.y))
 	dot.position = from - Vector2(12, 12)
 	var to := _bottle_mouth(o) - Vector2(12, 12)
@@ -2019,7 +2105,8 @@ func _fly_to_tray(pk: Vector2, entry: Dictionary) -> void:
 	tw.tween_callback(func() -> void:
 		if o < _bottles.size() and is_instance_valid(_bottles[o]):
 			_bottles[o].add_marble(col)
-		dot.queue_free())
+		dot.visible = false
+		_dot_pool.append(dot))
 
 
 func _pending_count(o: int) -> int:
@@ -2028,6 +2115,9 @@ func _pending_count(o: int) -> int:
 		if String(e["kind"]) == "ball" and int(e["owner"]) == o:
 			n += 1
 	return n
+
+
+var _dot_pool: Array[TrayDot] = []
 
 
 class TrayDot extends Control:
@@ -2045,54 +2135,80 @@ class TrayDot extends Control:
 func _spawn_star(world_pos: Vector3, inten: float) -> void:
 	if inten < 0.25:
 		return
-	var st := ImpactStar.new()
-	st.power = inten
-	hud.add_child(st)
-	st.position = camera.unproject_position(world_pos + Vector3(0, 0.4, 0))
+	_star_layer().add(camera.unproject_position(world_pos + Vector3(0, 0.4, 0)), inten)
 
 
-class ImpactStar extends Node2D:
-	var power := 0.5
-	var _t := 0.0
-	var _rays: Array = []
+var _stars_node: StarLayer = null
+
+
+## Todas las estrellas de impacto se dibujan en UN solo nodo (sin crear/borrar nodos por choque).
+func _star_layer() -> StarLayer:
+	if _stars_node == null or not is_instance_valid(_stars_node):
+		_stars_node = StarLayer.new()
+		hud.add_child(_stars_node)
+	return _stars_node
+
+
+class StarLayer extends Node2D:
 	const LIFE := 0.22
+	const MAX := 24
+	var _list: Array = []     # [pos, power, t, rays]
 
-	func _ready() -> void:
+	func add(p: Vector2, power: float) -> void:
+		if _list.size() >= MAX:
+			_list.pop_front()
 		var n := 7 + int(power * 4)
 		var off := randf() * TAU
+		var rays := PackedFloat32Array()
 		for i in range(n):
-			_rays.append([off + TAU * float(i) / float(n) + randf_range(-0.2, 0.2), randf_range(0.6, 1.0)])
+			rays.append(off + TAU * float(i) / float(n) + randf_range(-0.2, 0.2))
+			rays.append(randf_range(0.6, 1.0))
+		_list.append([p, power, 0.0, rays])
+		set_process(true)
 
 	func _process(delta: float) -> void:
 		# Tiempo real: la estrella se ve completa aunque haya hit-stop
-		_t += delta / maxf(Engine.time_scale, 0.05)
-		if _t >= LIFE:
-			queue_free()
-			return
+		var dt := delta / maxf(Engine.time_scale, 0.05)
+		for k in range(_list.size() - 1, -1, -1):
+			_list[k][2] = float(_list[k][2]) + dt
+			if float(_list[k][2]) >= LIFE:
+				_list.remove_at(k)
 		queue_redraw()
+		if _list.is_empty():
+			set_process(false)
 
 	func _draw() -> void:
-		var k := _t / LIFE
-		var reach := lerpf(18.0, 60.0 + 40.0 * power, sqrt(k))
-		var inner := lerpf(6.0, reach * 0.75, k)
-		var w := lerpf(5.0, 1.0, k)
-		for r in _rays:
-			var d := Vector2.from_angle(float(r[0]))
-			draw_line(d * inner, d * reach * float(r[1]), Color(1, 1, 1, 1.0 - k * 0.6), w, true)
-		if k < 0.35:
-			draw_circle(Vector2.ZERO, lerpf(14.0, 4.0, k / 0.35) * (0.6 + power), Color(1, 1, 1, 0.9))
+		for st in _list:
+			var c: Vector2 = st[0]
+			var power: float = st[1]
+			var k := float(st[2]) / LIFE
+			var rays: PackedFloat32Array = st[3]
+			var reach := lerpf(18.0, 60.0 + 40.0 * power, sqrt(k))
+			var inner := lerpf(6.0, reach * 0.75, k)
+			var w := lerpf(5.0, 1.0, k)
+			for r in range(0, rays.size(), 2):
+				var d := Vector2.from_angle(rays[r])
+				draw_line(c + d * inner, c + d * reach * rays[r + 1], Color(1, 1, 1, 1.0 - k * 0.6), w, true)
+			if k < 0.35:
+				draw_circle(c, lerpf(14.0, 4.0, k / 0.35) * (0.6 + power), Color(1, 1, 1, 0.9))
 
 
 # ------------------------------------------------------------------ Mesas con forma
 
 ## Formas de mesa para experimentar. En 1v1 se elige al azar (con peso al rectángulo).
-const SHAPES := ["rect", "ovalo", "estadio", "hexagono", "cacahuate", "cruz", "octagono", "redondo", "cuadrado"]
+const SHAPES := ["rect", "ovalo", "estadio", "hexagono", "cacahuate", "cruz", "octagono", "redondo", "cuadrado",
+	"dona", "reloj", "pinball", "islas"]
 const SHAPES_IN_1V1 := true
 var table_shape := "rect"
 var _table_poly: PackedVector2Array = PackedVector2Array()
 
 
+var force_shape := ""   # pruebas: fuerza una forma de mesa
+
+
 func _pick_shape() -> String:
+	if force_shape != "":
+		return force_shape
 	if not SHAPES_IN_1V1 or randf() < 0.3:
 		return "rect"
 	return SHAPES[randi_range(1, SHAPES.size() - 1)]
@@ -2108,7 +2224,40 @@ func _build_table(kind: String) -> void:
 	var pk_raw: Array = []
 	_center_obstacle_r = 0.0
 	_round_obs.clear()
+	_clear_table_extras()
 	match kind:
+		"dona":
+			# Isla grande al centro: hay que rodearla con rebotes
+			for i in range(44):
+				var a := TAU * float(i) / 44.0
+				poly.append(Vector2(cos(a) * W, sin(a) * H))
+			for deg in [45.0, 135.0, 225.0, 315.0, 90.0, 270.0]:
+				var a2 := deg_to_rad(deg)
+				pk_raw.append(Vector2(cos(a2) * W, sin(a2) * H))
+			_center_obstacle_r = 3.0
+		"reloj":
+			# Reloj de arena: dos salas anchas y un pasillo angosto en medio
+			var wz := 3.6
+			var cz2 := 2.4
+			poly = [Vector2(-W, -H), Vector2(W, -H), Vector2(W, -H * 0.38), Vector2(wz, -cz2), Vector2(wz, cz2),
+				Vector2(W, H * 0.38), Vector2(W, H), Vector2(-W, H), Vector2(-W, H * 0.38), Vector2(-wz, cz2),
+				Vector2(-wz, -cz2), Vector2(-W, -H * 0.38)]
+			pk_raw = [Vector2(-W, -H), Vector2(W, -H), Vector2(W, H), Vector2(-W, H), Vector2(wz, 0), Vector2(-wz, 0)]
+		"pinball":
+			# Cancha de pinball: arriba curva y dos "resorteras" abajo que rebotan durísimo
+			# la curva queda lejos del jugador (arriba en pantalla) y las resorteras cerca
+			var cz3 := H - W
+			poly = [Vector2(W, H), Vector2(-W, H)]
+			for i in range(23):
+				var a := PI + PI * float(i) / 22.0
+				poly.append(Vector2(cos(a) * W, -cz3 + sin(a) * W))
+			pk_raw = [Vector2(-W, H), Vector2(W, H), Vector2(W, H * 0.05), Vector2(-W, H * 0.05), Vector2(0, -H)]
+		"islas":
+			# Dos islas separadas por una barda; solo se pasa por los portales de las orillas
+			poly = [Vector2(-W, -H), Vector2(W, -H), Vector2(W, H), Vector2(-W, H)]
+			pk_raw = poly.duplicate()
+			pk_raw.append(Vector2(0, 2.6))
+			pk_raw.append(Vector2(0, -2.6))
 		"redondo":
 			# Mesa redonda con un tapón al centro (las canicas arrancan en anillo alrededor)
 			var rr := minf(W, H)
@@ -2183,7 +2332,10 @@ func _build_table(kind: String) -> void:
 	else:
 		for q in pk_raw:
 			var v: Vector2 = q
-			pockets.append(v - v.normalized() * 0.95)
+			if kind == "islas" and absf(v.x) < 0.1:
+				pockets.append(v)
+			else:
+				pockets.append(v - v.normalized() * 0.95)
 		_table_poly = PackedVector2Array(poly)
 	arena.setup_billiard_table(pockets, POCKET_R)
 	arena.set_table_shape(poly if table_shape != "rect" else [])
@@ -2200,10 +2352,12 @@ func _build_table(kind: String) -> void:
 		_set_rect_walls()
 	else:
 		_set_poly_walls(poly)
-	_frame_camera(poly)
+	_build_table_extras(poly)
+	_frame_camera(poly if table_shape != "islas" else [])
 	# Casas de las tiradoras: sobre el eje largo, a 3.5 de la banda
-	var up: float = _cast(Vector2.ZERO, Vector2(0, 1), null)["t"]
-	var dn: float = _cast(Vector2.ZERO, Vector2(0, -1), null)["t"]
+	var from_y := 1.0 if table_shape == "islas" else 0.0
+	var up: float = float(_cast(Vector2(0, from_y), Vector2(0, 1), null)["t"]) + from_y
+	var dn: float = float(_cast(Vector2(0, -from_y), Vector2(0, -1), null)["t"]) + from_y
 	_home = [Vector2(0.0, up - 3.5), Vector2(0.0, -(dn - 3.5))]
 
 
@@ -2227,6 +2381,18 @@ var balls_per_player: int = 5
 func _rack_spots(total: int) -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	var sp := 2.0 * R + 0.16
+	if table_shape == "islas":
+		# media carga en cada isla
+		var half := total / 2
+		table_shape = "rect"
+		var a := _rack_spots(half)
+		var b := _rack_spots(total - half)
+		table_shape = "islas"
+		for v in a:
+			out.append(v + Vector2(0, 7.0))
+		for v in b:
+			out.append(v + Vector2(0, -7.0))
+		return out
 	if _center_obstacle_r > 0.0:
 		var ring_r := _center_obstacle_r + R + 1.1
 		for i in range(total):
@@ -2668,9 +2834,12 @@ func _fly_adrenaline(s: Marble, amount: int) -> void:
 ## Número jugoso: brinca con rebote, se bambolea, flota tantito y vuela en curva a su destino.
 func _float_number(from: Vector2, text: String, col: Color, size_px: int, to: Vector2, on_land: Callable) -> void:
 	_fly_count += 1
-	var n := FloatNum.new()
+	var n: FloatNum = _float_pool.pop_back() if not _float_pool.is_empty() else null
+	if n == null or not is_instance_valid(n):
+		n = FloatNum.new()
+		hud.add_child(n)
 	n.setup(text, col, size_px)
-	hud.add_child(n)
+	n.visible = true
 	n.position = from
 	n.scale = Vector2.ZERO
 	n.rotation = randf_range(-0.35, 0.35)
@@ -2689,23 +2858,26 @@ func _float_number(from: Vector2, text: String, col: Color, size_px: int, to: Ve
 	tw.tween_callback(func() -> void:
 		_fly_count -= 1
 		_spawn_star_screen(to)
-		n.queue_free()
+		n.visible = false
+		_float_pool.append(n)
 		if on_land.is_valid():
 			on_land.call())
 
 
 func _spawn_star_screen(p: Vector2) -> void:
-	var st := ImpactStar.new()
-	st.power = 0.35
-	hud.add_child(st)
-	st.position = p
+	_star_layer().add(p, 0.35)
+
+
+var _float_pool: Array[FloatNum] = []
 
 
 class FloatNum extends Node2D:
 	var _lbl: Label
 
 	func setup(text: String, col: Color, size_px: int) -> void:
-		_lbl = Label.new()
+		if _lbl == null:
+			_lbl = Label.new()
+			add_child(_lbl)
 		_lbl.text = text
 		_lbl.add_theme_font_override("font", UiKit.FONT)
 		_lbl.add_theme_font_size_override("font_size", size_px)
@@ -2714,7 +2886,6 @@ class FloatNum extends Node2D:
 		_lbl.add_theme_constant_override("outline_size", int(size_px * 0.22))
 		_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45))
 		_lbl.add_theme_constant_override("shadow_offset_y", 5)
-		add_child(_lbl)
 		_lbl.reset_size()
 		_lbl.position = -_lbl.size * 0.5
 
@@ -2846,8 +3017,9 @@ var _emote_btn: Button
 var _emote_menu: Control
 var _emote_cd := 0
 var _ai_emote_cd := 0
-const AI_HAPPY := ["toma", "esa_mero", "se_puso_bueno", "lo_tengo", "suave", "andale_pues", "canso_ganso"]
-const AI_SAD := ["ni_modo", "bien_gacho", "chispoteo", "no_esta_padre", "que_pex", "chiquito", "actitud"]
+const AI_HAPPY := ["six_seven", "aura", "cocinar", "cine", "ez", "domadito"]
+const AI_MOCK := ["skill_issue", "pies", "npc", "desinstala"]
+const AI_SAD := ["resbalo", "rng"]
 
 
 func _build_emote_button() -> void:
@@ -2938,7 +3110,7 @@ func _ai_react(p: int, own_in: int, rival_in: int, shooter_in: bool) -> void:
 		if own_in >= 2 and randf() < 0.5:
 			pool = AI_SAD
 		elif (shooter_in or rival_in > 0) and randf() < 0.5:
-			pool = AI_HAPPY
+			pool = AI_MOCK
 	if pool.is_empty():
 		return
 	_ai_emote_cd = Time.get_ticks_msec() + 7000
@@ -2972,3 +3144,664 @@ func _bottle_world(o: int) -> Vector3:
 	if hit == null:
 		return Vector3(0, 3, 0)
 	return hit as Vector3
+
+
+# ------------------------------------------------------------------ Mesas nuevas y piso con trucos
+
+const ZONE_ICE := 0
+const ZONE_OIL := 1
+const ZONE_BELT := 2
+const BLINK_TURNS := 2
+var _table_nodes: Array[Node] = []
+var _blocker_polys: Array[PackedVector2Array] = []
+var _zones: Array[Dictionary] = []          # {kind, c, half, ang}
+var _table_portals: Array = []               # [[a, b], ...]
+var _blink_idx: int = -1
+var _blink_closed: bool = false
+var _blink_left: int = 0
+var _blink_label: Label3D = null
+
+
+## ¿Esta mesa puede traer hielo/aceite/bandas y hoyos que parpadean? (los modos lo cambian)
+func _gimmicks_allowed() -> bool:
+	return true
+
+
+func _clear_table_extras() -> void:
+	for n in _table_nodes:
+		if is_instance_valid(n):
+			n.queue_free()
+	_table_nodes.clear()
+	_blocker_polys.clear()
+	_zones.clear()
+	_table_portals.clear()
+	_blink_idx = -1
+	_blink_closed = false
+	_blink_label = null
+	arena.clear_floor_zones()
+	arena.clear_pocket_lids()
+
+
+func _build_table_extras(_poly: Array) -> void:
+	match table_shape:
+		"islas":
+			_build_islas()
+		"pinball":
+			_build_pinball()
+	if not _gimmicks_allowed():
+		return
+	if randf() < 0.45:
+		var kinds := [ZONE_ICE, ZONE_OIL, ZONE_BELT]
+		kinds.shuffle()
+		var n := 1 if randf() < 0.6 else 2
+		for i in range(n):
+			_place_zone(int(kinds[i]))
+	if pockets.size() >= 4 and randf() < 0.3:
+		_setup_blink(randi() % pockets.size())
+
+
+func _place_zone(kind: int) -> void:
+	var hw := arena.half_width
+	var hl := arena.half_length
+	for attempt in range(30):
+		var sz := Vector2(5.4, 1.9) if kind == ZONE_BELT else Vector2(randf_range(3.6, 5.6), randf_range(2.2, 3.2))
+		var c := Vector2(randf_range(-hw * 0.55, hw * 0.55), randf_range(-hl * 0.62, hl * 0.62))
+		if c.length() < 4.8:
+			continue
+		var ang := [0.0, PI * 0.5, PI * 0.25, -PI * 0.25].pick_random() as float
+		if kind == ZONE_BELT:
+			# o te jala a un hoyo o te avienta a la pared
+			var best := pockets[0]
+			for pk in pockets:
+				if pk.distance_to(c) < best.distance_to(c):
+					best = pk
+			ang = (best - c).angle() if randf() < 0.6 else (0.0 if c.x > 0.0 else PI)
+		var ok := true
+		for z in _zones:
+			if (z["c"] as Vector2).distance_to(c) < 5.5:
+				ok = false
+		for pk in pockets:
+			if pk.distance_to(c) < POCKET_R + 3.2:
+				ok = false
+		if not ok:
+			continue
+		var half := sz * 0.5
+		for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var wpt := c + (half * (corner as Vector2)).rotated(ang)
+			if not _inside_table(wpt, 0.4):
+				ok = false
+			for bp in _blocker_polys:
+				if Geometry2D.is_point_in_polygon(wpt, bp):
+					ok = false
+		if not ok:
+			continue
+		arena.add_floor_zone(kind, c, sz, ang)
+		_zones.append({"kind": kind, "c": c, "half": half, "ang": ang})
+		return
+
+
+func _setup_blink(i: int) -> void:
+	_blink_idx = i
+	_blink_closed = false
+	_blink_left = BLINK_TURNS + 1
+	var pk := pockets[i]
+	var lb := Label3D.new()
+	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lb.no_depth_test = true
+	lb.font = UiKit.FONT
+	lb.font_size = 64
+	lb.pixel_size = 0.016
+	lb.outline_size = 18
+	lb.outline_modulate = UiBox.INK
+	add_child(lb)
+	lb.global_position = Vector3(pk.x, 0.6, pk.y) + Vector3(-pk.x, 0, -pk.y).normalized() * (POCKET_R + 1.1)
+	_blink_label = lb
+	_table_nodes.append(lb)
+	_refresh_blink_label()
+
+
+func _tick_blink() -> void:
+	if _blink_idx < 0 or _blink_idx >= pockets.size():
+		return
+	_blink_left -= 1
+	if _blink_left <= 0:
+		_blink_closed = not _blink_closed
+		_blink_left = BLINK_TURNS
+		var idx := _blink_idx
+		var from := 0.0 if _blink_closed else 1.0
+		var tw := create_tween()
+		tw.tween_method(func(v: float) -> void: arena.set_pocket_lid(idx, v), from, 1.0 - from, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		var pk := pockets[idx]
+		juice.spawn_callout(hud, camera.unproject_position(Vector3(pk.x, 1.0, pk.y)), "¡HOYO CERRADO!" if _blink_closed else "¡HOYO ABIERTO!", UiKit.CORAL if _blink_closed else UiKit.GREEN)
+		juice.play_rock_sfx(0.5)
+	_refresh_blink_label()
+
+
+func _refresh_blink_label() -> void:
+	if _blink_label == null or not is_instance_valid(_blink_label):
+		return
+	_blink_label.text = ("ABRE EN %d" if _blink_closed else "CIERRA EN %d") % _blink_left
+	_blink_label.modulate = UiKit.CORAL if _blink_closed else UiKit.GREEN
+
+
+## Dos islas separadas por una barda; se pasa de una a otra por los portales de las orillas.
+func _build_islas() -> void:
+	var hw := arena.half_width - 0.15
+	var thick := 0.8
+	var body := StaticBody3D.new()
+	body.collision_layer = arena.collision_layer
+	body.collision_mask = 0
+	var pm := PhysicsMaterial.new()
+	pm.bounce = 0.88
+	pm.friction = 0.02
+	body.physics_material_override = pm
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(hw * 2.0 + 0.6, 3.0, thick)
+	cs.shape = box
+	cs.position = Vector3(0, 0.8, 0)
+	body.add_child(cs)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(hw * 2.0, 1.2, thick)
+	mi.mesh = bm
+	mi.position = Vector3(0, 0.45, 0)
+	mi.material_override = arena.make_prop_material(Color(0.80, 0.70, 0.55))
+	body.add_child(mi)
+	add_child(body)
+	_table_nodes.append(body)
+	var t2 := thick * 0.5
+	_blocker_polys.append(PackedVector2Array([Vector2(-hw, -t2), Vector2(hw, -t2), Vector2(hw, t2), Vector2(-hw, t2)]))
+	_wall_segs.append([Vector2(-hw, t2), Vector2(hw, t2), Vector2(0, 1)])
+	_wall_segs.append([Vector2(-hw, -t2), Vector2(hw, -t2), Vector2(0, -1)])
+	var cols := [Color(0.62, 0.36, 1.0), Color(1.0, 0.55, 0.15)]
+	for k in range(2):
+		var x := (hw - 1.7) * (-1.0 if k == 0 else 1.0)
+		var a := Vector2(x, 3.4)
+		var b := Vector2(x, -3.4)
+		_table_portals.append([a, b])
+		_table_nodes.append(_spawn_portal_visual(a, cols[k]))
+		_table_nodes.append(_spawn_portal_visual(b, cols[k]))
+
+
+## Pinball: dos resorteras triangulares abajo que rebotan durísimo.
+func _build_pinball() -> void:
+	var W := arena.half_width - 0.15
+	var H := arena.half_length - 0.15
+	for sx in [-1.0, 1.0]:
+		var c := Vector2(sx * W * 0.52, H * 0.5)
+		var tri := PackedVector2Array([c + Vector2(sx * 1.1, 1.7), c + Vector2(sx * 1.1, -1.7), c + Vector2(-sx * 1.1, 1.7)])
+		_spawn_kicker(tri)
+
+
+func _spawn_kicker(tri: PackedVector2Array) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = arena.collision_layer
+	body.collision_mask = 0
+	body.set_meta("obstacle_type", "kicker")
+	var pm := PhysicsMaterial.new()
+	pm.bounce = 1.0
+	pm.friction = 0.0
+	body.physics_material_override = pm
+	var cs := CollisionShape3D.new()
+	var shp := ConvexPolygonShape3D.new()
+	var pts := PackedVector3Array()
+	for v in tri:
+		pts.append(Vector3(v.x, -0.2, v.y))
+		pts.append(Vector3(v.x, 1.4, v.y))
+	shp.points = pts
+	cs.shape = shp
+	body.add_child(cs)
+	# prisma visible
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hgt := 0.7
+	var ctr := (tri[0] + tri[1] + tri[2]) / 3.0
+	for i in range(3):
+		var a := tri[i]
+		var b := tri[(i + 1) % 3]
+		var quad := [Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y), Vector3(b.x, hgt, b.y), Vector3(a.x, 0, a.y), Vector3(b.x, hgt, b.y), Vector3(a.x, hgt, a.y)]
+		var n := Vector2(-(b - a).y, (b - a).x).normalized()
+		if n.dot((a + b) * 0.5 - ctr) < 0.0:
+			quad.reverse()
+		for v in quad:
+			st.add_vertex(v)
+		quad.reverse()
+		for v in quad:
+			st.add_vertex(v)
+	var top := [Vector3(tri[0].x, hgt, tri[0].y), Vector3(tri[1].x, hgt, tri[1].y), Vector3(tri[2].x, hgt, tri[2].y)]
+	if (tri[1] - tri[0]).cross(tri[2] - tri[0]) > 0.0:
+		top.reverse()
+	for v in top:
+		st.add_vertex(v)
+	top.reverse()
+	for v in top:
+		st.add_vertex(v)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	# mismo look que los bloques de la banda (bajitas, color crema y con trama de tinta)
+	var mat := ShaderMaterial.new()
+	mat.shader = Arena.RAIL_BLOCK_SHADER
+	mat.set_shader_parameter("tint_color", Color(0.94, 0.86, 0.74))
+	mi.material_override = mat
+	body.add_child(mi)
+	add_child(body)
+	_table_nodes.append(body)
+	_blocker_polys.append(tri)
+	for i in range(3):
+		var a := tri[i]
+		var b := tri[(i + 1) % 3]
+		var n := Vector2(-(b - a).y, (b - a).x).normalized()
+		if n.dot((a + b) * 0.5 - ctr) < 0.0:
+			n = -n
+		_wall_segs.append([a, b, n])
+
+
+## Hielo, aceite, bandas, portales de mesa, imanes y chicle (cada cuadro de física).
+func _tick_extras(delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	for m in _table_marbles():
+		if m.freeze:
+			continue
+		var xz := Vector2(m.global_position.x, m.global_position.z)
+		var v := m.linear_velocity
+		var spd := v.length()
+		for z in _zones:
+			var l := (xz - (z["c"] as Vector2)).rotated(-float(z["ang"]))
+			var half: Vector2 = z["half"]
+			if absf(l.x) > half.x or absf(l.y) > half.y:
+				continue
+			match int(z["kind"]):
+				ZONE_ICE:
+					if spd > 0.3:
+						m.linear_velocity += v / spd * (Marble.ROLLING_DECEL * 0.85 * delta)
+				ZONE_OIL:
+					if spd > 0.2:
+						m.linear_velocity += v / spd * (Marble.ROLLING_DECEL * delta) + v * (0.3 * delta)
+				ZONE_BELT:
+					if spd > 0.5:
+						var dir := Vector2.from_angle(float(z["ang"]))
+						m.linear_velocity = (m.linear_velocity + Vector3(dir.x, 0, dir.y) * (17.0 * delta)).limit_length(30.0)
+		if not _table_portals.is_empty() and now >= int(_portal_cd.get(m.get_instance_id(), 0)):
+			for pair in _table_portals:
+				for i in range(2):
+					var pin: Vector2 = pair[i]
+					if xz.distance_to(pin) < 0.75:
+						var out: Vector2 = pair[1 - i]
+						var push := Vector2(v.x, v.z).normalized() * 1.0 if spd > 0.1 else Vector2.ZERO
+						m.global_position = Vector3(out.x + push.x, m.global_position.y, out.y + push.y)
+						_portal_cd[m.get_instance_id()] = now + 700
+						juice.spawn_impact_vfx(Vector3(out.x, 0.3, out.y), 0.6, Color(0.62, 0.36, 1.0), false)
+						juice.play_bounce_sfx(0.5, 1.6, -3.0)
+						break
+	_tick_specials(delta)
+
+
+# ------------------------------------------------------------------ Canicas especiales
+
+const SPECIAL_NAMES := {"bomba": "bola bomba", "chicle": "bola chicle", "pinata": "piñata", "iman": "bola imán"}
+var _specials: Dictionary = {}     # instance_id -> {type, m, hits, cd, label, ring}
+var _gum_stuck: Dictionary = {}    # Marble -> chicle
+
+
+func _specials_allowed() -> bool:
+	return true
+
+
+func _spawn_random_specials() -> void:
+	if not _specials_allowed():
+		return
+	var r := randf()
+	var n := 0
+	if r < 0.38:
+		n = 1
+	elif r < 0.52:
+		n = 2
+	var types := ["bomba", "chicle", "pinata", "iman"]
+	types.shuffle()
+	for i in range(n):
+		var c := _special_spot()
+		if c.x > 900.0:
+			return
+		_spawn_special(String(types[i]), c)
+
+
+func _special_spot() -> Vector2:
+	var hw := arena.half_width - 1.6
+	var hl := arena.half_length - 2.0
+	for attempt in range(60):
+		var c := Vector2(randf_range(-hw, hw), randf_range(-hl, hl))
+		if c.length() < 4.6:
+			continue
+		var near_home := false
+		for h in _home:
+			if (h as Vector2).distance_to(c) < 3.2:
+				near_home = true
+		if near_home:
+			continue
+		if _spot_ok(c, hw, hl):
+			return c
+	return Vector2(999, 999)
+
+
+func _spawn_special(type: String, c: Vector2) -> Marble:
+	var col := Color.WHITE
+	var col2 := Color.WHITE
+	var sty := "trebol"
+	match type:
+		"bomba":
+			col = Color(0.17, 0.16, 0.21)
+			col2 = Color(0.40, 0.38, 0.45)
+		"chicle":
+			col = Color(1.0, 0.56, 0.78)
+			col2 = Color(1.0, 0.82, 0.92)
+			sty = "cristalina"
+		"pinata":
+			col = Color(1.0, 0.42, 0.72)
+			col2 = Color(0.98, 0.84, 0.25)
+			sty = "cuadros"
+		"iman":
+			col = Color(0.90, 0.20, 0.26)
+			col2 = Color(0.88, 0.90, 0.95)
+			sty = "rayada"
+	var m := _spawn_marble(c, col, col2, sty)
+	m.player_id = -3
+	balls.append(m)
+	ball_owner[m.get_instance_id()] = -3
+	var d := {"type": type, "m": m, "hits": 3, "cd": 0, "label": null, "ring": null}
+	match type:
+		"bomba", "pinata":
+			var lb := Label3D.new()
+			lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			lb.no_depth_test = true
+			lb.font = UiKit.FONT
+			lb.font_size = 80
+			lb.pixel_size = 0.012
+			lb.outline_size = 20
+			lb.modulate = UiKit.YELLOW if type == "bomba" else Color.WHITE
+			lb.outline_modulate = UiBox.INK
+			lb.text = "3"
+			lb.top_level = true
+			m.add_child(lb)
+			d["label"] = lb
+			if type == "pinata":
+				m.visual.scale = Vector3.ONE * 1.55
+				(m.collision_shape.shape as SphereShape3D).radius = R * 1.55
+				m.mass = 2.4
+		"chicle":
+			var pm := PhysicsMaterial.new()
+			pm.bounce = 0.0
+			pm.friction = 1.0
+			m.physics_material_override = pm
+			m.linear_damp = 2.5
+		"iman":
+			var ring := MeshInstance3D.new()
+			var tm := TorusMesh.new()
+			tm.inner_radius = 4.2
+			tm.outer_radius = 4.45
+			ring.mesh = tm
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.albedo_color = Color(0.95, 0.25, 0.3, 0.45)
+			ring.material_override = mat
+			ring.scale = Vector3(1, 0.05, 1)
+			ring.top_level = true
+			m.add_child(ring)
+			var tw := ring.create_tween().set_loops()
+			tw.tween_property(ring, "scale", Vector3(0.55, 0.05, 0.55), 0.9).from(Vector3(1, 0.05, 1))
+			d["ring"] = ring
+	_specials[m.get_instance_id()] = d
+	m.visual.scale *= 0.05
+	var full := Vector3.ONE * (1.55 if type == "pinata" else 1.0)
+	m.create_tween().tween_property(m.visual, "scale", full, 0.35).set_delay(0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_follow_specials()
+	return m
+
+
+func _follow_specials() -> void:
+	for d in _specials.values():
+		var m: Marble = d["m"]
+		if not is_instance_valid(m):
+			continue
+		var lb: Label3D = d["label"]
+		if lb and is_instance_valid(lb):
+			lb.global_position = m.global_position + Vector3(0, 1.0, 0)
+		var ring: MeshInstance3D = d["ring"]
+		if ring and is_instance_valid(ring):
+			ring.global_position = Vector3(m.global_position.x, 0.05, m.global_position.z)
+
+
+func _tick_specials(delta: float) -> void:
+	for g in _gum_stuck.keys():
+		if is_instance_valid(g):
+			(g as Marble).linear_velocity = Vector3.ZERO
+	for d in _specials.values():
+		var mg: Marble = d["m"]
+		if String(d["type"]) != "iman" or not is_instance_valid(mg) or mg.is_eliminated:
+			continue
+		var c := Vector2(mg.global_position.x, mg.global_position.z)
+		for m in _table_marbles():
+			if m == mg or m.freeze:
+				continue
+			var xz := Vector2(m.global_position.x, m.global_position.z)
+			var dist := xz.distance_to(c)
+			if dist < 4.4 and dist > 0.2 and m.linear_velocity.length() > 0.4:
+				var to := (c - xz) / dist
+				m.linear_velocity += Vector3(to.x, 0, to.y) * ((1.0 - dist / 4.4) * 12.0 * delta)
+	_follow_specials()
+
+
+func _special_hit(sm: Marble, other: Marble, speed: float) -> void:
+	var d: Dictionary = _specials.get(sm.get_instance_id(), {})
+	if d.is_empty():
+		return
+	var now := Time.get_ticks_msec()
+	if now < int(d["cd"]):
+		return
+	var sp := camera.unproject_position(sm.global_position + Vector3(0, 1.2, 0))
+	match String(d["type"]):
+		"bomba":
+			if speed < 2.0:
+				return
+			d["cd"] = now + 200
+			d["hits"] = int(d["hits"]) - 1
+			if d["label"]:
+				(d["label"] as Label3D).text = str(maxi(int(d["hits"]), 0))
+			if int(d["hits"]) <= 0:
+				_explode_bomb.call_deferred(sm)
+			else:
+				juice.spawn_onomatopoeia(sp, "¡TIC! %d" % int(d["hits"]), UiKit.YELLOW)
+				sm.hit_flash_white(0.1)
+		"chicle":
+			if speed < 0.8:
+				return
+			d["cd"] = now + 120
+			other.linear_velocity = Vector3.ZERO
+			sm.linear_velocity = Vector3.ZERO
+			_gum_stuck[other] = sm
+			juice.spawn_onomatopoeia(sp, "¡PLOP!", Color(1.0, 0.56, 0.78))
+		"pinata":
+			if speed < 5.0:
+				return
+			d["cd"] = now + 250
+			d["hits"] = int(d["hits"]) - 1
+			if d["label"]:
+				(d["label"] as Label3D).text = str(maxi(int(d["hits"]), 0))
+			GameConfig.add_monedas(1)
+			juice.spawn_callout(hud, sp, "+1 MONEDA", UiKit.YELLOW)
+			juice.spawn_impact_vfx(sm.global_position, 0.7, [UiKit.YELLOW, UiKit.CORAL, UiKit.BLUE, UiKit.GREEN].pick_random(), false)
+			if int(d["hits"]) <= 0:
+				_burst_pinata.call_deferred(sm)
+
+
+func _drop_special(m: Marble) -> void:
+	var d: Dictionary = _specials.get(m.get_instance_id(), {})
+	_specials.erase(m.get_instance_id())
+	for k in ["label", "ring"]:
+		var n: Node = d.get(k)
+		if n and is_instance_valid(n):
+			n.queue_free()
+	for g in _gum_stuck.keys():
+		if _gum_stuck[g] == m:
+			_gum_stuck.erase(g)
+
+
+func _explode_bomb(m: Marble) -> void:
+	if not is_instance_valid(m) or m.is_eliminated:
+		return
+	var pos := m.global_position
+	_drop_special(m)
+	balls.erase(m)
+	m.eliminate(false)
+	for k in range(3):
+		juice.spawn_impact_vfx(pos + Vector3(0, 0.3 * k, 0), 1.0, [UiKit.YELLOW, UiKit.CORAL, Color.WHITE][k], k == 0)
+	_trigger_onda(pos, 5.5, "¡KABOOM!")
+	camera_rig.shake_tier(CameraRig.ShakeTier.MEDIUM, Vector3.ZERO)
+	juice.haptic(60)
+
+
+func _burst_pinata(m: Marble) -> void:
+	if not is_instance_valid(m) or m.is_eliminated:
+		return
+	var pos := Vector2(m.global_position.x, m.global_position.z)
+	_drop_special(m)
+	balls.erase(m)
+	m.eliminate(false)
+	for k in range(4):
+		juice.spawn_impact_vfx(m.global_position + Vector3(0, 0.2 * k, 0), 0.9, [UiKit.YELLOW, UiKit.CORAL, UiKit.BLUE, UiKit.GREEN][k], k == 0)
+	juice.spawn_callout(hud, camera.unproject_position(m.global_position + Vector3(0, 1.2, 0)), "¡PIÑATA!", UiKit.YELLOW)
+	var owners := [0, 1] if shooters.size() > 1 and shooters[1].visible else [0, 0]
+	for i in range(2):
+		var o: int = owners[i]
+		var col: Color = shooters[o].marble_color
+		var spot := _free_spot_near(pos + Vector2(-0.9 if i == 0 else 0.9, 0))
+		var b := _spawn_marble(spot, col, col.lightened(0.4), OBJECT_STYLE)
+		b.player_id = o
+		balls.append(b)
+		ball_owner[b.get_instance_id()] = o
+		var out := (spot - pos).normalized()
+		b.linear_velocity = Vector3(out.x, 0, out.y) * 7.0
+
+
+# ------------------------------------------------------------------ Tazos: hoyo portátil, humo, chiras pelas, francotirador
+
+var _sniper: bool = false
+var _smoke_armed: bool = false
+var _smoke_for: int = -1
+var _smoke_on: bool = false
+var _smoke_node: MeshInstance3D = null
+
+
+func _center_free_spot() -> Vector2:
+	for ring in range(0, 7):
+		for k in range(maxi(1, ring * 6)):
+			var a := TAU * float(k) / float(maxi(1, ring * 6))
+			var c := Vector2(cos(a), sin(a)) * float(ring) * 1.1
+			if not _inside_table(c, POCKET_R + 0.3):
+				continue
+			var ok := true
+			for m in _table_marbles():
+				if Vector2(m.global_position.x, m.global_position.z).distance_to(c) < POCKET_R + 0.35:
+					ok = false
+					break
+			for pk in pockets:
+				if pk.distance_to(c) < POCKET_R * 3.0:
+					ok = false
+			for ob in _round_obs:
+				if c.distance_to(ob["c"]) < float(ob["r"]) + POCKET_R + 0.3:
+					ok = false
+			for bp in _blocker_polys:
+				if Geometry2D.is_point_in_polygon(c, bp):
+					ok = false
+			if ok:
+				return c
+	return Vector2(999, 999)
+
+
+func _drop_portable_hole() -> void:
+	var c := _center_free_spot()
+	if c.x > 900.0:
+		return
+	pockets.append(c)
+	_trap_pocket_idx = pockets.size() - 1
+	arena.set_pockets(pockets, POCKET_R)
+	juice.spawn_impact_vfx(Vector3(c.x, 0.2, c.y), 1.0, TazoDB.get_color("hoyo_portatil"), true)
+	juice.spawn_callout(hud, camera.unproject_position(Vector3(c.x, 1.0, c.y)), "¡HOYO PORTÁTIL!", TazoDB.get_color("hoyo_portatil"))
+
+
+func _maybe_smoke() -> void:
+	if _smoke_armed and current == _smoke_for:
+		_smoke_armed = false
+		_spawn_smoke()
+
+
+func _spawn_smoke() -> void:
+	_clear_smoke()
+	var up := 0
+	for b in balls:
+		if is_instance_valid(b) and int(ball_owner.get(b.get_instance_id(), -2)) == _smoke_for:
+			up += 1 if b.global_position.z > 0.0 else -1
+	var side := 1.0 if up >= 0 else -1.0
+	var hw := arena.half_width + 1.5
+	var hl := arena.half_length + 1.5
+	var sz := Vector2(hw * 2.0, hl)
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = sz
+	mi.mesh = pm
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://assets/shaders/smoke_cloud.gdshader")
+	mat.set_shader_parameter("size", sz)
+	mat.set_shader_parameter("amount", 0.0)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	mi.global_position = Vector3(0, 2.4, side * hl * 0.5)
+	_smoke_node = mi
+	_smoke_on = true
+	var tw := mi.create_tween()
+	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("amount", v), 0.0, 1.0, 0.5)
+	juice.spawn_callout(hud, camera.unproject_position(mi.global_position), "¡BOMBA DE HUMO!", TazoDB.get_color("humo"))
+
+
+func _clear_smoke() -> void:
+	_smoke_on = false
+	if _smoke_node and is_instance_valid(_smoke_node):
+		var n := _smoke_node
+		var mat := n.material_override as ShaderMaterial
+		var tw := n.create_tween()
+		tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("amount", v), 1.0, 0.0, 0.4)
+		tw.tween_callback(n.queue_free)
+	_smoke_node = null
+
+
+## Chiras pelas: todas las canicas de la mesa se teletransportan a lugares al azar.
+func _chiras_pelas() -> void:
+	var list: Array[Marble] = []
+	for b in balls:
+		if is_instance_valid(b) and not b.is_eliminated:
+			list.append(b)
+	var ys := {}
+	for b in list:
+		_poof(b.global_position, b.marble_color)
+		ys[b] = b.global_position.y
+		b.linear_velocity = Vector3.ZERO
+		b.global_position = Vector3(b.global_position.x, -30.0, b.global_position.z)
+	var hw := arena.half_width - 1.0
+	var hl := arena.half_length - 1.0
+	for b in list:
+		var spot := Vector2(999, 999)
+		for attempt in range(60):
+			var c := Vector2(randf_range(-hw, hw), randf_range(-hl, hl))
+			if _spot_ok(c, hw, hl, b):
+				spot = c
+				break
+		if spot.x > 900.0:
+			spot = _free_spot_near(Vector2.ZERO)
+		b.global_position = Vector3(spot.x, float(ys[b]), spot.y)
+		_poof(b.global_position, b.marble_color)
+	_follow_specials()
+	camera_rig.add_trauma(0.3, 0.0, Vector3.ZERO)
+	juice.spawn_callout(hud, camera.unproject_position(Vector3(0, 1, 0)), "¡CHIRAS PELAS!", TazoDB.get_color("chiras_pelas"))

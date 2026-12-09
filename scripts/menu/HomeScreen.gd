@@ -8,12 +8,14 @@ signal config_changed
 
 var _mode_btn: Button
 var _type_btn: Button
-const MODES := ["billar", "casual", "caos"]
-const MODE_NAMES := {"billar": "BILLAR 1V1", "casual": "CARRERA", "caos": "CAOS"}
+const MODES := ["billar", "casual", "caos", "rush", "reto"]
+const MODE_NAMES := {"billar": "BILLAR 1V1", "casual": "CARRERA", "caos": "CAOS", "rush": "CONTRARRELOJ", "reto": "RETO DIARIO"}
 const MODE_DESC := {
 	"billar": "1 contra 1: mete tus canicas antes que el rival",
 	"casual": "Niveles sin fin: limpia la mesa con pocos tiros y gana estrellas",
 	"caos": "Todos contra todos en la arena",
+	"rush": "60 segundos: cada canica que metes te da +3 s y monedas",
+	"reto": "Un solo tiro y un Tazo: mete 3 canicas de un golpe",
 }
 var _mode_tabs := {}
 var _mode_desc: Label
@@ -82,11 +84,13 @@ func _ready() -> void:
 	var mv := VBoxContainer.new()
 	mv.add_theme_constant_override("separation", 6)
 	mode_panel.add_child(mv)
-	var seg := HBoxContainer.new()
-	seg.add_theme_constant_override("separation", 8)
+	var seg := GridContainer.new()
+	seg.columns = 3
+	seg.add_theme_constant_override("h_separation", 8)
+	seg.add_theme_constant_override("v_separation", 8)
 	mv.add_child(seg)
 	for mt in MODES:
-		var mb := UiKit.button(String(MODE_NAMES[mt]), UiKit.PANEL_SOLID, 22, 64)
+		var mb := UiKit.button(String(MODE_NAMES[mt]), UiKit.PANEL_SOLID, 20, 56)
 		mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var key: String = mt
 		mb.pressed.connect(func() -> void:
@@ -136,14 +140,19 @@ func refresh() -> void:
 	var lvl := ""
 	if mt == "casual":
 		lvl = "  ·  VAS EN EL NIVEL %d" % GameConfig.casual_unlocked
+	elif mt == "rush" and GameConfig.rush_best > 0:
+		lvl = "  ·  RÉCORD: %d" % GameConfig.rush_best
+	elif mt == "reto":
+		lvl = "  ·  HOY YA LO GANASTE" if GameConfig.reto_done_day == GameConfig.today_key() else "  ·  PREMIO: 30 MONEDAS + BOLSA"
 	_mode_desc.text = String(MODE_DESC.get(mt, "")) + lvl
+	var solo := mt in ["casual", "rush", "reto"]
 	_count_btn.visible = mt == "caos"
-	_mode_btn.visible = mt != "casual"
-	_mode_btn.get_parent().visible = mt != "casual"
+	_mode_btn.visible = not solo
+	_mode_btn.get_parent().visible = not solo
 
 
 func _on_type() -> void:
-	var order := ["billar", "casual", "caos"]
+	var order := MODES
 	GameConfig.set_match_type(order[(order.find(GameConfig.match_type) + 1) % order.size()])
 	refresh()
 	config_changed.emit()

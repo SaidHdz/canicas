@@ -23,7 +23,9 @@ static func get_texture(tazo_id: String, material_id: String = "") -> Texture2D:
 	vp.transparent_bg = true
 	vp.own_world_3d = true
 	vp.msaa_3d = Viewport.MSAA_4X
-	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	# Dibuja unos cuadros y luego se congela: con UPDATE_ONCE a veces el primer cuadro salía
+	# antes de que llegara la rotación del Tazo y quedaba de canto (una rayita).
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
@@ -52,6 +54,22 @@ static func get_texture(tazo_id: String, material_id: String = "") -> Texture2D:
 	vp.add_child(cam)
 
 	tree.root.add_child.call_deferred(vp)
+	_freeze_after(vp, 4)
 	var tex := vp.get_texture()
 	_cache[key] = tex
 	return tex
+
+
+## Congela el viewport cuando ya dibujó n cuadros (cuenta cuadros, no tiempo: el primer
+## cuadro tras cargar el menú puede tardar por compilar sombreadores).
+static func _freeze_after(vp: SubViewport, n: int) -> void:
+	var st := {"left": n, "cb": Callable()}
+	st["cb"] = func() -> void:
+		if is_instance_valid(vp) and not vp.is_inside_tree():
+			return
+		st["left"] = int(st["left"]) - 1
+		if not is_instance_valid(vp) or int(st["left"]) <= 0:
+			if is_instance_valid(vp):
+				vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			RenderingServer.frame_post_draw.disconnect(st["cb"])
+	RenderingServer.frame_post_draw.connect(st["cb"])

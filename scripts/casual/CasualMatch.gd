@@ -117,6 +117,15 @@ func _maybe_spawn_gold() -> void:
 	pass
 
 
+func _specials_allowed() -> bool:
+	return false
+
+
+## Hielo, bandas y hoyos que parpadean aparecen desde el nivel 4.
+func _gimmicks_allowed() -> bool:
+	return level >= 4
+
+
 func _tick_clock(_delta: float) -> void:
 	pass
 

@@ -5,6 +5,12 @@ const EARTH_SHADER := preload("res://assets/shaders/earthy_ground.gdshader")
 const TOON_SHADER := preload("res://assets/shaders/toon_object.gdshader")
 const OUTLINE_SHADER := preload("res://assets/shaders/toon_outline.gdshader")
 const BOX_OUTLINE_SHADER := preload("res://assets/shaders/box_outline.gdshader")
+const FELT_SHADER := preload("res://assets/shaders/felt_table.gdshader")
+const RAIL_STRIP_SHADER := preload("res://assets/shaders/rail_strip.gdshader")
+const POCKET_SHADER := preload("res://assets/shaders/pocket_disc.gdshader")
+const ZONE_SHADER := preload("res://assets/shaders/floor_zone.gdshader")
+const RAIL_BLOCK_SHADER := preload("res://assets/shaders/rail_block.gdshader")
+const RAIL_BLOCK_OUTLINE := preload("res://assets/shaders/rail_block_outline.gdshader")
 
 # Enlarged lengthened vertical court (19.2m x 38.8m playable court!)
 @export var half_width: float = 9.6
@@ -161,6 +167,8 @@ func generate_round_layout(randomize_layout: bool = true) -> Vector2:
 ## Mesa de billar: sin pozo central, sin lodo ni obstáculos, con hoyos dibujados en el suelo.
 func setup_billiard_table(pockets: Array[Vector2], pocket_r: float) -> void:
 	_clear_obstacles()
+	_skin_pockets = pockets.duplicate()
+	_skin_pocket_r = pocket_r
 	pit_center = Vector2(999.0, 999.0)
 	mud_center = Vector2(999.0, 999.0)
 	_rebuild_floor_for_pit()
@@ -186,6 +194,9 @@ func set_table_surfaces(p_mud_center: Vector2, p_mud_r: float, ice_center: Vecto
 
 ## Actualiza solo los hoyos dibujados (sin tocar obstáculos).
 func set_pockets(p_pockets: Array[Vector2], pocket_r: float) -> void:
+	_skin_pockets = p_pockets.duplicate()
+	_skin_pocket_r = pocket_r
+	_build_pocket_discs()
 	if _earth_mat == null:
 		return
 	var arr := PackedVector2Array()
@@ -212,6 +223,8 @@ func apply_table_theme(idx: int) -> void:
 		_earth_mat.set_shader_parameter("felt_mode", true)
 		_earth_mat.set_shader_parameter("felt_color", th["felt"])
 		_earth_mat.set_shader_parameter("ink_color", (th["felt"] as Color).darkened(0.75))
+	_felt_color = th["felt"]
+	_update_skin_colors()
 	if _boxes_container:
 		var rail: Color = th["rail"]
 		set_rail_color(rail)
@@ -342,10 +355,13 @@ func build_rail_blocks(poly: Array) -> void:
 	for which in range(2):
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
 		mm.mesh = _shared_box_mesh
 		mm.instance_count = xf[which].size()
 		for i in range(xf[which].size()):
 			mm.set_instance_transform(i, xf[which][i])
+			# fase de la respiración: la anima el sombreador (sin tocar la CPU cada cuadro)
+			mm.set_instance_custom_data(i, Color(randf(), 0, 0, 0))
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "RailBlocks%d" % which
 		mmi.multimesh = mm
@@ -361,16 +377,29 @@ func build_rail_blocks(poly: Array) -> void:
 			d["vel"] = 0.0
 			d["hold"] = 0.0
 			d["sq"] = 0.0
-			d["phase"] = randf() * TAU
 			_rail_blocks.append(d)
+	_rail_active.clear()
 	_apply_rail_materials()
+	build_table_skin(pts)
 
 
 func _apply_rail_materials() -> void:
 	if _rail_mmis.size() < 2:
 		return
-	_rail_mmis[0].material_override = _make_box_toon_material(_rail_color, _outline_box_mat)
-	_rail_mmis[1].material_override = _make_box_toon_material(_rail_color.darkened(0.12), _outline_box_mat)
+	_rail_mmis[0].material_override = _rail_block_mat(_rail_color)
+	_rail_mmis[1].material_override = _rail_block_mat(_rail_color.darkened(0.12))
+
+
+func _rail_block_mat(c: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = RAIL_BLOCK_SHADER
+	m.set_shader_parameter("tint_color", c)
+	var o := ShaderMaterial.new()
+	o.shader = RAIL_BLOCK_OUTLINE
+	o.set_shader_parameter("outline_width", 0.075)
+	o.set_shader_parameter("outline_color", Color(0.07, 0.06, 0.11))
+	m.next_pass = o
+	return m
 
 
 ## Golpe en la banda: los bloques cercanos se botan hacia afuera, se congelan un instante y regresan.
@@ -389,16 +418,21 @@ func hit_rail(pos: Vector3, strength: float) -> void:
 		d["vel"] = 0.0
 		d["sq"] = maxf(float(d["sq"]), 0.35 * s * f)
 		d["hold"] = (0.04 + 0.08 * s) * f   # hit-stop propio de cada bloque
+		if not _rail_active.has(d):
+			_rail_active.append(d)
+
+
+## Solo se mueven en CPU los bloques que acaban de recibir un golpe; la respiración va en el GPU.
+var _rail_active: Array = []
 
 
 func _process(delta: float) -> void:
-	if _rail_blocks.is_empty():
+	if _rail_active.is_empty():
 		return
 	# tiempo real: los bloques siguen su propio ritmo aunque el juego esté en hit-stop
 	var dt := delta / maxf(Engine.time_scale, 0.02)
 	dt = minf(dt, 0.05)
-	_rail_time += dt
-	for d in _rail_blocks:
+	for d in _rail_active.duplicate():
 		var hold: float = d["hold"]
 		if hold > 0.0:
 			d["hold"] = hold - dt
@@ -411,17 +445,20 @@ func _process(delta: float) -> void:
 			d["vel"] = vel
 			d["sq"] = move_toward(float(d["sq"]), 0.0, dt * 2.5)
 		var base: Transform3D = d["base"]
-		var breathe := sin(_rail_time * 2.4 + float(d["phase"])) * 0.045
 		var sq: float = d["sq"]
-		var b := base.basis.scaled_local(Vector3(1.0 + sq * 0.3, 1.0 + breathe - sq * 0.4, 1.0 + sq * 0.2))
+		var b := base.basis.scaled_local(Vector3(1.0 + sq * 0.3, 1.0 - sq * 0.4, 1.0 + sq * 0.2))
 		var o := base.origin + (d["out"] as Vector3) * float(d["off"])
-		o.y = base.origin.y * (1.0 + breathe - sq * 0.4)
+		o.y = base.origin.y * (1.0 - sq * 0.4)
 		_rail_mmis[int(d["mm"])].multimesh.set_instance_transform(int(d["i"]), Transform3D(b, o))
+		if absf(float(d["off"])) < 0.002 and absf(float(d["vel"])) < 0.02 and sq <= 0.0 and float(d["hold"]) <= 0.0:
+			_rail_mmis[int(d["mm"])].multimesh.set_instance_transform(int(d["i"]), base)
+			_rail_active.erase(d)
 
 
 func set_rail_color(c: Color) -> void:
 	_rail_color = c
 	_apply_rail_materials()
+	_update_skin_colors()
 	if _earth_mat:
 		_earth_mat.set_shader_parameter("rail_color", c)
 
@@ -962,3 +999,204 @@ func _build_rock_mesh(seed: int) -> ArrayMesh:
 		st.add_vertex(out)
 	st.generate_normals()
 	return st.commit()
+
+
+# ---------------------------------------------------------------- Piel de la mesa (mallas reales)
+# Antes el piso calculaba la forma de la mesa pixel por pixel (48 lados por pixel en toda la
+# pantalla). Ahora la forma es geometría: fieltro + banda plana + hoyos en MultiMesh. Mucho más
+# barato en el celular.
+
+const SKIN_RAIL_W := 1.0
+const SKIN_EDGE_SHADOW := 0.35
+var _skin_root: Node3D = null
+var _skin_felt_mat: ShaderMaterial = null
+var _skin_rail_mat: ShaderMaterial = null
+var _skin_pocket_mat: ShaderMaterial = null
+var _skin_pocket_mmi: MultiMeshInstance3D = null
+var _skin_pockets: Array[Vector2] = []
+var _skin_pocket_r: float = 1.1
+var _skin_lids: Dictionary = {}       # índice de hoyo -> 0..1
+var _felt_color: Color = Color(0.40, 0.30, 0.55)
+var _zones_root: Node3D = null
+
+
+## pts: contorno de la mesa (mismo que usan las paredes).
+func build_table_skin(pts: Array) -> void:
+	if _skin_root and is_instance_valid(_skin_root):
+		_skin_root.queue_free()
+	_skin_root = Node3D.new()
+	_skin_root.name = "TableSkin"
+	add_child(_skin_root)
+	if floor_mesh:
+		floor_mesh.visible = false
+	var poly := PackedVector2Array(pts)
+	if Geometry2D.is_polygon_clockwise(poly):
+		poly.reverse()
+	_skin_felt_mat = ShaderMaterial.new()
+	_skin_felt_mat.shader = FELT_SHADER
+	_skin_rail_mat = ShaderMaterial.new()
+	_skin_rail_mat.shader = RAIL_STRIP_SHADER
+	_skin_rail_mat.set_shader_parameter("width", SKIN_RAIL_W)
+	var felt := MeshInstance3D.new()
+	felt.mesh = _felt_mesh(poly)
+	felt.material_override = _skin_felt_mat
+	felt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_skin_root.add_child(felt)
+	var rail := MeshInstance3D.new()
+	rail.mesh = _ring_mesh(poly, _offset_pts(poly, -SKIN_RAIL_W), true)
+	rail.material_override = _skin_rail_mat
+	rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_skin_root.add_child(rail)
+	_skin_pocket_mat = ShaderMaterial.new()
+	_skin_pocket_mat.shader = POCKET_SHADER
+	_skin_pocket_mmi = null
+	_build_pocket_discs()
+	_update_skin_colors()
+
+
+## Esquinas recorridas hacia adentro (d > 0) o hacia afuera (d < 0), con inglete.
+func _offset_pts(poly: PackedVector2Array, d: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n := poly.size()
+	for i in range(n):
+		var a := poly[(i - 1 + n) % n]
+		var b := poly[i]
+		var c := poly[(i + 1) % n]
+		var e1 := (b - a).normalized()
+		var e2 := (c - b).normalized()
+		# polígono antihorario: la normal hacia adentro es la izquierda del lado
+		var n1 := Vector2(-e1.y, e1.x)
+		var n2 := Vector2(-e2.y, e2.x)
+		var m := n1 + n2
+		var k := 1.0 + n1.dot(n2)
+		if k < 0.2:
+			m = n1 + n2 if m.length() > 0.01 else n1
+			k = 0.2
+		out.append(b + m * (d / k))
+	return out
+
+
+func _felt_mesh(poly: PackedVector2Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var inner := _offset_pts(poly, SKIN_EDGE_SHADOW)
+	var idx := Geometry2D.triangulate_polygon(inner)
+	var ring_ok := idx.size() >= 3
+	if not ring_ok:
+		inner = poly
+		idx = Geometry2D.triangulate_polygon(poly)
+	st.set_normal(Vector3.UP)
+	st.set_color(Color.WHITE)
+	for k in idx:
+		st.add_vertex(Vector3(inner[k].x, 0.0, inner[k].y))
+	if ring_ok:
+		# franja del borde: de 0.82 (pegado a la banda) a 1.0 (adentro)
+		var n := poly.size()
+		for i in range(n):
+			var j := (i + 1) % n
+			var o1 := Vector3(poly[i].x, 0.0, poly[i].y)
+			var o2 := Vector3(poly[j].x, 0.0, poly[j].y)
+			var i1 := Vector3(inner[i].x, 0.0, inner[i].y)
+			var i2 := Vector3(inner[j].x, 0.0, inner[j].y)
+			var dark := Color(0.82, 0.82, 0.82)
+			st.set_color(dark); st.add_vertex(o1)
+			st.set_color(dark); st.add_vertex(o2)
+			st.set_color(Color.WHITE); st.add_vertex(i2)
+			st.set_color(dark); st.add_vertex(o1)
+			st.set_color(Color.WHITE); st.add_vertex(i2)
+			st.set_color(Color.WHITE); st.add_vertex(i1)
+	return st.commit()
+
+
+## Franja entre dos contornos (mismo número de puntos). UV.x: 0 en `a`, 1 en `b`.
+func _ring_mesh(a: PackedVector2Array, b: PackedVector2Array, _flat: bool) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	var n := a.size()
+	for i in range(n):
+		var j := (i + 1) % n
+		var quad := [[a[i], 0.0], [a[j], 0.0], [b[j], 1.0], [a[i], 0.0], [b[j], 1.0], [b[i], 1.0]]
+		for q in quad:
+			var v: Vector2 = q[0]
+			st.set_uv(Vector2(float(q[1]), 0.0))
+			st.add_vertex(Vector3(v.x, -0.005, v.y))
+	return st.commit()
+
+
+func _build_pocket_discs() -> void:
+	if _skin_root == null or not is_instance_valid(_skin_root):
+		return
+	if _skin_pocket_mmi and is_instance_valid(_skin_pocket_mmi):
+		_skin_pocket_mmi.queue_free()
+	var half := _skin_pocket_r * 1.12 + 0.3
+	var quad := PlaneMesh.new()
+	quad.size = Vector2(half * 2.0, half * 2.0)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = quad
+	mm.instance_count = _skin_pockets.size()
+	for i in range(_skin_pockets.size()):
+		var pk := _skin_pockets[i]
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(pk.x, 0.01, pk.y)))
+		mm.set_instance_custom_data(i, Color(float(_skin_lids.get(i, 0.0)), 0, 0, 0))
+	_skin_pocket_mmi = MultiMeshInstance3D.new()
+	_skin_pocket_mmi.multimesh = mm
+	_skin_pocket_mmi.material_override = _skin_pocket_mat
+	_skin_pocket_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_skin_root.add_child(_skin_pocket_mmi)
+	_skin_pocket_mat.set_shader_parameter("radius", _skin_pocket_r)
+	_skin_pocket_mat.set_shader_parameter("half_size", half)
+
+
+## Tapa de un hoyo (0 abierto, 1 cerrado) para los hoyos que parpadean.
+func set_pocket_lid(i: int, amount: float) -> void:
+	_skin_lids[i] = amount
+	if _skin_pocket_mmi and is_instance_valid(_skin_pocket_mmi) and i < _skin_pocket_mmi.multimesh.instance_count:
+		_skin_pocket_mmi.multimesh.set_instance_custom_data(i, Color(amount, 0, 0, 0))
+
+
+func clear_pocket_lids() -> void:
+	_skin_lids.clear()
+
+
+func _update_skin_colors() -> void:
+	var ink := _felt_color.darkened(0.75)
+	if _skin_felt_mat:
+		_skin_felt_mat.set_shader_parameter("felt_color", _felt_color)
+	if _skin_rail_mat:
+		_skin_rail_mat.set_shader_parameter("rail_color", _rail_color)
+		_skin_rail_mat.set_shader_parameter("ink_color", ink)
+	if _skin_pocket_mat:
+		_skin_pocket_mat.set_shader_parameter("lip_color", _felt_color * 0.7)
+		_skin_pocket_mat.set_shader_parameter("ink_color", ink)
+
+
+## Zona del piso (hielo, aceite o banda transportadora). angle: hacia dónde empuja la banda.
+func add_floor_zone(kind: int, center: Vector2, size: Vector2, angle: float) -> MeshInstance3D:
+	if _zones_root == null or not is_instance_valid(_zones_root):
+		_zones_root = Node3D.new()
+		_zones_root.name = "FloorZones"
+		add_child(_zones_root)
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = size
+	mi.mesh = pm
+	var m := ShaderMaterial.new()
+	m.shader = ZONE_SHADER
+	m.set_shader_parameter("kind", kind)
+	m.set_shader_parameter("size", size)
+	m.set_shader_parameter("ink_color", _felt_color.darkened(0.75))
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3(center.x, 0.006, center.y)
+	mi.rotation.y = -angle
+	_zones_root.add_child(mi)
+	return mi
+
+
+func clear_floor_zones() -> void:
+	if _zones_root and is_instance_valid(_zones_root):
+		for c in _zones_root.get_children():
+			c.queue_free()

@@ -125,6 +125,26 @@ const TAZOS := {
 		"color": Color(1.00, 0.40, 0.15),
 		"desc": "Te vuelves bomba: al primer choque haces una mini explosión",
 	},
+	"hoyo_portatil": {
+		"name": "HOYO PORTÁTIL", "role": Role.TACTICO, "cost": 45,
+		"color": Color(0.40, 0.85, 0.55),
+		"desc": "Suelta un hoyo extra en medio de la mesa durante tu tiro",
+	},
+	"humo": {
+		"name": "BOMBA DE HUMO", "role": Role.DEFENSIVO, "cost": 40,
+		"color": Color(0.78, 0.78, 0.86),
+		"desc": "Tapa media mesa con humo en el turno del rival: apunta a ciegas",
+	},
+	"chiras_pelas": {
+		"name": "CHIRAS PELAS", "role": Role.TACTICO, "cost": 55,
+		"color": Color(1.00, 0.60, 0.20),
+		"desc": "Teletransporta y revuelve al azar todas las canicas de la mesa",
+	},
+	"francotirador": {
+		"name": "FRANCOTIRADOR", "role": Role.OFENSIVO, "cost": 30,
+		"color": Color(0.95, 0.28, 0.32),
+		"desc": "Tu guía se vuelve larguísima y te enseña hasta 3 rebotes",
+	},
 }
 
 const DEFAULT_DECK := ["bombocha", "rayo", "freno"]
@@ -147,11 +167,13 @@ const _DEFAULT_MATERIAL := {
 	"portalito": "metal", "traicionero": "holografico", "pinball": "plastico", "hidra": "peluche",
 	"bomba": "metal", "cambiazo": "holografico", "pintura": "peluche", "abduccion": "holografico",
 	"relevo": "metal", "dados": "plastico", "petardo": "metal",
+	"hoyo_portatil": "metal", "humo": "plastico", "chiras_pelas": "holografico", "francotirador": "metal",
 }
 
 ## Tazos que solo existen en el billar (en Caos se rechazan)
 const BILLIARD_ONLY := ["portalito", "traicionero", "pinball", "hidra", "bomba",
-	"cambiazo", "pintura", "abduccion", "relevo", "dados", "petardo"]
+	"cambiazo", "pintura", "abduccion", "relevo", "dados", "petardo",
+	"hoyo_portatil", "humo", "chiras_pelas", "francotirador"]
 
 ## Subir de nivel: cuesta monedas y copias repetidas. Nivel máximo 10.
 const MAX_LEVEL := 10

@@ -347,7 +347,7 @@ func is_tazo_usable(tazo_id: String) -> bool:
 			return not puas_active and not is_matona
 		"trueque":
 			return not trueque_armed
-		"barricada", "terremoto", "portalito", "traicionero", "pinball", "hidra", "bomba", "cambiazo", "pintura", "abduccion", "relevo", "dados", "petardo":
+		"barricada", "terremoto", "portalito", "traicionero", "pinball", "hidra", "bomba", "cambiazo", "pintura", "abduccion", "relevo", "dados", "petardo", "hoyo_portatil", "humo", "chiras_pelas", "francotirador":
 			return true
 	return false
 
