@@ -907,6 +907,7 @@ func _hide_shooter(m: Marble, pk: Vector2) -> void:
 	if m.ribbon:
 		m.ribbon.clear_trail()
 	var tw := m.create_tween()
+	m.set_meta("hide_tw", tw)
 	tw.tween_property(m, "global_position", Vector3(pk.x, m.global_position.y, pk.y), 0.12).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(m.visual, "scale", Vector3.ONE * 0.8, 0.12)
 	tw.tween_property(m.visual, "position:y", -0.8, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
@@ -917,6 +918,16 @@ func _hide_shooter(m: Marble, pk: Vector2) -> void:
 func _respawn_shooter(p: int, xz: Vector2) -> void:
 	var m := shooters[p]
 	_shooter_pocketed[p] = false
+	# Si cayó justo al final del tiro, la animación de hundirse y los cambios diferidos de
+	# _hide_shooter seguían pendientes: la regresaban al hoyo y la dejaban congelada sin colisión.
+	if m.has_meta("hide_tw"):
+		var tw: Tween = m.get_meta("hide_tw")
+		if tw and tw.is_valid():
+			tw.kill()
+		m.remove_meta("hide_tw")
+	m.set_deferred("freeze", false)
+	m.set_deferred("collision_layer", Marble.LAYER_MAIN)
+	m.set_deferred("collision_mask", m.get_ground_collision_mask())
 	m.global_position = Vector3(xz.x, R, xz.y)
 	m.linear_velocity = Vector3.ZERO
 	m.freeze = false
