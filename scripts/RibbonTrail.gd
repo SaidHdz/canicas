@@ -10,6 +10,8 @@ const HIST_COUNT := 8
 @export var min_speed: float = 9.0
 @export var base_width: float = 0.78
 @export var ground_y: float = 0.10
+## Cada cuánto se guarda un punto del rastro: más grande = estela más larga
+@export var sample_interval: float = 0.026
 
 var target: Node3D = null
 var trail_color: Color = Color.WHITE:
@@ -84,7 +86,7 @@ func _process(delta: float) -> void:
 			visible = true
 		_hist[0] = cur
 		_sample_accum += delta
-		if _sample_accum >= 0.026:
+		if _sample_accum >= sample_interval:
 			_sample_accum = 0.0
 			for i in range(HIST_COUNT - 1, 0, -1):
 				_hist[i] = _hist[i - 1]

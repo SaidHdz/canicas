@@ -16,6 +16,7 @@ const POCKET_R := 1.1
 const POCKET_FAST := 17.0     # más rápido que esto, la canica escupe del hoyo si no va al centro
 const R := Marble.MARBLE_RADIUS
 const STOP_SPEED := 0.6
+const RAIL_KEEP := 0.84         # la banda devuelve ~80% de la velocidad (billar real)
 const PROPS_ENABLED := false   # obstáculos de mesa apagados por ahora
 const TAIL_SPEED := 2.2        # abajo de esto la canica frena rápido (nada de colas eternas)
 const TAIL_DECEL := 7.0
@@ -231,9 +232,10 @@ func _spawn_marble(xz: Vector2, col: Color, col2: Color, style: String) -> Marbl
 	m.linear_damp = 0.3
 	if m.ribbon:
 		# Rastro delgado blanco que se desvanece (estilo rayón de velocidad)
-		m.ribbon.min_speed = 5.0
-		m.ribbon.trail_color = Color(1, 1, 1, 0.6)
-		m.ribbon._mat.set_shader_parameter("base_width", 0.26)
+		m.ribbon.min_speed = 4.0
+		m.ribbon.sample_interval = 0.05      # ~2x más larga que antes
+		m.ribbon.trail_color = Color(1, 1, 1, 0.85)
+		m.ribbon._mat.set_shader_parameter("base_width", 0.34)
 		m.ribbon._mat.set_shader_parameter("fade_tail", true)
 	m.configure_arena_bounds(arena.half_width, arena.half_length, 0.01, 0.0, Vector2(999, 999), arena.mud_center, arena.mud_radius)
 	m.position = Vector3(xz.x, R, xz.y)
@@ -806,7 +808,7 @@ func _on_marble_impact(m: Marble, other: Node, contact_pos: Vector3, speed: floa
 				m.play_elastic_squash(clampf(speed / 24.0, 0.3, 1.0))
 				om.play_elastic_squash(clampf(speed / 24.0, 0.3, 1.0))
 			# Hit-stop progresivo y exagerado: medio = 0.05 s, fuerte = 0.09 s con destello
-			_spawn_star(contact_pos, inten)
+			_spawn_star(contact_pos, inten, m.marble_color.lerp(om.marble_color, 0.5).lerp(Color(1.0, 0.85, 0.3), 0.55))
 			if speed > 24.0:
 				juice.trigger_hitstop(0.09, true)
 				juice.haptic(45)
@@ -824,6 +826,9 @@ func _on_marble_impact(m: Marble, other: Node, contact_pos: Vector3, speed: floa
 				juice.spawn_onomatopoeia(camera.unproject_position(contact_pos + Vector3(0, 1.0, 0)), "x%d" % _shot_hits, UiKit.YELLOW)
 	else:
 		_shot_walls += 1
+		# La banda absorbe algo de energía (antes devolvía ~95%: se sentía pinball)
+		if not ((other is Node3D) and (other as Node3D).has_meta("obstacle_type")):
+			m.linear_velocity *= RAIL_KEEP
 		juice.play_bounce_sfx(clampf(speed / 20.0, 0.1, 0.8), 0.9)
 		arena.hit_rail(contact_pos, speed / 30.0)
 		if speed > 18.0:
@@ -1997,9 +2002,15 @@ func _trap_spot(p: int) -> Vector2:
 		for k in range(8):
 			var a := TAU * float(k) / 8.0
 			var c := bxz + Vector2(cos(a), sin(a)) * (POCKET_R + 0.9)
-			if absf(c.x) > hw or absf(c.y) > hl:
+			if absf(c.x) > hw or absf(c.y) > hl or not _inside_table(c, POCKET_R + 0.2):
 				continue
 			var ok := true
+			for ob in _round_obs:
+				if c.distance_to(ob["c"]) < float(ob["r"]) + POCKET_R + 0.3:
+					ok = false
+			for bp in _blocker_polys:
+				if Geometry2D.is_point_in_polygon(c, bp):
+					ok = false
 			for m in _table_marbles():
 				if Vector2(m.global_position.x, m.global_position.z).distance_to(c) < POCKET_R + 0.3:
 					ok = false
@@ -2167,10 +2178,21 @@ class TrayDot extends Control:
 
 
 ## Estrella de impacto: rayitas blancas que salen del choque (2D sobre la mesa).
-func _spawn_star(world_pos: Vector3, inten: float) -> void:
+func _spawn_star(world_pos: Vector3, inten: float, col: Color = Color(1.0, 0.82, 0.25)) -> void:
 	if inten < 0.25:
 		return
-	_star_layer().add(camera.unproject_position(world_pos + Vector3(0, 0.4, 0)), inten)
+	_ensure_impact_fx()
+	_impact_fx.burst(world_pos, inten, col)
+
+
+func _ensure_impact_fx() -> void:
+	if _impact_fx == null or not is_instance_valid(_impact_fx):
+		_impact_fx = ImpactFX.new()
+		add_child(_impact_fx)
+		_impact_fx.prewarm()
+
+
+var _impact_fx: ImpactFX = null
 
 
 var _stars_node: StarLayer = null
@@ -2232,7 +2254,7 @@ class StarLayer extends Node2D:
 
 ## Formas de mesa para experimentar. En 1v1 se elige al azar (con peso al rectángulo).
 const SHAPES := ["rect", "ovalo", "estadio", "hexagono", "cacahuate", "cruz", "octagono", "redondo", "cuadrado",
-	"dona", "reloj", "pinball", "islas"]
+	"dona", "reloj", "pinball", "islas", "hex_plano", "muescas", "hex_plano", "muescas", "hexagono", "octagono"]
 const SHAPES_IN_1V1 := true
 var table_shape := "rect"
 var _table_poly: PackedVector2Array = PackedVector2Array()
@@ -2244,7 +2266,8 @@ var force_shape := ""   # pruebas: fuerza una forma de mesa
 func _pick_shape() -> String:
 	if force_shape != "":
 		return force_shape
-	if not SHAPES_IN_1V1 or randf() < 0.3:
+	# menos rectángulos: las mesas con forma (sobre todo hexágonos y muescas) salen más
+	if not SHAPES_IN_1V1 or randf() < 0.15:
 		return "rect"
 	return SHAPES[randi_range(1, SHAPES.size() - 1)]
 
@@ -2323,6 +2346,21 @@ func _build_table(kind: String) -> void:
 				var a := PI + PI * float(i) / 20.0
 				poly.append(Vector2(cos(a) * W, -cz + sin(a) * W))
 			pk_raw = [Vector2(0, H), Vector2(0, -H), Vector2(W, cz), Vector2(-W, cz), Vector2(W, -cz), Vector2(-W, -cz)]
+		"hex_plano":
+			# Hexágono con arriba/abajo planos y picos a los lados
+			var tw := W * 0.5
+			poly = [Vector2(-tw, -H), Vector2(tw, -H), Vector2(W, 0), Vector2(tw, H), Vector2(-tw, H), Vector2(-W, 0)]
+			pk_raw = poly.duplicate()
+		"muescas":
+			# Rectángulo con dos "bahías" que entran desde las bandas laterales (simetría de giro):
+			# tapan tiros directos y hay que rodearlas
+			var nz := H * 0.36          # centro de cada muesca
+			var nh := 1.5               # medio ancho de la muesca
+			var nd := W * 0.5           # qué tanto entra
+			poly = [Vector2(-W, -H), Vector2(W, -H), Vector2(W, nz - nh), Vector2(W - nd, nz - nh), Vector2(W - nd, nz + nh),
+				Vector2(W, nz + nh), Vector2(W, H), Vector2(-W, H), Vector2(-W, -nz + nh), Vector2(-W + nd, -nz + nh),
+				Vector2(-W + nd, -nz - nh), Vector2(-W, -nz - nh)]
+			pk_raw = [Vector2(-W, -H), Vector2(W, -H), Vector2(W, H), Vector2(-W, H), Vector2(-W, nz), Vector2(W, -nz)]
 		"hexagono":
 			poly = [Vector2(0, -H), Vector2(W, -H * 0.45), Vector2(W, H * 0.45), Vector2(0, H), Vector2(-W, H * 0.45), Vector2(-W, -H * 0.45)]
 			pk_raw = poly.duplicate()
@@ -2370,7 +2408,7 @@ func _build_table(kind: String) -> void:
 			if kind == "islas" and absf(v.x) < 0.1:
 				pockets.append(v)
 			else:
-				pockets.append(v - v.normalized() * 0.95)
+				pockets.append(_pocket_clear_of_rails(v - v.normalized() * 0.95, poly))
 		_table_poly = PackedVector2Array(poly)
 	arena.setup_billiard_table(pockets, POCKET_R)
 	arena.set_table_shape(poly if table_shape != "rect" else [])
@@ -2394,6 +2432,35 @@ func _build_table(kind: String) -> void:
 	var up: float = float(_cast(Vector2(0, from_y), Vector2(0, 1), null)["t"]) + from_y
 	var dn: float = float(_cast(Vector2(0, -from_y), Vector2(0, -1), null)["t"]) + from_y
 	_home = [Vector2(0.0, up - 3.5), Vector2(0.0, -(dn - 3.5))]
+
+
+## Empuja el hoyo hacia dentro hasta que quede a POCKET_EDGE de TODAS las bandas
+## (en esquinas agudas el hoyo quedaba medio metido bajo la banda y se veía tapado).
+const POCKET_EDGE := 0.95
+
+
+func _pocket_clear_of_rails(v: Vector2, poly: Array) -> Vector2:
+	if poly.size() < 3:
+		return v
+	for _it in range(24):
+		var worst := 99.0
+		var push := Vector2.ZERO
+		for i in range(poly.size()):
+			var a: Vector2 = poly[i]
+			var b: Vector2 = poly[(i + 1) % poly.size()]
+			var cp := Geometry2D.get_closest_point_to_segment(v, a, b)
+			var d := cp.distance_to(v)
+			if not Geometry2D.is_point_in_polygon(v, PackedVector2Array(poly)):
+				d = -d
+			if d < worst:
+				worst = d
+				push = (v - cp).normalized() if d > 0.001 else -v.normalized()
+				if d < 0.0:
+					push = -push
+		if worst >= POCKET_EDGE - 0.01:
+			break
+		v += push * (POCKET_EDGE - worst) * 0.6
+	return v
 
 
 func _inside_table(c: Vector2, margin: float) -> bool:
@@ -2979,6 +3046,7 @@ func _toss_in(list: Array, msg: String) -> void:
 	_toss_gen += 1
 	var gen := _toss_gen
 	state = State.INTRO
+	_ensure_impact_fx()   # se prepara desde ya (compila el shader) para que el primer choque no dé tirón
 	# las botellas empiezan llenas con las canicas de cada quien
 	await get_tree().process_frame
 	for o in range(_bottles.size()):
@@ -3006,9 +3074,9 @@ func _toss_in(list: Array, msg: String) -> void:
 		m.collision_mask = 0
 		m.global_position = _bottle_world(o2)
 		m.visible = false
-		_toss_one(m, spot, 0.07 * i, gen, o2)
+		_toss_one(m, spot, TOSS_GAP * i, gen, o2, i)
 		i += 1
-	await get_tree().create_timer(0.07 * i + 0.75).timeout
+	await get_tree().create_timer(TOSS_GAP * i + 0.9).timeout
 	if gen != _toss_gen or not is_inside_tree():
 		return
 	await NewsPanel.show_new(hud, _table_news())
@@ -3067,7 +3135,11 @@ func _coin_flip() -> void:
 	tw.tween_callback(coin.queue_free)
 
 
-func _toss_one(m: Marble, spot: Vector3, delay: float, gen: int, o: int = 0) -> void:
+const TOSS_GAP := 0.085        # separación entre canica y canica al acomodarse
+const TOSS_PITCH0 := 0.85      # tono del primer "clac"; cada canica sube un poco
+
+
+func _toss_one(m: Marble, spot: Vector3, delay: float, gen: int, o: int = 0, idx: int = 0) -> void:
 	await get_tree().create_timer(delay).timeout
 	if not is_instance_valid(m) or gen != _toss_gen:
 		return
@@ -3075,13 +3147,33 @@ func _toss_one(m: Marble, spot: Vector3, delay: float, gen: int, o: int = 0) -> 
 		_bottles[o].take_marble()
 	m.visible = true
 	var a := m.global_position
-	var peak := 5.0 + randf() * 2.5
+	var peak := 4.5 + randf() * 1.5
+	var v := m.visual
+	v.scale = Vector3.ONE * 0.6
 	var tw := m.create_tween()
+	# Arco suave: avanza rápido al principio y frena al llegar (ease-out), altura en parábola
 	tw.tween_method(func(t: float) -> void:
 		if is_instance_valid(m):
-			var p := a.lerp(spot, t)
+			var e := 1.0 - pow(1.0 - t, 2.2)
+			var p := a.lerp(spot, e)
 			p.y = lerpf(a.y, spot.y, t) + peak * 4.0 * t * (1.0 - t)
-			m.global_position = p, 0.0, 1.0, 0.5).set_trans(Tween.TRANS_SINE)
+			m.global_position = p
+			v.scale = Vector3.ONE * lerpf(0.6, 1.0, minf(1.0, t * 2.5)), 0.0, 1.0, 0.55)
+	tw.tween_callback(func() -> void:
+		if not is_instance_valid(m):
+			return
+		m.global_position = spot
+		# cada canica suena un poquito más aguda que la anterior (escalera musical)
+		var pitch := TOSS_PITCH0 * pow(1.0594631, float(mini(idx, 14)) * 1.0)
+		juice.play_bounce_sfx(0.42, pitch, -2.0)
+		juice.spawn_dust_puff(spot, Vector3.ZERO, 0.45)
+		var sq := v.create_tween()
+		sq.tween_property(v, "scale", Vector3(1.28, 0.68, 1.28), 0.05)
+		sq.tween_property(v, "scale", Vector3.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
+	# rebotito antes de asentarse
+	tw.tween_method(func(t: float) -> void:
+		if is_instance_valid(m):
+			m.global_position = spot + Vector3(0, 0.55 * 4.0 * t * (1.0 - t), 0), 0.0, 1.0, 0.16)
 	tw.tween_callback(func() -> void:
 		if not is_instance_valid(m):
 			return
@@ -3090,12 +3182,7 @@ func _toss_one(m: Marble, spot: Vector3, delay: float, gen: int, o: int = 0) -> 
 		m.collision_layer = Marble.LAYER_MAIN
 		m.collision_mask = m.get_ground_collision_mask()
 		m.linear_velocity = Vector3.ZERO
-		juice.play_combo_clack(0.35, 1)
-		_spawn_star(spot, 0.25)
-		var v := m.visual
-		var sq := v.create_tween()
-		sq.tween_property(v, "scale", Vector3(1.25, 0.7, 1.25), 0.05)
-		sq.tween_property(v, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
+		juice.play_bounce_sfx(0.18, TOSS_PITCH0 * pow(1.0594631, float(mini(idx, 14))) * 1.5, -9.0))
 
 
 # ------------------------------------------------------------------ Frases rancias en partida
