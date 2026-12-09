@@ -118,6 +118,7 @@ func _ready() -> void:
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	DragScroll.attach(sc)
 	v.add_child(sc)
 	_grid = GridContainer.new()
 	_grid.columns = 2

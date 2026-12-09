@@ -95,6 +95,7 @@ func _build_deck_page() -> Control:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	DragScroll.attach(scroll)
 	scroll.scroll_deadzone = 14
 	v.add_child(scroll)
 	var grid := GridContainer.new()

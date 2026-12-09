@@ -18,6 +18,7 @@ func _ready() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	DragScroll.attach(scroll)
 	scroll.scroll_deadzone = 14
 	add_child(scroll)
 	_list = VBoxContainer.new()
