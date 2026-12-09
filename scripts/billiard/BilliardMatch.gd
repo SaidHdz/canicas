@@ -3167,6 +3167,10 @@ func _gimmicks_allowed() -> bool:
 	return true
 
 
+func _blink_allowed() -> bool:
+	return true
+
+
 func _clear_table_extras() -> void:
 	for n in _table_nodes:
 		if is_instance_valid(n):
@@ -3196,7 +3200,7 @@ func _build_table_extras(_poly: Array) -> void:
 		var n := 1 if randf() < 0.6 else 2
 		for i in range(n):
 			_place_zone(int(kinds[i]))
-	if pockets.size() >= 4 and randf() < 0.3:
+	if _blink_allowed() and pockets.size() >= 4 and randf() < 0.3:
 		_setup_blink(randi() % pockets.size())
 
 
