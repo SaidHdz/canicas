@@ -158,6 +158,7 @@ func start_round() -> void:
 		pockets.append(Vector2(-(hw - 0.7), 0.0))
 		pockets.append(Vector2(hw - 0.7, 0.0))
 	arena.setup_billiard_table(pockets, POCKET_R)
+	_build_table_props()
 
 	_home = [Vector2(0.0, hl - 4.5), Vector2(0.0, -(hl - 4.5))]
 	for p in range(2):
@@ -213,7 +214,7 @@ func _spawn_marble(xz: Vector2, col: Color, col2: Color, style: String) -> Marbl
 	marbles_container.add_child(m)
 	m.setup(0, "", col, col2, style)
 	m.has_shield = false
-	m.configure_arena_bounds(arena.half_width, arena.half_length, 0.01, 0.0, Vector2(999, 999), Vector2(999, 999), 1.0)
+	m.configure_arena_bounds(arena.half_width, arena.half_length, 0.01, 0.0, Vector2(999, 999), arena.mud_center, arena.mud_radius)
 	m.position = Vector3(xz.x, R, xz.y)
 	m.marble_impact.connect(_on_marble_impact)
 	return m
@@ -442,6 +443,7 @@ func _physics_process(delta: float) -> void:
 			a.linear_velocity = b.linear_velocity
 			b.linear_velocity = va
 			juice.spawn_callout(hud, camera.unproject_position(pa + Vector3(0, 1.2, 0)), "¡TRUEQUE!", TazoDB.get_color("trueque"))
+	_tick_surfaces_and_portals(delta)
 	var magnet := shooters[current].magnet_active
 	for m in _table_marbles():
 		var xz := Vector2(m.global_position.x, m.global_position.z)
@@ -509,6 +511,8 @@ func _on_marble_impact(m: Marble, other: Node, contact_pos: Vector3, speed: floa
 	if (m == s) and s.blast_armed and speed > 7.0:
 		s.blast_armed = false
 		_trigger_onda(contact_pos)
+	if other is Node3D and (other as Node3D).has_meta("obstacle_type"):
+		_on_prop_hit(m, other as Node3D, contact_pos, speed)
 	if other is Marble:
 		if m.get_instance_id() < other.get_instance_id():
 			var inten := clampf(speed / 20.0, 0.1, 1.0)
@@ -1246,3 +1250,229 @@ func _rim_spin(m: Marble, pk: Vector2, from: Vector2) -> void:
 		if is_instance_valid(m):
 			m.eliminate(true))
 	juice.play_bounce_sfx(0.3, 1.4, -4.0)
+
+
+# ------------------------------------------------------------------ Mesa: obstáculos y superficies
+
+var _ice_center: Vector2 = Vector2(999, 999)
+var _ice_r: float = 0.0
+var _breakables: Dictionary = {}       # instance_id del cuerpo -> {node, hp, mesh}
+var _portals: Array[Vector2] = []
+var _portal_nodes: Array[Node3D] = []
+var _portal_cd: Dictionary = {}        # instance_id de canica -> msec hasta cuando no se teletransporta
+
+
+func _build_table_props() -> void:
+	for n in _portal_nodes:
+		if is_instance_valid(n):
+			n.queue_free()
+	_portal_nodes.clear()
+	_portals.clear()
+	_breakables.clear()
+	_portal_cd.clear()
+	var placed: Array[Dictionary] = [{"pos": Vector2.ZERO, "r": 4.4}]
+	for pk in pockets:
+		placed.append({"pos": pk, "r": POCKET_R + 1.4})
+	for h in [Vector2(0.0, arena.half_length - 4.5), Vector2(0.0, -(arena.half_length - 4.5))]:
+		placed.append({"pos": h, "r": 2.4})
+
+	# Superficie: lodo, hielo o ninguna
+	var mud_c := Vector2(999, 999)
+	var mud_r := 2.0
+	_ice_center = Vector2(999, 999)
+	_ice_r = 2.4
+	var roll := randf()
+	if roll < 0.3:
+		mud_c = _prop_spot(placed, mud_r + 0.4)
+		if mud_c.x < 900.0:
+			placed.append({"pos": mud_c, "r": mud_r + 0.6})
+	elif roll < 0.6:
+		_ice_center = _prop_spot(placed, _ice_r + 0.4)
+		if _ice_center.x < 900.0:
+			placed.append({"pos": _ice_center, "r": _ice_r + 0.6})
+	arena.set_table_surfaces(mud_c, mud_r, _ice_center, _ice_r)
+
+	for i in range(randi_range(0, 2)):
+		var sp := _prop_spot(placed, 1.4)
+		if sp.x < 900.0:
+			placed.append({"pos": sp, "r": 1.8})
+			arena.spawn_bumper(sp)
+	for i in range(randi_range(0, 2)):
+		var sp2 := _prop_spot(placed, 1.4)
+		if sp2.x < 900.0:
+			placed.append({"pos": sp2, "r": 1.8})
+			_spawn_breakable(sp2)
+	if randf() < 0.5:
+		var sp3 := _prop_spot(placed, 2.2)
+		if sp3.x < 900.0:
+			placed.append({"pos": sp3, "r": 2.4})
+			_spawn_rebote_wall(sp3)
+	if randf() < 0.35:
+		var a := _prop_spot(placed, 1.3)
+		if a.x < 900.0:
+			placed.append({"pos": a, "r": 1.6})
+			var b := _prop_spot(placed, 1.3)
+			if b.x < 900.0 and a.distance_to(b) > 8.0:
+				placed.append({"pos": b, "r": 1.6})
+				_portals = [a, b]
+				_portal_nodes.append(_spawn_portal_visual(a, Color(0.62, 0.36, 1.0)))
+				_portal_nodes.append(_spawn_portal_visual(b, Color(1.0, 0.55, 0.15)))
+
+
+func _prop_spot(placed: Array[Dictionary], r: float) -> Vector2:
+	var hw := arena.half_width - 2.0 - r * 0.5
+	var hl := arena.half_length - 2.4 - r * 0.5
+	for _t in range(40):
+		var c := Vector2(randf_range(-hw, hw), randf_range(-hl, hl))
+		var ok := true
+		for p in placed:
+			if c.distance_to(p["pos"]) < float(p["r"]) + r:
+				ok = false
+				break
+		if ok:
+			return c
+	return Vector2(999, 999)
+
+
+func _spawn_breakable(xz: Vector2) -> void:
+	var body := StaticBody3D.new()
+	body.position = Vector3(xz.x, 0.0, xz.y)
+	body.rotation.y = randf_range(0.0, PI)
+	body.set_meta("obstacle_type", "breakable")
+	body.collision_layer = Marble.LAYER_SOLID_OBSTACLES
+	body.collision_mask = 0
+	var pm := PhysicsMaterial.new()
+	pm.bounce = 0.7
+	pm.friction = 0.0
+	body.physics_material_override = pm
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.5, 1.2, 1.5)
+	col.shape = box
+	col.position.y = 0.5
+	body.add_child(col)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.4, 1.0, 1.4)
+	mi.mesh = bm
+	mi.position.y = 0.5
+	mi.material_override = arena.make_prop_material(Color(1.0, 0.78, 0.30))
+	body.add_child(mi)
+	arena.get_props_container().add_child(body)
+	_breakables[body.get_instance_id()] = {"node": body, "hp": 2, "mesh": mi}
+
+
+func _spawn_rebote_wall(xz: Vector2) -> void:
+	var body := StaticBody3D.new()
+	body.position = Vector3(xz.x, 0.0, xz.y)
+	body.rotation.y = randf_range(0.0, PI)
+	body.set_meta("obstacle_type", "rebote")
+	body.collision_layer = Marble.LAYER_SOLID_OBSTACLES
+	body.collision_mask = 0
+	var pm := PhysicsMaterial.new()
+	pm.bounce = 1.0
+	pm.friction = 0.0
+	body.physics_material_override = pm
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(3.4, 1.2, 0.55)
+	col.shape = box
+	col.position.y = 0.5
+	body.add_child(col)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(3.3, 0.8, 0.5)
+	mi.mesh = bm
+	mi.position.y = 0.4
+	mi.material_override = arena.make_prop_material(Color(0.62, 0.36, 1.0))
+	body.add_child(mi)
+	arena.get_props_container().add_child(body)
+
+
+func _spawn_portal_visual(xz: Vector2, col: Color) -> Node3D:
+	var mi := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.75
+	tm.outer_radius = 1.05
+	mi.mesh = tm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = col
+	mi.material_override = mat
+	mi.scale = Vector3(1.0, 0.25, 1.0)
+	add_child(mi)
+	mi.global_position = Vector3(xz.x, 0.08, xz.y)
+	var inner := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.78
+	cyl.bottom_radius = 0.78
+	cyl.height = 0.02
+	inner.mesh = cyl
+	var im := StandardMaterial3D.new()
+	im.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	im.albedo_color = col.darkened(0.55)
+	inner.material_override = im
+	mi.add_child(inner)
+	var tw := mi.create_tween().set_loops()
+	tw.tween_property(mi, "rotation:y", TAU, 2.0).from(0.0)
+	return mi
+
+
+func _tick_surfaces_and_portals(delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	for m in _table_marbles():
+		var xz := Vector2(m.global_position.x, m.global_position.z)
+		# Hielo: devolvemos casi toda la fricción, la canica se desliza
+		if _ice_center.x < 900.0 and xz.distance_to(_ice_center) < _ice_r:
+			var v := m.linear_velocity
+			if v.length() > 0.3:
+				m.linear_velocity += v.normalized() * (Marble.ROLLING_DECEL * 0.85 * delta)
+		# Portales: entras por uno y sales por el otro con la misma velocidad
+		if _portals.size() == 2 and now >= int(_portal_cd.get(m.get_instance_id(), 0)):
+			for i in range(2):
+				if xz.distance_to(_portals[i]) < 0.7:
+					var out := _portals[1 - i]
+					var v2 := m.linear_velocity
+					var push := Vector2(v2.x, v2.z).normalized() * 1.0 if v2.length() > 0.1 else Vector2.ZERO
+					m.global_position = Vector3(out.x + push.x, m.global_position.y, out.y + push.y)
+					_portal_cd[m.get_instance_id()] = now + 700
+					juice.spawn_impact_vfx(Vector3(out.x, 0.3, out.y), 0.6, Color(0.62, 0.36, 1.0), false)
+					juice.play_bounce_sfx(0.5, 1.6, -3.0)
+					break
+
+
+func _on_prop_hit(m: Marble, body: Node3D, contact_pos: Vector3, speed: float) -> void:
+	var t := String(body.get_meta("obstacle_type"))
+	match t:
+		"rebote":
+			m.linear_velocity = (m.linear_velocity * 1.3).limit_length(42.0)
+			juice.play_bumper_sfx(clampf(speed / 18.0, 0.3, 1.0))
+			juice.spawn_impact_vfx(contact_pos, 0.6, Color(0.62, 0.36, 1.0), false)
+			if state == State.MOVING:
+				shooters[current].add_adrenaline(3)
+		"bumper":
+			m.linear_velocity = (m.linear_velocity * 1.12).limit_length(40.0)
+			juice.play_bumper_sfx(clampf(speed / 18.0, 0.3, 1.0))
+		"breakable":
+			if speed < 5.0:
+				return
+			var info: Dictionary = _breakables.get(body.get_instance_id(), {})
+			if info.is_empty():
+				return
+			info["hp"] = int(info["hp"]) - 1
+			var mi: MeshInstance3D = info["mesh"]
+			if int(info["hp"]) > 0:
+				mi.material_override = arena.make_prop_material(Color(0.85, 0.52, 0.22))
+				mi.scale = Vector3(0.92, 0.85, 0.92)
+				juice.play_rock_sfx(0.7)
+				juice.spawn_onomatopoeia(camera.unproject_position(contact_pos + Vector3(0, 1.0, 0)), "¡CRAC!", UiKit.YELLOW)
+			else:
+				_breakables.erase(body.get_instance_id())
+				juice.spawn_impact_vfx(body.global_position + Vector3(0, 0.5, 0), 1.0, Color(1.0, 0.78, 0.30), true)
+				juice.play_rock_sfx(1.0)
+				juice.trigger_hitstop(0.05)
+				camera_rig.add_trauma(0.25, 0.0, Vector3.ZERO)
+				juice.spawn_callout(hud, camera.unproject_position(body.global_position + Vector3(0, 1.2, 0)), "¡ROTO!", UiKit.YELLOW)
+				if state == State.MOVING:
+					shooters[current].add_adrenaline(12)
+				body.queue_free()

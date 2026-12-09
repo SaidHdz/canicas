@@ -26,6 +26,9 @@ uniform vec2 pit_center = vec2(0.0, 0.0);
 uniform float pit_radius : hint_range(0.5, 4.0) = 1.15;
 uniform float pit_depth = 0.52;
 uniform vec2 mud_center = vec2(999.0, 999.0);
+// Hielo (billar): las canicas casi no frenan encima
+uniform vec2 ice_center = vec2(999.0, 999.0);
+uniform float ice_radius = 2.0;
 uniform float mud_radius = 1.85;
 uniform float raya_z = 14.6;
 
@@ -144,6 +147,19 @@ void fragment() {
 		vec2 q = cuv - jitter;
 		float d = min(seg_d(q, vec2(-0.09, -0.09), vec2(0.09, 0.09)), seg_d(q, vec2(-0.09, 0.09), vec2(0.09, -0.09)));
 		soil = mix(soil, earth_dark.rgb * 0.72, 1.0 - smoothstep(0.022 - aa, 0.022 + aa, d));
+	}
+
+	// Hielo: azul claro con vetas blancas y contorno de tinta
+	vec2 iq = wp - ice_center;
+	float ice_wob = sin(atan(iq.y, iq.x) * 6.0) * 0.10;
+	float r_ice = length(iq) + ice_wob;
+	if (r_ice < ice_radius + 0.15) {
+		float inside_i = 1.0 - smoothstep(ice_radius - aa, ice_radius + aa, r_ice);
+		vec3 ice = vec3(0.70, 0.88, 1.0);
+		float streak = abs(fract((iq.x + iq.y) * 0.9) - 0.5);
+		ice = mix(ice, vec3(0.97, 1.0, 1.0), (1.0 - smoothstep(0.05 - aa, 0.05 + aa, streak)) * 0.8);
+		soil = mix(soil, ice, inside_i);
+		soil = mix(soil, ink_color.rgb, 1.0 - smoothstep(0.06 - aa, 0.06 + aa, abs(r_ice - ice_radius)));
 	}
 
 	// Lodo: chocolate húmedo con brillos, burbujas y contorno de tinta
