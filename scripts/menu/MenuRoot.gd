@@ -189,7 +189,14 @@ func _build_ui() -> void:
 		_pager.add_child(s)
 		_screens.append(s)
 	var home := _screens[1] as HomeScreen
-	home.play_requested.connect(func() -> void: get_tree().change_scene_to_file(GameConfig.get_match_scene()))
+	home.play_requested.connect(func() -> void:
+		if GameConfig.match_type == "casual":
+			_open_casual_map()
+		else:
+			get_tree().change_scene_to_file(GameConfig.get_match_scene()))
+	if GameConfig.open_casual_map:
+		GameConfig.open_casual_map = false
+		_open_casual_map.call_deferred()
 	home.config_changed.connect(func() -> void: (_screens[2] as DeckScreen).refresh())
 	var deck := _screens[2] as DeckScreen
 	deck.deck_changed.connect(_rebuild_deck_tazos)
@@ -209,12 +216,13 @@ func _build_ui() -> void:
 	top.add_child(_title)
 	_pill = UiKit.currency_pill("canica", str(GameConfig.marbles_bank))
 	top.add_child(_pill)
-	GameConfig.marbles_bank_changed.connect(func(v: int) -> void: (_pill.get_node("Amount") as Label).text = str(v))
+	GameConfig.marbles_bank_changed.connect(_on_bank_changed)
 	var coin_pill := UiKit.currency_pill("moneda", str(GameConfig.monedas))
 	coin_pill.custom_minimum_size.x = 150
 	top.add_child(coin_pill)
-	GameConfig.monedas_changed.connect(func(v: int) -> void: (coin_pill.get_node("Amount") as Label).text = str(v))
-	GameConfig.collection_changed.connect(func() -> void: _rebuild_deck_tazos(GameConfig.get_player_deck(0)))
+	_coin_pill = coin_pill
+	GameConfig.monedas_changed.connect(_on_monedas_changed)
+	GameConfig.collection_changed.connect(_on_collection_changed)
 
 	# Barra inferior de pestañas (fondo marino, pestaña activa resaltada)
 	var bar_bg := Panel.new()
@@ -301,3 +309,33 @@ func _input(event: InputEvent) -> void:
 			var d := t.position - _touch_start
 			if absf(d.x) > SWIPE_MIN and absf(d.y) < absf(d.x) * 0.6:
 				_go_to(tab + (1 if d.x < 0 else -1))
+
+
+func _exit_tree() -> void:
+	UiKit.disconnect_from_config(self)
+
+
+func _open_casual_map() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+	var map := CasualMap.new()
+	map.tree_exited.connect(layer.queue_free)
+	layer.add_child(map)
+
+
+var _coin_pill: Control = null
+
+
+func _on_bank_changed(v: int) -> void:
+	if is_instance_valid(_pill):
+		(_pill.get_node("Amount") as Label).text = str(v)
+
+
+func _on_monedas_changed(v: int) -> void:
+	if is_instance_valid(_coin_pill):
+		(_coin_pill.get_node("Amount") as Label).text = str(v)
+
+
+func _on_collection_changed() -> void:
+	_rebuild_deck_tazos(GameConfig.get_player_deck(0))

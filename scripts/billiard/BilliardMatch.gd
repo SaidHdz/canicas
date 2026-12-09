@@ -161,18 +161,8 @@ func start_round() -> void:
 
 	var hw := arena.half_width
 	var hl := arena.half_length
-	pockets.clear()
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			pockets.append(Vector2(sx * (hw - 0.95), sz * (hl - 0.95)))
-	if randf() < 0.5:
-		pockets.append(Vector2(-(hw - 0.7), 0.0))
-		pockets.append(Vector2(hw - 0.7, 0.0))
-	arena.setup_billiard_table(pockets, POCKET_R)
-	_build_table_props()
+	_build_table(_pick_shape())
 	arena.apply_table_theme.call_deferred(randi())
-
-	_home = [Vector2(0.0, hl - 4.5), Vector2(0.0, -(hl - 4.5))]
 	for p in range(2):
 		var cfg := GameConfig.get_player_config(p)
 		var s := _spawn_marble(_home[p], cfg.get("primary_color", Color.RED), cfg.get("secondary_color", Color.ORANGE),
@@ -225,9 +215,16 @@ func start_round() -> void:
 func _spawn_marble(xz: Vector2, col: Color, col2: Color, style: String) -> Marble:
 	var m := MARBLE_SCENE.instantiate() as Marble
 	marbles_container.add_child(m)
+	m.flat_look = GameConfig.marble_look
 	m.setup(0, "", col, col2, style)
 	m.has_shield = false
 	m.linear_damp = 0.3
+	if m.ribbon:
+		# Rastro delgado blanco que se desvanece (estilo rayón de velocidad)
+		m.ribbon.min_speed = 5.0
+		m.ribbon.trail_color = Color(1, 1, 1, 0.6)
+		m.ribbon._mat.set_shader_parameter("base_width", 0.26)
+		m.ribbon._mat.set_shader_parameter("fade_tail", true)
 	m.configure_arena_bounds(arena.half_width, arena.half_length, 0.01, 0.0, Vector2(999, 999), arena.mud_center, arena.mud_radius)
 	m.position = Vector3(xz.x, R, xz.y)
 	m.marble_impact.connect(_on_marble_impact)
@@ -363,6 +360,8 @@ func _refresh_aim_visual() -> void:
 	var s := shooters[current]
 	if shot_cancelled:
 		aim_visual.clear_aim()
+		if _guide:
+			_guide.hide_guide()
 		s.clear_aim_charge()
 		camera_rig.set_aim_tension(0.0)
 		return
@@ -370,8 +369,171 @@ func _refresh_aim_visual() -> void:
 	var strength := clampf(pull_vector.length() / max_pull, 0.0, 1.0)
 	s.set_aim_charge(dir, strength)
 	camera_rig.set_aim_pull(strength, dir, s.global_position)
-	aim_visual.update_aim_short(_guide_points(s.global_position, dir, lerpf(2.6, 6.5, strength)),
-		pull_vector, max_pull, deadzone, drag_start, drag_current)
+	if pull_vector.length() < deadzone:
+		_guide.hide_guide()
+		return
+	_update_guide(s, Vector2(dir.x, dir.z).normalized(), strength)
+
+
+# ------------------------------------------------------------------ Visor de tiro (trayectoria real)
+
+var _guide: AimGuide = null
+var _wall_segs: Array = []   # [a: Vector2, b: Vector2, n_hacia_adentro: Vector2]
+
+
+func _set_rect_walls() -> void:
+	var hw := arena.half_width
+	var hl := arena.half_length
+	var c := [Vector2(-hw, -hl), Vector2(hw, -hl), Vector2(hw, hl), Vector2(-hw, hl)]
+	_set_poly_walls(c)
+
+
+## Paredes a partir de un polígono en sentido horario o antihorario (normales hacia el centro).
+func _set_poly_walls(poly: Array) -> void:
+	_wall_segs.clear()
+	var ctr := Vector2.ZERO
+	for p in poly:
+		ctr += p
+	ctr /= float(poly.size())
+	for i in range(poly.size()):
+		var a: Vector2 = poly[i]
+		var b: Vector2 = poly[(i + 1) % poly.size()]
+		var n := Vector2(-(b - a).y, (b - a).x).normalized()
+		if n.dot(ctr - (a + b) * 0.5) < 0.0:
+			n = -n
+		_wall_segs.append([a, b, n])
+
+
+## Primer choque de una canica de radio R que sale de `o` en dirección `d`.
+## Devuelve {t, kind: "ball"/"wall"/"none", ball, normal}
+func _cast(o: Vector2, d: Vector2, ignore: Marble, max_t: float = 80.0) -> Dictionary:
+	var best := {"t": max_t, "kind": "none"}
+	for m in _table_marbles():
+		if m == ignore:
+			continue
+		var c := Vector2(m.global_position.x, m.global_position.z)
+		var oc := o - c
+		var b := oc.dot(d)
+		var cc := oc.length_squared() - (2.0 * R) * (2.0 * R)
+		var disc := b * b - cc
+		if disc < 0.0:
+			continue
+		var t := -b - sqrt(disc)
+		if t > 0.001 and t < float(best["t"]):
+			best = {"t": t, "kind": "ball", "ball": m}
+	for seg in _wall_segs:
+		var a: Vector2 = seg[0] + seg[2] * R
+		var bb: Vector2 = seg[1] + seg[2] * R
+		var n: Vector2 = seg[2]
+		var den := d.dot(n)
+		if den >= -0.0001:
+			continue
+		var t := (a - o).dot(n) / den
+		if t <= 0.001 or t >= float(best["t"]):
+			continue
+		var hit := o + d * t
+		var ab := bb - a
+		var u := (hit - a).dot(ab) / ab.length_squared()
+		if u < -0.05 or u > 1.05:
+			continue
+		best = {"t": t, "kind": "wall", "normal": n}
+	return best
+
+
+func _update_guide(s: Marble, d: Vector2, strength: float) -> void:
+	if _guide == null:
+		_guide = AimGuide.new()
+		aim_visual.get_parent().add_child(_guide)
+	var o := Vector2(s.global_position.x, s.global_position.z)
+	var segs: Array = []   # pares de puntos en pantalla
+	var ghost := Vector2.INF
+	var tgt_line: Array = []
+	var defl_line: Array = []
+	var bounces := 0
+	var cur := o
+	var dir := d
+	var reach := lerpf(10.0, 40.0, strength)
+	while reach > 0.0 and bounces <= 1:
+		var h := _cast(cur, dir, s, reach)
+		var t: float = h["t"]
+		var end := cur + dir * t
+		segs.append([_scr(cur), _scr(end)])
+		reach -= t
+		if h["kind"] == "ball":
+			ghost = end
+			var bc := Vector2((h["ball"] as Marble).global_position.x, (h["ball"] as Marble).global_position.z)
+			var nrm := (bc - end).normalized()
+			var cut := clampf(dir.dot(nrm), 0.0, 1.0)
+			tgt_line = [_scr(bc), _scr(bc + nrm * lerpf(1.5, 6.0, strength) * cut)]
+			var tang := dir - nrm * dir.dot(nrm)
+			if tang.length() > 0.05:
+				defl_line = [_scr(end), _scr(end + tang.normalized() * lerpf(1.0, 3.5, strength) * (1.0 - cut))]
+			break
+		elif h["kind"] == "wall":
+			var n: Vector2 = h["normal"]
+			dir = dir - 2.0 * dir.dot(n) * n
+			cur = end
+			bounces += 1
+		else:
+			break
+	var ghost_scr := _scr(ghost) if ghost != Vector2.INF else Vector2.INF
+	var r_px := (_scr(o + Vector2(R, 0)) - _scr(o)).length()
+	_guide.show_guide(segs, ghost_scr, r_px, tgt_line, defl_line, _scr(o), strength)
+
+
+func _scr(p: Vector2) -> Vector2:
+	return camera.unproject_position(Vector3(p.x, R * 0.5, p.y))
+
+
+class AimGuide extends Node2D:
+	var segs: Array = []
+	var ghost := Vector2.INF
+	var r_px := 10.0
+	var tgt: Array = []
+	var defl: Array = []
+	var origin := Vector2.ZERO
+	var strength := 0.0
+	var on := false
+
+	func show_guide(p_segs: Array, p_ghost: Vector2, p_r: float, p_tgt: Array, p_defl: Array, p_origin: Vector2, p_str: float) -> void:
+		segs = p_segs; ghost = p_ghost; r_px = p_r; tgt = p_tgt; defl = p_defl; origin = p_origin; strength = p_str
+		on = true
+		queue_redraw()
+
+	func hide_guide() -> void:
+		on = false
+		queue_redraw()
+
+	func _draw() -> void:
+		if not on:
+			return
+		var white := Color(1, 1, 1, 0.92)
+		var shade := Color(0, 0, 0, 0.25)
+		for i in range(segs.size()):
+			var a: Vector2 = segs[i][0]
+			var b: Vector2 = segs[i][1]
+			if i == 0:
+				draw_line(a + Vector2(0, 2), b + Vector2(0, 2), shade, 4.0, true)
+				draw_line(a, b, white, 3.0, true)
+			else:
+				# después del rebote: punteada
+				var L := a.distance_to(b)
+				var dd := (b - a) / maxf(L, 0.001)
+				var k := 0.0
+				while k < L:
+					draw_line(a + dd * k, a + dd * minf(k + 10.0, L), Color(1, 1, 1, 0.7), 2.5, true)
+					k += 18.0
+		if ghost != Vector2.INF:
+			draw_arc(ghost, r_px, 0.0, TAU, 28, Color(0, 0, 0, 0.3), 5.0, true)
+			draw_arc(ghost, r_px, 0.0, TAU, 28, white, 2.5, true)
+		if tgt.size() == 2:
+			draw_line(tgt[0], tgt[1], Color(1.0, 0.9, 0.35, 0.95), 3.0, true)
+		if defl.size() == 2:
+			draw_line(defl[0], defl[1], Color(1, 1, 1, 0.5), 2.0, true)
+		# anillo de fuerza alrededor de la tiradora
+		var col := Color.WHITE.lerp(Color(1.0, 0.35, 0.2), strength)
+		draw_arc(origin, r_px * 2.0, -PI * 0.5, -PI * 0.5 + TAU * strength, 32, Color(0, 0, 0, 0.35), 7.0, true)
+		draw_arc(origin, r_px * 2.0, -PI * 0.5, -PI * 0.5 + TAU * strength, 32, col, 4.0, true)
 
 
 func _guide_points(from: Vector3, dir: Vector3, length: float) -> PackedVector2Array:
@@ -399,6 +561,8 @@ func _launch(vel: Vector3) -> void:
 	juice.spawn_launch_burst(s.global_position, dir, strength)
 	_first_contact_done = false
 	_rayo_hit = false
+	if _guide:
+		_guide.hide_guide()
 	_clock_label.visible = false
 	if s.split_armed:
 		s.split_armed = false
@@ -424,6 +588,8 @@ func _launch(vel: Vector3) -> void:
 # ------------------------------------------------------------------ Física del tiro
 
 func _process(delta: float) -> void:
+	if _guide and _guide.on and not is_dragging and not _ai_pending:
+		_guide.hide_guide()
 	if state == State.AIMING or state == State.MOVING:
 		camera_rig.set_follow_target(shooters[current].global_position if not _shooter_pocketed[current] else Vector3.ZERO)
 	if state == State.AIMING and not shooters[current].is_bot and not game_over_modal.visible:
@@ -439,9 +605,7 @@ func _process(delta: float) -> void:
 			var cur := str_target * (t - 0.3) / 0.7
 			var d := _ai_vel.normalized()
 			s.set_aim_charge(d, cur)
-			var m_scr := camera.unproject_position(s.global_position)
-			aim_visual.update_aim_short(_guide_points(s.global_position, d, lerpf(2.6, 6.5, cur)),
-				Vector2(0.0, -cur * max_pull), max_pull, deadzone, m_scr, m_scr)
+			_update_guide(s, Vector2(d.x, d.z).normalized(), cur)
 		if _ai_timer >= _ai_wait:
 			_ai_pending = false
 			aim_visual.clear_aim()
@@ -562,17 +726,26 @@ func _on_marble_impact(m: Marble, other: Node, contact_pos: Vector3, speed: floa
 			if speed > 9.0:
 				m.play_elastic_squash(clampf(speed / 24.0, 0.3, 1.0))
 				om.play_elastic_squash(clampf(speed / 24.0, 0.3, 1.0))
-			# Micro hit-stop progresivo: suave = nada, fuerte = 0.03 s con destello
-			if speed > 20.0:
-				juice.trigger_hitstop(0.03)
+			# Hit-stop progresivo y exagerado: medio = 0.05 s, fuerte = 0.09 s con destello
+			_spawn_star(contact_pos, inten)
+			if speed > 24.0:
+				juice.trigger_hitstop(0.09, true)
+				m.hit_flash_white(0.08)
+				om.hit_flash_white(0.08)
+				camera_rig.add_trauma(0.32, 0.8, n.normalized())
+			elif speed > 13.0:
+				juice.trigger_hitstop(0.05)
 				m.hit_flash_white(0.05)
 				om.hit_flash_white(0.05)
-				camera_rig.add_trauma(clampf(speed / 60.0, 0.08, 0.3), 0.0, n.normalized())
+				camera_rig.add_trauma(clampf(speed / 60.0, 0.1, 0.25), 0.0, n.normalized())
 			if _shot_hits >= 3 and _shot_hits % 2 == 1:
 				juice.spawn_onomatopoeia(camera.unproject_position(contact_pos + Vector3(0, 1.0, 0)), "x%d" % _shot_hits, UiKit.YELLOW)
 	else:
 		_shot_walls += 1
 		juice.play_bounce_sfx(clampf(speed / 20.0, 0.1, 0.8), 0.9)
+		arena.hit_rail(contact_pos, speed / 30.0)
+		if speed > 18.0:
+			juice.trigger_hitstop(0.04)
 		if _pinball and speed > 3.0:
 			m.linear_velocity = (m.linear_velocity * 1.35).limit_length(40.0)
 			juice.play_bumper_sfx(0.6)
@@ -601,13 +774,13 @@ func _pocket(m: Marble, pk: Vector2) -> void:
 		if slow:
 			_rim_spin(m, pk, spin_from)
 		else:
-			m.global_position = Vector3(pk.x, m.global_position.y, pk.y)
-			m.eliminate(true)
+			_sink_into(m, pk)
 	_shot_pocketed.append(entry)
 	var delay := 0.35 if (slow and shooter_idx < 0) else 0.0
 	if delay > 0.0:
 		await get_tree().create_timer(delay).timeout
 	_pocket_fx(m, pk, entry)
+	_fly_to_tray(pk, entry)
 
 
 ## Remate del hoyo: pop grave, columna de chispas, destello, hit-stop y letrero.
@@ -617,7 +790,7 @@ func _pocket_fx(m: Marble, pk: Vector2, entry: Dictionary) -> void:
 	for i in range(4):
 		juice.spawn_impact_vfx(Vector3(pk.x, 0.2 + float(i) * 0.7, pk.y), 0.9 - float(i) * 0.15, fx_col if i % 2 == 0 else UiKit.YELLOW, i == 0)
 	juice.play_pocket_pop()
-	juice.trigger_hitstop(0.045, true)
+	juice.trigger_hitstop(0.1, true)
 	juice.haptic(30)
 	camera_rig.add_trauma(0.22, 0.6, Vector3.ZERO)
 	var txt := "¡AL HOYO!"
@@ -652,7 +825,10 @@ func _hide_shooter(m: Marble, pk: Vector2) -> void:
 	if m.ribbon:
 		m.ribbon.clear_trail()
 	var tw := m.create_tween()
-	tw.tween_property(m.visual, "scale", Vector3.ONE * 0.05, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(m, "global_position", Vector3(pk.x, m.global_position.y, pk.y), 0.12).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(m.visual, "scale", Vector3.ONE * 0.8, 0.12)
+	tw.tween_property(m.visual, "position:y", -0.8, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(m.visual, "scale", Vector3.ONE * 0.05, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void: m.visible = false)
 
 
@@ -814,6 +990,8 @@ func _free_spot_near(target: Vector2) -> Vector2:
 
 func _spot_ok(c: Vector2, hw: float, hl: float, ignore: Marble = null) -> bool:
 	if absf(c.x) > hw or absf(c.y) > hl:
+		return false
+	if not _inside_table(c, R + 0.3):
 		return false
 	for pk in pockets:
 		if c.distance_to(pk) < POCKET_R + 1.0:
@@ -1058,7 +1236,15 @@ func _restyle_modals() -> void:
 		var pnl := get_node_or_null(panel_path) as PanelContainer
 		if pnl:
 			pnl.add_theme_stylebox_override("panel", UiKit.skin_box(UiKit.PANEL_SOLID, 22))
-	for l in [winner_label, economy_label, get_node_or_null("HUD/PauseModal/Center/Panel/Margin/VBox/TitleLabel")]:
+	var extra: Array = []
+	for vb in [winner_label.get_parent(), get_node_or_null("HUD/PauseModal/Center/Panel/Margin/VBox")]:
+		if vb:
+			for ch in vb.get_children():
+				if ch is Label and not (ch in [winner_label, economy_label]):
+					extra.append(ch)
+					(ch as Label).add_theme_font_size_override("font_size", 30)
+					(ch as Label).add_theme_color_override("font_color", UiKit.CREAM)
+	for l in [winner_label, economy_label] + extra:
 		if l is Label:
 			(l as Label).add_theme_font_override("font", UiKit.FONT)
 			(l as Label).add_theme_color_override("font_outline_color", UiBox.INK)
@@ -1660,7 +1846,7 @@ func _place_trays() -> void:
 		var card: Control = floating_hud._cards[i]
 		var r := card.get_global_rect()
 		var t := _trays[i]
-		t.size = Vector2(5 * 26 + 8, 30)
+		t.size = Vector2(t.slots * 26 + 8, 30)
 		# debajo de la tarjeta de arriba / encima de la de abajo
 		var y := r.end.y + 6.0 if r.position.y < 400.0 else r.position.y - 84.0
 		t.global_position = Vector2(r.get_center().x - t.size.x * 0.5, y)
@@ -1676,16 +1862,14 @@ func _update_trays() -> void:
 class PocketTray extends Control:
 	var color := Color.WHITE
 	var filled := 0
+	var slots := 5
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		var bg := StyleBoxFlat.new()
-		bg.bg_color = Color(0.04, 0.05, 0.12, 0.7)
-		bg.set_corner_radius_all(15)
-		draw_style_box(bg, Rect2(Vector2.ZERO, size))
-		for k in range(5):
+		draw_style_box(UiBox.make(UiKit.NAVY, 12, 4, 3), Rect2(Vector2(0, -2), size + Vector2(0, 6)))
+		for k in range(slots):
 			var c := Vector2(17 + k * 26, size.y * 0.5)
 			if k < filled:
 				draw_circle(c, 10.0, Color(0.04, 0.05, 0.12))
@@ -1693,3 +1877,210 @@ class PocketTray extends Control:
 				draw_circle(c + Vector2(-2.5, -2.5), 2.6, Color(1, 1, 1, 0.7))
 			else:
 				draw_arc(c, 8.0, 0.0, TAU, 20, Color(1, 1, 1, 0.35), 2.0, true)
+
+
+## Cae al hoyo de forma visible: rueda al centro del hoyo, se hunde y se encoge.
+func _sink_into(m: Marble, pk: Vector2) -> void:
+	m.linear_velocity = Vector3.ZERO
+	m.set_deferred("freeze", true)
+	m.set_deferred("collision_layer", 0)
+	m.set_deferred("collision_mask", 0)
+	var tw := m.create_tween()
+	tw.tween_property(m, "global_position", Vector3(pk.x, m.global_position.y, pk.y), 0.12).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(m.visual, "scale", Vector3.ONE * 0.8, 0.12)
+	tw.tween_callback(func() -> void: m.eliminate(true))
+
+
+## Una bolita vuela del hoyo a la charola del dueño (así se ve a dónde se fue la canica).
+func _fly_to_tray(pk: Vector2, entry: Dictionary) -> void:
+	if String(entry["kind"]) != "ball":
+		return
+	var o := int(entry["owner"])
+	if o < 0 or o >= _trays.size() or not is_instance_valid(_trays[o]):
+		return
+	var dot := TrayDot.new()
+	dot.color = shooters[o].marble_color
+	hud.add_child(dot)
+	var from := camera.unproject_position(Vector3(pk.x, 0.3, pk.y))
+	dot.position = from - Vector2(12, 12)
+	var slot_i := clampi(scores[o] + _pending_count(o) - 1, 0, 4)
+	var to := _trays[o].global_position + Vector2(17 + slot_i * 26, 15) - Vector2(12, 12)
+	var tw := dot.create_tween()
+	tw.tween_property(dot, "scale", Vector2.ONE * 1.4, 0.12)
+	tw.tween_property(dot, "position", to, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(dot, "scale", Vector2.ONE, 0.45)
+	tw.tween_callback(dot.queue_free)
+
+
+func _pending_count(o: int) -> int:
+	var n := 0
+	for e in _shot_pocketed:
+		if String(e["kind"]) == "ball" and int(e["owner"]) == o:
+			n += 1
+	return n
+
+
+class TrayDot extends Control:
+	var color := Color.WHITE
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size = Vector2(24, 24)
+		pivot_offset = Vector2(12, 12)
+	func _draw() -> void:
+		draw_circle(Vector2(12, 12), 11.0, Color(0.04, 0.05, 0.12))
+		draw_circle(Vector2(12, 12), 9.0, color)
+
+
+## Estrella de impacto: rayitas blancas que salen del choque (2D sobre la mesa).
+func _spawn_star(world_pos: Vector3, inten: float) -> void:
+	if inten < 0.25:
+		return
+	var st := ImpactStar.new()
+	st.power = inten
+	hud.add_child(st)
+	st.position = camera.unproject_position(world_pos + Vector3(0, 0.4, 0))
+
+
+class ImpactStar extends Node2D:
+	var power := 0.5
+	var _t := 0.0
+	var _rays: Array = []
+	const LIFE := 0.22
+
+	func _ready() -> void:
+		var n := 7 + int(power * 4)
+		var off := randf() * TAU
+		for i in range(n):
+			_rays.append([off + TAU * float(i) / float(n) + randf_range(-0.2, 0.2), randf_range(0.6, 1.0)])
+
+	func _process(delta: float) -> void:
+		# Tiempo real: la estrella se ve completa aunque haya hit-stop
+		_t += delta / maxf(Engine.time_scale, 0.05)
+		if _t >= LIFE:
+			queue_free()
+			return
+		queue_redraw()
+
+	func _draw() -> void:
+		var k := _t / LIFE
+		var reach := lerpf(18.0, 60.0 + 40.0 * power, sqrt(k))
+		var inner := lerpf(6.0, reach * 0.75, k)
+		var w := lerpf(5.0, 1.0, k)
+		for r in _rays:
+			var d := Vector2.from_angle(float(r[0]))
+			draw_line(d * inner, d * reach * float(r[1]), Color(1, 1, 1, 1.0 - k * 0.6), w, true)
+		if k < 0.35:
+			draw_circle(Vector2.ZERO, lerpf(14.0, 4.0, k / 0.35) * (0.6 + power), Color(1, 1, 1, 0.9))
+
+
+# ------------------------------------------------------------------ Mesas con forma
+
+## Formas de mesa para experimentar. En 1v1 se elige al azar (con peso al rectángulo).
+const SHAPES := ["rect", "ovalo", "estadio", "hexagono", "cacahuate", "cruz", "octagono"]
+const SHAPES_IN_1V1 := true
+var table_shape := "rect"
+var _table_poly: PackedVector2Array = PackedVector2Array()
+
+
+func _pick_shape() -> String:
+	if not SHAPES_IN_1V1 or randf() < 0.3:
+		return "rect"
+	return SHAPES[randi_range(1, SHAPES.size() - 1)]
+
+
+func _build_table(kind: String) -> void:
+	table_shape = kind
+	var hw := arena.half_width
+	var hl := arena.half_length
+	var W := hw - 0.15
+	var H := hl - 0.15
+	var poly: Array = []
+	var pk_raw: Array = []
+	match kind:
+		"ovalo":
+			for i in range(44):
+				var a := TAU * float(i) / 44.0
+				poly.append(Vector2(cos(a) * W, sin(a) * H))
+			for deg in [55.0, 125.0, 235.0, 305.0, 0.0, 180.0]:
+				var a2 := deg_to_rad(deg)
+				pk_raw.append(Vector2(cos(a2) * W, sin(a2) * H))
+		"estadio":
+			var cz := H - W
+			for i in range(21):
+				var a := PI * float(i) / 20.0
+				poly.append(Vector2(cos(a) * W, cz + sin(a) * W))
+			for i in range(21):
+				var a := PI + PI * float(i) / 20.0
+				poly.append(Vector2(cos(a) * W, -cz + sin(a) * W))
+			pk_raw = [Vector2(0, H), Vector2(0, -H), Vector2(W, cz), Vector2(-W, cz), Vector2(W, -cz), Vector2(-W, -cz)]
+		"hexagono":
+			poly = [Vector2(0, -H), Vector2(W, -H * 0.45), Vector2(W, H * 0.45), Vector2(0, H), Vector2(-W, H * 0.45), Vector2(-W, -H * 0.45)]
+			pk_raw = poly.duplicate()
+		"cacahuate":
+			var rc := W
+			var cz := minf(H - rc, rc * 0.5)   # cintura ancha: el rombo cabe en medio
+			var wa := asin(clampf(cz / rc, -1.0, 1.0))   # ángulo del cruce de los círculos
+			# lóbulo de arriba (z positivo): de -wa a PI+wa pasando por arriba
+			for i in range(23):
+				var a := -wa + (PI + 2.0 * wa) * float(i) / 22.0
+				poly.append(Vector2(cos(a) * rc, cz + sin(a) * rc))
+			for i in range(23):
+				var a := PI - wa + (PI + 2.0 * wa) * float(i) / 22.0
+				poly.append(Vector2(cos(a) * rc, -cz + sin(a) * rc))
+			pk_raw = [Vector2(0, cz + rc), Vector2(0, -(cz + rc))]
+			for sz in [1.0, -1.0]:
+				for sx in [1.0, -1.0]:
+					pk_raw.append(Vector2(sx * rc * 0.72, sz * (cz + rc * 0.7)))
+		"cruz":
+			var a := H * 0.30
+			var b := W * 0.55
+			poly = [Vector2(-b, -H), Vector2(b, -H), Vector2(b, -a), Vector2(W, -a), Vector2(W, a), Vector2(b, a),
+				Vector2(b, H), Vector2(-b, H), Vector2(-b, a), Vector2(-W, a), Vector2(-W, -a), Vector2(-b, -a)]
+			pk_raw = [Vector2(0, H), Vector2(0, -H), Vector2(W, 0), Vector2(-W, 0)]
+		"octagono":
+			var c := 3.2
+			poly = [Vector2(-W + c, -H), Vector2(W - c, -H), Vector2(W, -H + c), Vector2(W, H - c),
+				Vector2(W - c, H), Vector2(-W + c, H), Vector2(-W, H - c), Vector2(-W, -H + c)]
+			pk_raw = [Vector2(W - c * 0.5, H - c * 0.5), Vector2(-W + c * 0.5, H - c * 0.5),
+				Vector2(W - c * 0.5, -H + c * 0.5), Vector2(-W + c * 0.5, -H + c * 0.5), Vector2(W, 0), Vector2(-W, 0)]
+		_:
+			table_shape = "rect"
+	pockets.clear()
+	if table_shape == "rect":
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				pockets.append(Vector2(sx * (hw - 0.95), sz * (hl - 0.95)))
+		if randf() < 0.5:
+			pockets.append(Vector2(-(hw - 0.7), 0.0))
+			pockets.append(Vector2(hw - 0.7, 0.0))
+		_table_poly = PackedVector2Array()
+	else:
+		for q in pk_raw:
+			var v: Vector2 = q
+			pockets.append(v - v.normalized() * 0.95)
+		_table_poly = PackedVector2Array(poly)
+	arena.setup_billiard_table(pockets, POCKET_R)
+	arena.set_table_shape(poly if table_shape != "rect" else [])
+	arena.build_rail_blocks(poly if table_shape != "rect" else [])
+	_build_table_props()
+	if table_shape == "rect":
+		_set_rect_walls()
+	else:
+		_set_poly_walls(poly)
+	# Casas de las tiradoras: sobre el eje largo, a 3.5 de la banda
+	var up: float = _cast(Vector2.ZERO, Vector2(0, 1), null)["t"]
+	var dn: float = _cast(Vector2.ZERO, Vector2(0, -1), null)["t"]
+	_home = [Vector2(0.0, up - 3.5), Vector2(0.0, -(dn - 3.5))]
+
+
+func _inside_table(c: Vector2, margin: float) -> bool:
+	if _table_poly.is_empty():
+		return absf(c.x) <= arena.half_width - margin and absf(c.y) <= arena.half_length - margin
+	if not Geometry2D.is_point_in_polygon(c, _table_poly):
+		return false
+	for i in range(_table_poly.size()):
+		var a := _table_poly[i]
+		var b := _table_poly[(i + 1) % _table_poly.size()]
+		if Geometry2D.get_closest_point_to_segment(c, a, b).distance_to(c) < margin:
+			return false
+	return true

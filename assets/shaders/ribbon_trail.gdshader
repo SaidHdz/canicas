@@ -30,6 +30,11 @@ void vertex() {
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
 
+uniform bool fade_tail = false;
+
 void fragment() {
 	ALBEDO = trail_color.rgb;
+	if (fade_tail) {
+		ALPHA = trail_color.a * (1.0 - UV.y);
+	}
 }

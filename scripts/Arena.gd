@@ -214,6 +214,7 @@ func apply_table_theme(idx: int) -> void:
 		_earth_mat.set_shader_parameter("ink_color", (th["felt"] as Color).darkened(0.75))
 	if _boxes_container:
 		var rail: Color = th["rail"]
+		set_rail_color(rail)
 		var mat_r := _make_box_toon_material(rail, _outline_box_mat)
 		var mat_c := _make_box_toon_material(rail.darkened(0.25), _outline_box_mat)
 		for c in _boxes_container.get_children():
@@ -227,6 +228,202 @@ func apply_table_theme(idx: int) -> void:
 			m.set_shader_parameter("color_b", th["bg_b"])
 			m.set_shader_parameter("square_size", 2.4)
 			m.set_shader_parameter("grid_strength", 0.0)
+
+
+var _shape_body: StaticBody3D = null
+
+
+## Mesa con forma de polígono (null o vacío = rectángulo normal).
+## Las paredes físicas siguen los lados; la banda la dibuja el shader del piso.
+func set_table_shape(poly: Array) -> void:
+	if _shape_body and is_instance_valid(_shape_body):
+		_shape_body.queue_free()
+		_shape_body = null
+	var on := poly.size() >= 3
+	if _earth_mat:
+		_earth_mat.set_shader_parameter("shape_mode", on)
+		var arr := PackedVector2Array()
+		for i in range(48):
+			arr.append(poly[i] if i < poly.size() else Vector2.ZERO)
+		_earth_mat.set_shader_parameter("shape_poly", arr)
+		_earth_mat.set_shader_parameter("shape_count", mini(poly.size(), 48))
+	if not on:
+		return
+	_shape_body = StaticBody3D.new()
+	_shape_body.name = "ShapeWalls"
+	_shape_body.collision_layer = collision_layer
+	_shape_body.collision_mask = 0
+	var pm := PhysicsMaterial.new()
+	pm.bounce = 0.88
+	pm.friction = 0.02
+	_shape_body.physics_material_override = pm
+	var ctr := Vector2.ZERO
+	for p in poly:
+		ctr += p
+	ctr /= float(poly.size())
+	var thick := 1.2
+	for i in range(poly.size()):
+		var a: Vector2 = poly[i]
+		var b: Vector2 = poly[(i + 1) % poly.size()]
+		var mid := (a + b) * 0.5
+		var tng := (b - a).normalized()
+		var n := Vector2(-tng.y, tng.x)
+		if n.dot(ctr - mid) < 0.0:
+			n = -n
+		var c := mid - n * thick * 0.5
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(a.distance_to(b) + 0.35, 3.0, thick)
+		cs.shape = box
+		cs.position = Vector3(c.x, 0.8, c.y)
+		cs.rotation.y = -atan2(tng.y, tng.x)
+		_shape_body.add_child(cs)
+	add_child(_shape_body)
+
+
+# ------------------------------------------------------------------ Banda de bloques vivos (billar)
+# Bloques a lo largo del borde que "respiran" y, al chocar, se botan hacia afuera
+# con su propio congelado (hit-stop) y regresan con resorte.
+
+var _rail_mmis: Array[MultiMeshInstance3D] = []
+var _rail_blocks: Array = []   # {mm, i, base: Transform3D, out: Vector3, off, vel, hold, phase, sq}
+var _rail_time: float = 0.0
+var _rail_color: Color = Color(0.62, 0.52, 0.80)
+
+
+## poly vacío = rectángulo de la mesa. Oculta las bardas viejas.
+func build_rail_blocks(poly: Array) -> void:
+	for m in _rail_mmis:
+		if is_instance_valid(m):
+			m.queue_free()
+	_rail_mmis.clear()
+	_rail_blocks.clear()
+	if _boxes_container:
+		_boxes_container.visible = false
+	var pts: Array = poly
+	if pts.size() < 3:
+		pts = [Vector2(-half_width, -half_length), Vector2(half_width, -half_length),
+			Vector2(half_width, half_length), Vector2(-half_width, half_length)]
+	var ctr := Vector2.ZERO
+	for p in pts:
+		ctr += p
+	ctr /= float(pts.size())
+	var depth := 1.0
+	var xf: Array = [[], []]
+	var meta: Array = [[], []]
+	var k := 0
+	for i in range(pts.size()):
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[(i + 1) % pts.size()]
+		var L := a.distance_to(b)
+		if L < 0.05:
+			continue
+		var tng := (b - a) / L
+		var n := Vector2(-tng.y, tng.x)
+		if n.dot(ctr - (a + b) * 0.5) < 0.0:
+			n = -n
+		var count := maxi(1, int(round(L / 1.7)))
+		var step := L / float(count)
+		for j in range(count):
+			var c := a + tng * (step * (float(j) + 0.5)) - n * depth * 0.5
+			var h := 1.15 if (k % 2 == 0) else 1.3
+			var basis := Basis(Vector3.UP, -atan2(tng.y, tng.x)).scaled(Vector3(step - 0.08, h, depth))
+			var t := Transform3D(basis, Vector3(c.x, h * 0.5 - 0.15, c.y))
+			var which := k % 2
+			meta[which].append({"base": t, "out": Vector3(-n.x, 0.0, -n.y), "h": h})
+			xf[which].append(t)
+			k += 1
+		# bloque de esquina (cubre el hueco entre lados)
+		var cc := b - n * depth * 0.5
+		var tc := Transform3D(Basis(Vector3.UP, -atan2(tng.y, tng.x)).scaled(Vector3(depth, 1.4, depth)), Vector3(cc.x, 0.55, cc.y))
+		meta[k % 2].append({"base": tc, "out": Vector3(-n.x, 0.0, -n.y), "h": 1.4})
+		xf[k % 2].append(tc)
+		k += 1
+	for which in range(2):
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _shared_box_mesh
+		mm.instance_count = xf[which].size()
+		for i in range(xf[which].size()):
+			mm.set_instance_transform(i, xf[which][i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "RailBlocks%d" % which
+		mmi.multimesh = mm
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.custom_aabb = AABB(Vector3(-40, -2, -50), Vector3(80, 6, 100))
+		add_child(mmi)
+		_rail_mmis.append(mmi)
+		for i in range(meta[which].size()):
+			var d: Dictionary = meta[which][i]
+			d["mm"] = which
+			d["i"] = i
+			d["off"] = 0.0
+			d["vel"] = 0.0
+			d["hold"] = 0.0
+			d["sq"] = 0.0
+			d["phase"] = randf() * TAU
+			_rail_blocks.append(d)
+	_apply_rail_materials()
+
+
+func _apply_rail_materials() -> void:
+	if _rail_mmis.size() < 2:
+		return
+	_rail_mmis[0].material_override = _make_box_toon_material(_rail_color, _outline_box_mat)
+	_rail_mmis[1].material_override = _make_box_toon_material(_rail_color.darkened(0.12), _outline_box_mat)
+
+
+## Golpe en la banda: los bloques cercanos se botan hacia afuera, se congelan un instante y regresan.
+func hit_rail(pos: Vector3, strength: float) -> void:
+	var s := clampf(strength, 0.0, 1.0)
+	if s < 0.08:
+		return
+	for d in _rail_blocks:
+		var t: Transform3D = d["base"]
+		var dist := Vector2(t.origin.x - pos.x, t.origin.z - pos.z).length()
+		var reach := 1.6 + 2.2 * s
+		if dist > reach:
+			continue
+		var f := 1.0 - dist / reach
+		d["off"] = maxf(float(d["off"]), (0.25 + 0.55 * s) * f)
+		d["vel"] = 0.0
+		d["sq"] = maxf(float(d["sq"]), 0.35 * s * f)
+		d["hold"] = (0.04 + 0.08 * s) * f   # hit-stop propio de cada bloque
+
+
+func _process(delta: float) -> void:
+	if _rail_blocks.is_empty():
+		return
+	# tiempo real: los bloques siguen su propio ritmo aunque el juego esté en hit-stop
+	var dt := delta / maxf(Engine.time_scale, 0.02)
+	dt = minf(dt, 0.05)
+	_rail_time += dt
+	for d in _rail_blocks:
+		var hold: float = d["hold"]
+		if hold > 0.0:
+			d["hold"] = hold - dt
+		else:
+			var off: float = d["off"]
+			var vel: float = d["vel"]
+			vel += (-180.0 * off - 11.0 * vel) * dt
+			off += vel * dt
+			d["off"] = off
+			d["vel"] = vel
+			d["sq"] = move_toward(float(d["sq"]), 0.0, dt * 2.5)
+		var base: Transform3D = d["base"]
+		var breathe := sin(_rail_time * 2.4 + float(d["phase"])) * 0.045
+		var sq: float = d["sq"]
+		var b := base.basis.scaled_local(Vector3(1.0 + sq * 0.3, 1.0 + breathe - sq * 0.4, 1.0 + sq * 0.2))
+		var o := base.origin + (d["out"] as Vector3) * float(d["off"])
+		o.y = base.origin.y * (1.0 + breathe - sq * 0.4)
+		_rail_mmis[int(d["mm"])].multimesh.set_instance_transform(int(d["i"]), Transform3D(b, o))
+
+
+func set_rail_color(c: Color) -> void:
+	_rail_color = c
+	_apply_rail_materials()
+	if _earth_mat:
+		_earth_mat.set_shader_parameter("rail_color", c)
 
 
 func spawn_bumper(xz: Vector2) -> void:

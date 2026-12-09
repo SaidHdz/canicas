@@ -11,6 +11,12 @@ uniform vec4 proto_tint : source_color = vec4(0.80, 0.84, 0.93, 1.0);
 uniform float proto_tile = 2.0;
 // Fieltro de billar: color plano con rayones sutiles (sin cuadrícula)
 uniform bool felt_mode = false;
+// Mesa con forma (polígono): fuera del polígono va la banda y luego nada (se ve el fondo)
+uniform bool shape_mode = false;
+uniform int shape_count = 0;
+uniform vec2 shape_poly[48];
+uniform float rail_width = 1.0;
+uniform vec4 rail_color : source_color = vec4(0.62, 0.52, 0.80, 1.0);
 uniform vec4 felt_color : source_color = vec4(0.40, 0.30, 0.55, 1.0);
 // Hoyos del billar (modo 1v1): agujeros planos con borde de tinta, hasta 6.
 uniform int pocket_count = 0;
@@ -241,6 +247,33 @@ void fragment() {
 		soil = mix(soil, ink_color.rgb, pink);
 	}
 
+	if (shape_mode && shape_count > 2) {
+		bool inside = false;
+		float dmin = 1e9;
+		for (int i = 0; i < 48; i++) {
+			if (i >= shape_count) { break; }
+			vec2 a = shape_poly[i];
+			vec2 b = shape_poly[(i + 1) % shape_count];
+			if (((a.y > wp.y) != (b.y > wp.y)) && (wp.x < (b.x - a.x) * (wp.y - a.y) / (b.y - a.y) + a.x)) {
+				inside = !inside;
+			}
+			dmin = min(dmin, seg_d(wp, a, b));
+		}
+		float in_pk = 1e9;
+		for (int i = 0; i < 6; i++) {
+			if (i >= pocket_count) { break; }
+			in_pk = min(in_pk, length(wp - pockets[i]) - pocket_radius * 1.2);
+		}
+		if (inside) {
+			// sombrita del borde hacia adentro
+			soil *= mix(0.82, 1.0, smoothstep(0.0, 0.35, dmin));
+		} else if (in_pk > 0.0) {
+			if (dmin > rail_width) { discard; }
+			vec3 rc = rail_color.rgb * mix(1.0, 0.86, smoothstep(0.0, rail_width, dmin));
+			float edge = 1.0 - smoothstep(0.05 - aa, 0.05 + aa, min(dmin, rail_width - dmin));
+			soil = mix(rc, ink_color.rgb, edge);
+		}
+	}
 	ALBEDO = soil;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

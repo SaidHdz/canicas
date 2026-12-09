@@ -77,6 +77,14 @@ var game_mode: GameMode = GameMode.VS_AI
 var player_count: int = 4
 ## Modo de partida: "billar" (principal, 1v1) o "caos" (todos contra todos, hasta 4)
 var match_type: String = "billar"
+## Acabado de las canicas en billar/casual (ver marble_flat.gdshader). -1 = brilloso.
+var marble_look: int = 0
+## Modo Casual: nivel elegido, nivel más alto desbloqueado y estrellas por nivel
+var casual_level: int = 1
+var casual_unlocked: int = 1
+var casual_stars: Dictionary = {}
+## Al volver de una partida Casual, el menú abre directo el mapa de niveles
+var open_casual_map: bool = false
 var players: Array[Dictionary] = []
 var marbles_bank: int = 150
 var monedas: int = 60
@@ -112,6 +120,9 @@ func load_economy() -> void:
 	game_mode = clampi(int(cfg.get_value("settings", "game_mode", GameMode.VS_AI)), 0, 1) as GameMode
 	player_count = clampi(int(cfg.get_value("settings", "player_count", 4)), 2, 4)
 	match_type = String(cfg.get_value("settings", "match_type", "billar"))
+	marble_look = int(cfg.get_value("settings", "marble_look", 0))
+	casual_unlocked = int(cfg.get_value("economy", "casual_unlocked", 1))
+	casual_stars = cfg.get_value("economy", "casual_stars", {})
 	for i in range(players.size()):
 		var section := "slot_%d" % i
 		var style_id := String(cfg.get_value(section, "style_id", players[i]["style_id"]))
@@ -138,6 +149,9 @@ func save_economy() -> void:
 	cfg.set_value("settings", "game_mode", int(game_mode))
 	cfg.set_value("settings", "player_count", player_count)
 	cfg.set_value("settings", "match_type", match_type)
+	cfg.set_value("settings", "marble_look", marble_look)
+	cfg.set_value("economy", "casual_unlocked", casual_unlocked)
+	cfg.set_value("economy", "casual_stars", casual_stars)
 	for i in range(players.size()):
 		var section := "slot_%d" % i
 		cfg.set_value(section, "style_id", players[i]["style_id"])
@@ -180,7 +194,12 @@ func set_match_type(t: String) -> void:
 
 
 func get_match_scene() -> String:
-	return "res://scenes/Billiard.tscn" if match_type == "billar" else "res://scenes/Main.tscn"
+	match match_type:
+		"billar":
+			return "res://scenes/Billiard.tscn"
+		"casual":
+			return "res://scenes/Casual.tscn"
+	return "res://scenes/Main.tscn"
 
 
 func set_player_count(count: int) -> void:

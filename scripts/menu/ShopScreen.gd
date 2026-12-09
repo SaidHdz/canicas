@@ -23,8 +23,8 @@ func _ready() -> void:
 	_list.add_theme_constant_override("separation", 12)
 	scroll.add_child(_list)
 	GameConfig.styles_changed.connect(_rebuild)
-	GameConfig.marbles_bank_changed.connect(func(_v: int) -> void: _rebuild())
-	GameConfig.monedas_changed.connect(func(_v: int) -> void: _rebuild())
+	GameConfig.marbles_bank_changed.connect(_on_money_changed)
+	GameConfig.monedas_changed.connect(_on_money_changed)
 	_rebuild()
 
 
@@ -173,3 +173,11 @@ func _overlay_parent() -> Control:
 	while n.get_parent() is Control:
 		n = n.get_parent()
 	return n as Control
+
+
+func _exit_tree() -> void:
+	UiKit.disconnect_from_config(self)
+
+
+func _on_money_changed(_v: int) -> void:
+	_rebuild()

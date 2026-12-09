@@ -38,7 +38,7 @@ func _ready() -> void:
 	arena_row.add_child(trophy)
 	_arena_label = UiKit.label("", 26, Color.WHITE, 8)
 	arena_row.add_child(_arena_label)
-	GameConfig.points_changed.connect(func(_v: int) -> void: _refresh_arena())
+	GameConfig.points_changed.connect(_on_points_changed)
 	_refresh_arena()
 
 	# Bolsas por abrir (con temporizador)
@@ -85,13 +85,15 @@ func refresh() -> void:
 	_mode_btn.text = "VS IA" if vs_ai else "LOCAL"
 	_mode_btn.icon = UiKit.icon("vs_ia" if vs_ai else "jugadores")
 	_count_btn.text = "%d JUG." % GameConfig.player_count
-	var billar := GameConfig.match_type == "billar"
-	_type_btn.text = "BILLAR 1V1" if billar else "CAOS"
-	_count_btn.visible = not billar
+	var mt := GameConfig.match_type
+	_type_btn.text = {"billar": "BILLAR 1V1", "casual": "CASUAL", "caos": "CAOS"}.get(mt, "CAOS")
+	_count_btn.visible = mt == "caos"
+	_mode_btn.visible = mt != "casual"
 
 
 func _on_type() -> void:
-	GameConfig.set_match_type("caos" if GameConfig.match_type == "billar" else "billar")
+	var order := ["billar", "casual", "caos"]
+	GameConfig.set_match_type(order[(order.find(GameConfig.match_type) + 1) % order.size()])
 	refresh()
 	config_changed.emit()
 
@@ -190,3 +192,11 @@ func _refresh_arena() -> void:
 	if nxt > 0:
 		txt += "  (SIGUIENTE: %d)" % nxt
 	_arena_label.text = txt
+
+
+func _exit_tree() -> void:
+	UiKit.disconnect_from_config(self)
+
+
+func _on_points_changed(_v: int) -> void:
+	_refresh_arena()

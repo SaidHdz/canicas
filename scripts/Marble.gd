@@ -20,6 +20,9 @@ const MAGNET_RADIUS := 3.8
 const MAGNET_PULL := 15.0
 
 const STYLES_SHADER := preload("res://assets/shaders/marble_styles.gdshader")
+const FLAT_SHADER := preload("res://assets/shaders/marble_flat.gdshader")
+## -1 = estilo brilloso de siempre; 0..4 = acabado plano de marble_flat.gdshader
+var flat_look: int = -1
 const RUBY_SHADER := preload("res://assets/shaders/ruby_gem_marble.gdshader")
 const OUTLINE_SHADER := preload("res://assets/shaders/toon_outline.gdshader")
 const FIRE_SHADER := preload("res://assets/shaders/matona_fire.gdshader")
@@ -620,10 +623,18 @@ func _apply_player_appearance() -> void:
 		_surface_mat.next_pass = _outline_mat
 
 	var target_shader: Shader = RUBY_SHADER if style_id == "rubi" else STYLES_SHADER
+	if flat_look >= 0:
+		target_shader = FLAT_SHADER
 	if _surface_mat.shader != target_shader:
 		_surface_mat.shader = target_shader
 
-	if style_id == "rubi":
+	if flat_look >= 0:
+		_surface_mat.set_shader_parameter("look", flat_look)
+		_surface_mat.set_shader_parameter("primary_color", marble_color)
+		_surface_mat.set_shader_parameter("secondary_color", secondary_color)
+		_outline_mat.set_shader_parameter("outline_width", 0.035)
+		_outline_mat.set_shader_parameter("outline_color", Color(0.05, 0.04, 0.10))
+	elif style_id == "rubi":
 		_surface_mat.set_shader_parameter("primary_color", marble_color)
 		_surface_mat.set_shader_parameter("secondary_color", secondary_color)
 		_surface_mat.set_shader_parameter("facet_density", 3.8)
@@ -636,8 +647,14 @@ func _apply_player_appearance() -> void:
 
 	_update_matona_shader_glow()
 	sphere_mesh.material_override = _surface_mat
-	if ribbon:
+	if ribbon and flat_look < 0:
 		ribbon.trail_color = marble_color.lerp(Color.WHITE, 0.18)
+
+
+## Cambia a acabado plano (o de vuelta con -1) y vuelve a pintar.
+func set_flat_look(look: int) -> void:
+	flat_look = look
+	_apply_player_appearance()
 
 
 func _update_matona_shader_glow() -> void:

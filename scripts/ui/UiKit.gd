@@ -264,3 +264,16 @@ static func press_pop(c: Control) -> void:
 	var tw := c.create_tween()
 	c.scale = Vector2.ONE * 0.94
 	tw.tween_property(c, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Suelta las conexiones (lambdas incluidas) que `obj` hizo a señales de GameConfig.
+## Llamar en _exit_tree: si no, al cambiar de escena las lambdas quedan apuntando a nodos liberados.
+static func disconnect_from_config(obj: Object) -> void:
+	var gc := (Engine.get_main_loop() as SceneTree).root.get_node_or_null("GameConfig")
+	if gc == null:
+		return
+	for sig in gc.get_signal_list():
+		for c in gc.get_signal_connection_list(sig["name"]):
+			var cb: Callable = c["callable"]
+			if cb.get_object() == obj or not cb.is_valid():
+				gc.disconnect(sig["name"], cb)

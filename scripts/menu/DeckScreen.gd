@@ -35,7 +35,7 @@ func _ready() -> void:
 	body.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	body.add_theme_constant_override("separation", 10)
 	add_child(body)
-	GameConfig.collection_changed.connect(func() -> void: _refresh_deck())
+	GameConfig.collection_changed.connect(_refresh_deck)
 
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 10)
@@ -391,3 +391,7 @@ func _describe(id: String) -> String:
 	if not parts.is_empty():
 		txt += "  ·  " + "  ·  ".join(parts)
 	return txt
+
+
+func _exit_tree() -> void:
+	UiKit.disconnect_from_config(self)
