@@ -1,6 +1,6 @@
 extends Control
 ## Tarjeta de Dev.Diavlo Studios (igual a la de carga de Godot, así no se nota el cambio).
-## Se queda un momento, un toque la salta, y se funde con el menú mientras éste carga en segundo plano.
+## Se queda un momento, un toque la salta, y se funde con el menú.
 
 const NEXT := "res://scenes/menu/Menu.tscn"
 const HOLD := 1.4
@@ -9,7 +9,6 @@ var _leaving := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	ResourceLoader.load_threaded_request(NEXT)
 	var bg := ColorRect.new()
 	bg.color = Color(0.1, 0.07, 0.09)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -47,13 +46,8 @@ func _go() -> void:
 	layer.layer = 100
 	layer.add_child(snap)
 	get_tree().root.add_child(layer)
-	while ResourceLoader.load_threaded_get_status(NEXT) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		await get_tree().process_frame
-	var scene: PackedScene = null
-	if ResourceLoader.load_threaded_get_status(NEXT) == ResourceLoader.THREAD_LOAD_LOADED:
-		scene = ResourceLoader.load_threaded_get(NEXT)
-	if scene == null:
-		scene = load(NEXT)
+	# carga normal: la carga en hilo chocaba con los preload de los scripts del menú
+	var scene: PackedScene = load(NEXT)
 	get_tree().change_scene_to_packed(scene)
 	var tw := snap.create_tween()
 	tw.tween_property(snap, "modulate:a", 0.0, 0.5).set_trans(Tween.TRANS_SINE)
