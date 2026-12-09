@@ -1704,25 +1704,21 @@ func _activate_tazo(m: Marble, id: String) -> bool:
 					_ghost_exceptions.append(b)
 	_tazo_used = true
 	_used_tazo_id = id
-	# El Tazo aparece GRANDE encima de su canica, flota y la azota (acostado de cara a la cámara)
+	# El Tazo sale encima de su canica, de frente EXACTO a la cámara (se ve redondo desde arriba)
 	var col := TazoDB.get_color(id)
 	var holder := Node3D.new()
 	add_child(holder)
 	holder.global_position = m.global_position + Vector3(0.0, 1.4, 0.0)
-	holder.rotation_degrees = Vector3(camera_rig.pitch_degrees, 0.0, 0.0)
+	# +Z del disco apuntando a la cámara (no solo al ángulo de la cámara: también corrige la perspectiva)
+	holder.look_at(camera.global_position, Vector3(0, 0, -1), true)
 	var t3d := Tazo3D.new()
 	t3d.setup(id)
 	holder.add_child(t3d)
-	_tazo_sfx(0.0)
-	t3d.play_activation_big(m, 2.4, func() -> void:
-		if not is_instance_valid(m):
-			return
-		_tazo_sfx(-1.0)
-		juice.spawn_impact_vfx(m.global_position, 1.2, col, false)
-		camera_rig.add_trauma(0.25, 0.0, Vector3.ZERO)
-		juice.haptic(35)
-		m.hit_flash_white(0.15))
+	t3d.play_activation(m, 1.35)
 	t3d.tree_exited.connect(holder.queue_free)
+	juice.spawn_impact_vfx(m.global_position, 0.8, col, false)
+	juice.play_bumper_sfx(0.7)
+	juice.haptic(20)
 	_tazo_caption(id, col)
 	_update_hud()
 	return true
@@ -1787,30 +1783,6 @@ func _trigger_terremoto() -> void:
 
 var _quake_turn: bool = false
 var _botellazo_used := [false, false]
-var _tazo_player: AudioStreamPlayer = null
-const TAZO_SFX := preload("res://assets/sfx/tazo_slam.wav")
-
-
-## Sonido del Tazo: al salir (whoosh, desde el inicio) y al azotar (solo el golpe).
-func _tazo_sfx(from_sec: float) -> void:
-	if _tazo_player == null:
-		_tazo_player = AudioStreamPlayer.new()
-		_tazo_player.stream = TAZO_SFX
-		_tazo_player.bus = "Master"
-		add_child(_tazo_player)
-	if from_sec < 0.0:
-		_tazo_player.volume_db = 0.0
-		_tazo_player.play(0.22)   # solo el golpe
-		return
-	_tazo_player.volume_db = -4.0
-	_tazo_player.play(0.0)        # el whoosh; se corta antes del golpe
-	get_tree().create_timer(0.21, true, false, true).timeout.connect(_cut_tazo_whoosh)
-
-
-func _cut_tazo_whoosh() -> void:
-	if _tazo_player and _tazo_player.playing and _tazo_player.get_playback_position() < 0.3:
-		_tazo_player.stop()
-
 
 ## BOTELLAZO: zape a la botella del rival; una de sus canicas sale volando de regreso a la mesa.
 func _do_botellazo() -> void:

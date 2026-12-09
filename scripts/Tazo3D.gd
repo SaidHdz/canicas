@@ -117,37 +117,6 @@ func _find_meshes(n: Node) -> Array[MeshInstance3D]:
 
 
 ## Animación al activar un Tazo: brinca sobre la canica dando vueltas y se mete en ella.
-## Versión exagerada: sube grande girando, se queda flotando con bamboleo y azota la canica.
-## on_slam se llama justo al pegar (para sonido/impacto).
-func play_activation_big(target: Node3D, base_scale: float, on_slam: Callable) -> void:
-	scale = Vector3.ONE * 0.01
-	var y0 := position.y
-	var tw := create_tween()
-	tw.set_ignore_time_scale(true)
-	tw.set_parallel(true)
-	tw.tween_property(self, "scale", Vector3.ONE * base_scale * 1.15, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(self, "position:y", y0 + 1.6, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(self, "rotation:x", TAU * 2.0, 0.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(self, "rotation:y", TAU, 0.75)
-	tw.chain().tween_property(self, "scale", Vector3.ONE * base_scale, 0.12)
-	# flota un momento con bamboleo para que se vea el dibujo
-	tw.chain().tween_method(func(t: float) -> void:
-		rotation.z = sin(t * TAU * 2.0) * 0.12 * (1.0 - t)
-		position.y = y0 + 1.6 + sin(t * TAU) * 0.12, 0.0, 1.0, 0.5)
-	# toma vuelo y azota
-	tw.chain().tween_property(self, "position:y", y0 + 2.2, 0.1).set_ease(Tween.EASE_OUT)
-	tw.chain().set_parallel(true)
-	var end_pos := target.global_position if is_instance_valid(target) else global_position
-	tw.tween_property(self, "global_position", end_pos, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(self, "scale", Vector3.ONE * base_scale * 0.6, 0.14)
-	tw.chain().tween_callback(func() -> void:
-		if on_slam.is_valid():
-			on_slam.call())
-	tw.chain().tween_property(self, "scale", Vector3(base_scale * 1.3, base_scale * 0.2, base_scale * 1.3), 0.06)
-	tw.chain().tween_property(self, "scale", Vector3.ONE * 0.05, 0.14).set_ease(Tween.EASE_IN)
-	tw.chain().tween_callback(queue_free)
-
-
 func play_activation(target: Node3D, base_scale: float = 0.8) -> void:
 	scale = Vector3.ONE * 0.01
 	var tw := create_tween()
