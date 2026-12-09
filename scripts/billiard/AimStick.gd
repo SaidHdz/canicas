@@ -47,35 +47,58 @@ func _process(delta: float) -> void:
 
 
 ## Se dibuja chiquito (VIS px de radio) aunque el jalón real llegue a max_pull: no tapa la mesa.
-const VIS := 62.0
+## Estilo de la UI: contorno de tinta grueso, caras planas y "labio" oscuro abajo como los botones.
+const VIS := 64.0
+const KNOB := 24.0
+
+
+func _power_col(k: float) -> Color:
+	if k < 0.5:
+		return UiKit.GREEN.lerp(UiKit.YELLOW, k * 2.0)
+	return UiKit.YELLOW.lerp(UiKit.CORAL, (k - 0.5) * 2.0)
 
 
 func _draw() -> void:
-	var a := _a * 0.8
+	var a := _a
 	var pull := (base - knob)          # el tiro va al revés de la palanca (resortera)
 	var k := clampf(pull.length() / max_pull, 0.0, 1.0)
 	var cancel := pull.length() < deadzone
 	var sk := VIS / max_pull
 	var kn := base - pull * sk          # palanca en escala chica
-	# base
-	draw_circle(base, VIS, Color(1, 1, 1, 0.06 * a))
-	draw_arc(base, VIS, 0.0, TAU, 40, Color(INK, 0.3 * a), 4.0, true)
-	draw_arc(base, VIS, 0.0, TAU, 40, Color(1, 1, 1, 0.28 * a), 2.0, true)
-	var dz := maxf(deadzone * sk, 9.0)
-	if cancel:
-		draw_circle(base, dz + 4.0, Color(1, 0.35, 0.3, 0.3 * a))
-		var s := dz * 0.5
-		draw_line(base + Vector2(-s, -s), base + Vector2(s, s), Color(1, 1, 1, 0.8 * a), 3.0, true)
-		draw_line(base + Vector2(-s, s), base + Vector2(s, -s), Color(1, 1, 1, 0.8 * a), 3.0, true)
-	else:
-		var col := Color(0.45, 1.0, 0.45).lerp(Color(1.0, 0.85, 0.2), minf(k * 2.0, 1.0))
-		if k > 0.5:
-			col = Color(1.0, 0.85, 0.2).lerp(Color(1.0, 0.3, 0.25), (k - 0.5) * 2.0)
+	# --- base: plato hundido (tinta + navy translúcido + aro crema) ---
+	draw_circle(base + Vector2(0, 5), VIS + 5.0, Color(INK, 0.35 * a))           # sombra
+	draw_circle(base, VIS + 5.0, Color(INK, 0.6 * a))                            # contorno
+	draw_circle(base, VIS, Color(UiKit.NAVY, 0.4 * a))                          # cara
+	draw_arc(base, VIS - 4.0, 0.0, TAU, 48, Color(UiKit.CREAM, 0.35 * a), 3.0, true)  # aro interior
+	# marcas de fuerza (4 muescas)
+	for i in range(8):
+		var d := Vector2.from_angle(i * TAU / 8.0)
+		draw_line(base + d * (VIS - 12.0), base + d * (VIS - 5.0), Color(UiKit.CREAM, 0.3 * a), 3.0, true)
+	# --- arco de fuerza alrededor (grueso, con tinta) ---
+	if not cancel:
+		var col := _power_col(k)
 		var start_a := pull.angle() - PI * k
-		draw_arc(base, VIS + 6.0, start_a, start_a + TAU * k, 36, Color(INK, 0.45 * a), 7.0, true)
-		draw_arc(base, VIS + 6.0, start_a, start_a + TAU * k, 36, Color(col, 0.85 * a), 4.0, true)
-	# palanca
-	draw_line(base, kn, Color(1, 1, 1, 0.2 * a), 5.0, true)
-	draw_circle(kn, 19.0, Color(INK, 0.35 * a))
-	draw_circle(kn, 16.0, Color(1, 1, 1, 0.4 * a))
-	draw_circle(kn + Vector2(-5, -5), 5.0, Color(1, 1, 1, 0.45 * a))
+		var end_a := start_a + TAU * k
+		draw_arc(base, VIS + 13.0, start_a, end_a, 40, Color(INK, 0.9 * a), 13.0, true)
+		draw_arc(base, VIS + 13.0, start_a, end_a, 40, Color(col, a), 7.0, true)
+		# flecha de tiro: chevron fuera del plato
+		var dir := pull.normalized()
+		var sd := Vector2(-dir.y, dir.x)
+		var tip := base + dir * (VIS + 34.0 + 8.0 * k)
+		var tri := PackedVector2Array([tip + dir * 14.0, tip - dir * 6.0 + sd * 13.0, tip - dir * 6.0 - sd * 13.0])
+		var tri_o := PackedVector2Array([tip + dir * 20.0, tip - dir * 10.0 + sd * 18.0, tip - dir * 10.0 - sd * 18.0])
+		draw_colored_polygon(tri_o, Color(INK, 0.9 * a))
+		draw_colored_polygon(tri, Color(col, a))
+	# --- palanca: botón redondo con labio ---
+	var face := UiKit.CORAL if cancel else _power_col(k)
+	draw_circle(kn + Vector2(0, 6), KNOB + 4.0, Color(INK, 0.9 * a))           # contorno + labio
+	draw_circle(kn, KNOB + 4.0, Color(INK, 0.9 * a))
+	draw_circle(kn + Vector2(0, 4), KNOB, Color(face.darkened(0.35), a))       # labio
+	draw_circle(kn, KNOB, Color(face, a))                                      # cara
+	draw_arc(kn + Vector2(-3, -4), KNOB * 0.62, deg_to_rad(200), deg_to_rad(260), 10, Color(1, 1, 1, 0.75 * a), 4.0, true)
+	if cancel:
+		var s := KNOB * 0.42
+		draw_line(kn + Vector2(-s, -s), kn + Vector2(s, s), Color(INK, a), 6.0, true)
+		draw_line(kn + Vector2(-s, s), kn + Vector2(s, -s), Color(INK, a), 6.0, true)
+		draw_line(kn + Vector2(-s, -s), kn + Vector2(s, s), Color(1, 1, 1, a), 3.0, true)
+		draw_line(kn + Vector2(-s, s), kn + Vector2(s, -s), Color(1, 1, 1, a), 3.0, true)

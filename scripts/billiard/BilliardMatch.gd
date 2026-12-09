@@ -3478,33 +3478,19 @@ func _build_emote_button() -> void:
 	# Ícono de globo de comentario (más claro que el texto "¡JA!") y más grande
 	_emote_btn = UiKit.button("", UiKit.CREAM, 24, 84)
 	_emote_btn.custom_minimum_size = Vector2(112, 84)
-	var ico := ChatGlyph.new()
+	# ícono dibujado a mano, mismo estilo que el de ajustes
+	var ico := TextureRect.new()
+	ico.texture = load("res://assets/ui/game_icons/mensaje.png")
+	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ico.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ico.offset_left = 14; ico.offset_right = -14; ico.offset_top = 6; ico.offset_bottom = -12
 	_emote_btn.add_child(ico)
 	hud.add_child(_emote_btn)
 	floating_hud.move_bank_to_top()
 	_place_emote_btn.call_deferred()
 	_emote_btn.pressed.connect(_toggle_emote_menu)
-
-
-## Globo de diálogo con "..." dibujado (ícono del botón de frases).
-class ChatGlyph extends Control:
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-	func _draw() -> void:
-		var ink := Color(0.07, 0.04, 0.1)
-		var c := size * 0.5 + Vector2(0, -6)
-		var w := minf(size.x * 0.62, 70.0)
-		var h := w * 0.62
-		var r := Rect2(c - Vector2(w, h) * 0.5, Vector2(w, h))
-		var tail := PackedVector2Array([r.position + Vector2(w * 0.22, h - 2), r.position + Vector2(w * 0.12, h + 16), r.position + Vector2(w * 0.45, h - 2)])
-		var tail_o := PackedVector2Array([tail[0] + Vector2(-4, 0), tail[1] + Vector2(-3, 5), tail[2] + Vector2(4, 0)])
-		draw_colored_polygon(tail_o, ink)
-		draw_style_box(UiBox.make(ink, h * 0.45, 0, 0), r.grow(4))
-		draw_style_box(UiBox.make(Color.WHITE, h * 0.45, 0, 0), r)
-		draw_colored_polygon(tail, Color.WHITE)
-		for k in range(3):
-			draw_circle(c + Vector2((k - 1) * w * 0.24, 0), h * 0.11, ink)
 
 
 func _place_emote_btn() -> void:
