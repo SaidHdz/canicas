@@ -1166,7 +1166,10 @@ func _try_place_ball_in_hand(screen_pos: Vector2) -> void:
 	if not _spot_ok(xz, arena.half_width - 0.8, arena.half_length - 0.8, shooters[current]):
 		_flash_status("AHÍ NO CABE", UiKit.CORAL)
 		return
-	_shooters_place(xz)
+	# Diferido: el toque puede llegar a media iteración de física (Jolt) y, al terminar el paso,
+	# la física le regresaba su posición vieja: parecía que no se podía acomodar la bola en mano.
+	state = State.INTRO   # que no se procese otro toque mientras se aplica
+	_shooters_place.call_deferred(xz)
 
 
 func _shooters_place(xz: Vector2) -> void:
@@ -1424,7 +1427,8 @@ func _on_tazo_pressed(slot_idx: int) -> void:
 	var v := _tazo_viewer()
 	if not _can_use_tazo(v) or slot_idx < 0 or slot_idx >= v.deck.size():
 		return
-	_activate_tazo(v, String(v.deck[slot_idx]))
+	# diferido: los Tazos que mueven canicas (Chiras Pelas, Relevo...) no deben correr a media física
+	_activate_tazo.call_deferred(v, String(v.deck[slot_idx]))
 
 
 func _activate_tazo(m: Marble, id: String) -> bool:
@@ -2725,7 +2729,7 @@ func _try_relevo(screen_pos: Vector2) -> void:
 		if Vector2(b.global_position.x, b.global_position.z).distance_to(xz) < 1.3:
 			_relevo_picking = false
 			_status.visible = false
-			_swap_with(shooters[current], b)
+			_swap_with.call_deferred(shooters[current], b)   # diferido: ver _try_place_ball_in_hand
 			return
 
 
