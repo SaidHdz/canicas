@@ -10,9 +10,9 @@ void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float d = length(p);
 	float ang = atan(p.y, p.x);
-	float halo = pow(clamp(1.0 - d, 0.0, 1.0), 2.2);
+	float halo = pow(clamp(1.0 - d, 0.0, 1.0), 3.0);
 	float core = pow(clamp(1.0 - d * 2.6, 0.0, 1.0), 1.5);
-	float ray = pow(abs(cos(ang * rays * 0.5)), 14.0) * clamp(1.0 - d, 0.0, 1.0) * 0.6;
+	float ray = rays > 0.5 ? pow(abs(cos(ang * rays * 0.5)), 40.0) * clamp(1.0 - d, 0.0, 1.0) : 0.0;
 	vec3 c = glow_color.rgb * (halo * 0.7 + ray * 0.6) + vec3(1.0, 0.97, 0.85) * core * 0.8;
 	ALBEDO = c * energy;
 	ALPHA = 1.0;

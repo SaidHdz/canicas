@@ -2055,6 +2055,7 @@ func _build_trays() -> void:
 		hud.add_child(t)
 		_trays.append(t)
 		var bv := BottleView.new()
+		bv.max_count = balls_per_player
 		hud.add_child(bv)
 		_bottles.append(bv)
 	_place_trays.call_deferred()
@@ -2078,7 +2079,9 @@ func _place_trays() -> void:
 				bv.mouth_right = true
 				bv.position = Vector2(4.0, vs.y - 150.0)
 			# la de arriba más chica: a su derecha va la píldora de canicas
-			bv.size = Vector2(150, 75) if r.position.y < 400.0 else Vector2(190, 95)
+			bv.size = Vector2(160, 80) if r.position.y < 400.0 else Vector2(196, 98)
+			bv.color = shooters[i].marble_color
+			bv._refresh()
 		var t := _trays[i]
 		t.size = Vector2(t.slots * 26 + 8, 30)
 		# debajo de la tarjeta de arriba / encima de la de abajo
