@@ -2397,10 +2397,10 @@ func _build_table(kind: String) -> void:
 	if table_shape == "rect":
 		for sx in [-1.0, 1.0]:
 			for sz in [-1.0, 1.0]:
-				pockets.append(Vector2(sx * (hw - 0.95), sz * (hl - 0.95)))
+				pockets.append(Vector2(sx * (hw - POCKET_EDGE), sz * (hl - POCKET_EDGE)))
 		if randf() < 0.5:
-			pockets.append(Vector2(-(hw - 0.7), 0.0))
-			pockets.append(Vector2(hw - 0.7, 0.0))
+			pockets.append(Vector2(-(hw - POCKET_EDGE + 0.25), 0.0))
+			pockets.append(Vector2(hw - POCKET_EDGE + 0.25, 0.0))
 		_table_poly = PackedVector2Array()
 	else:
 		for q in pk_raw:
@@ -2408,7 +2408,7 @@ func _build_table(kind: String) -> void:
 			if kind == "islas" and absf(v.x) < 0.1:
 				pockets.append(v)
 			else:
-				pockets.append(_pocket_clear_of_rails(v - v.normalized() * 0.95, poly))
+				pockets.append(_pocket_clear_of_rails(v - v.normalized() * POCKET_EDGE, poly))
 		_table_poly = PackedVector2Array(poly)
 	arena.setup_billiard_table(pockets, POCKET_R)
 	arena.set_table_shape(poly if table_shape != "rect" else [])
@@ -2436,7 +2436,7 @@ func _build_table(kind: String) -> void:
 
 ## Empuja el hoyo hacia dentro hasta que quede a POCKET_EDGE de TODAS las bandas
 ## (en esquinas agudas el hoyo quedaba medio metido bajo la banda y se veía tapado).
-const POCKET_EDGE := 0.95
+const POCKET_EDGE := 1.4    # el hoyo ya no va pegado a la banda
 
 
 func _pocket_clear_of_rails(v: Vector2, poly: Array) -> Vector2:
