@@ -134,6 +134,12 @@ func start_round() -> void:
 	scores = [0, 0]
 	_shooter_pocketed = [false, false]
 	_skip_next = [false, false]
+	_pinball = false
+	_hidra_armed = false
+	_bomb_armed = false
+	_bomb_timer = 0.0
+	_trap_pocket_idx = -1
+	_portal_turns = 0
 	_puas_owner = -1
 	for bp in _blocked_pockets:
 		if is_instance_valid(bp["node"]):
@@ -389,6 +395,13 @@ func _launch(vel: Vector3) -> void:
 	if s.split_armed:
 		s.split_armed = false
 		_spawn_clone(s, dir.rotated(Vector3.UP, deg_to_rad(20.0)), speed)
+	if _hidra_armed:
+		_hidra_armed = false
+		_spawn_clone(s, dir.rotated(Vector3.UP, deg_to_rad(24.0)), speed * 0.95)
+		_spawn_clone(s, dir.rotated(Vector3.UP, deg_to_rad(-24.0)), speed * 0.95)
+	if _bomb_armed:
+		_bomb_armed = false
+		_bomb_timer = 2.5
 	camera_rig.release_aim_snap(strength)
 	# Kickback: la cámara se va hacia atrás del tiro y el FOV da un empujón
 	camera_rig.add_trauma(0.18 * strength, -1.6 * strength, -dir)
@@ -431,6 +444,12 @@ func _physics_process(delta: float) -> void:
 	if state != State.MOVING:
 		return
 	_shot_elapsed += delta
+	if _bomb_timer > 0.0:
+		_bomb_timer -= delta
+		if _bomb_timer <= 0.0:
+			var bs := shooters[current]
+			if not bs.is_eliminated:
+				_trigger_onda(bs.global_position, 7.0, "¡BUM!")
 	if not _pending_swap.is_empty():
 		var a: Marble = _pending_swap[0]
 		var b: Marble = _pending_swap[1]
@@ -453,6 +472,10 @@ func _physics_process(delta: float) -> void:
 		if magnet and (o == current or o == -1):
 			lip = POCKET_R * 2.6
 			pull = 16.0
+		if o == current:
+			var hm := shooters[current].hole_magnet_mult
+			lip *= hm
+			pull *= hm
 		for pi in range(pockets.size()):
 			if _pocket_blocked(pi):
 				continue
@@ -537,6 +560,10 @@ func _on_marble_impact(m: Marble, other: Node, contact_pos: Vector3, speed: floa
 	else:
 		_shot_walls += 1
 		juice.play_bounce_sfx(clampf(speed / 20.0, 0.1, 0.8), 0.9)
+		if _pinball and speed > 3.0:
+			m.linear_velocity = (m.linear_velocity * 1.35).limit_length(40.0)
+			juice.play_bumper_sfx(0.6)
+			juice.spawn_impact_vfx(contact_pos, 0.5, TazoDB.get_color("pinball"), false)
 		if speed > 12.0:
 			camera_rig.add_trauma(0.08, 0.0, -m.linear_velocity.normalized())
 
@@ -925,6 +952,10 @@ func _finish(winner: int) -> void:
 	var reward := GameConfig.match_canicas(place)
 	GameConfig.add_won_marbles(reward)
 	lines.append("+%d CANICAS (TOTAL: %d)" % [reward, GameConfig.marbles_bank])
+	var human := shooters[0]
+	var coins := int(round((6.0 if place == 1 else 2.0) * human.coin_luck_mult))
+	GameConfig.add_monedas(coins)
+	lines.append("+%d MONEDAS" % coins)
 	if GameConfig.game_mode == GameConfig.GameMode.VS_AI:
 		var dp := GameConfig.apply_match_points(place)
 		lines.append("%+d PUNTOS · %s (%d)" % [dp, GameConfig.get_arena_name(), GameConfig.arena_points])
@@ -1056,6 +1087,10 @@ func _activate_tazo(m: Marble, id: String) -> bool:
 	if id == "barricada" and _best_pocket_to_block(current) < 0:
 		floating_hud._on_tazo_denied(-1, "NO HAY HOYO QUE TAPAR")
 		return false
+	if id == "traicionero" and (pockets.size() >= 6 or _trap_spot(current).x > 900.0):
+		if not m.is_bot:
+			floating_hud._on_tazo_denied(-1, "NO CABE OTRO HOYO")
+		return false
 	if not m.activate_tazo(id):
 		return false
 	match id:
@@ -1068,6 +1103,16 @@ func _activate_tazo(m: Marble, id: String) -> bool:
 			_trigger_terremoto()
 		"puas":
 			_puas_owner = current
+		"hidra":
+			_hidra_armed = true
+		"bomba":
+			_bomb_armed = true
+		"pinball":
+			_pinball = true
+		"portalito":
+			_place_portalito()
+		"traicionero":
+			_open_trap_pocket()
 		"fantasma":
 			for b in balls:
 				if is_instance_valid(b) and int(ball_owner.get(b.get_instance_id(), -2)) == 1 - current:
@@ -1115,17 +1160,17 @@ func _best_pocket_to_block(p: int) -> int:
 	return best
 
 
-func _trigger_onda(center: Vector3) -> void:
+func _trigger_onda(center: Vector3, radius: float = 5.0, word: String = "¡ONDA!") -> void:
 	for m in _table_marbles():
 		var d := m.global_position - center
 		d.y = 0.0
 		var dist := d.length()
-		if dist < 5.0 and dist > 0.01 and m != shooters[current]:
-			m.linear_velocity += d.normalized() * (14.0 * (1.0 - dist / 5.0) + 4.0)
+		if dist < radius and dist > 0.01 and m != shooters[current]:
+			m.linear_velocity += d.normalized() * (14.0 * (1.0 - dist / radius) + 4.0)
 	juice.spawn_impact_vfx(center, 1.0, TazoDB.get_color("onda"), true)
 	camera_rig.add_trauma(0.35, 0.0, Vector3.ZERO)
 	juice.trigger_hitstop(0.05)
-	juice.spawn_callout(hud, camera.unproject_position(center + Vector3(0, 1.2, 0)), "¡ONDA!", TazoDB.get_color("onda"))
+	juice.spawn_callout(hud, camera.unproject_position(center + Vector3(0, 1.2, 0)), word, TazoDB.get_color("onda"))
 
 
 func _trigger_terremoto() -> void:
@@ -1159,6 +1204,18 @@ func _spawn_clone(s: Marble, dir: Vector3, speed: float) -> void:
 
 func _end_shot_effects(p: int) -> void:
 	var s := shooters[p]
+	_pinball = false
+	_hidra_armed = false
+	_bomb_armed = false
+	_bomb_timer = 0.0
+	if _trap_pocket_idx >= 0:
+		pockets.remove_at(_trap_pocket_idx)
+		_trap_pocket_idx = -1
+		arena.set_pockets(pockets, POCKET_R)
+	if _portal_turns > 0:
+		_portal_turns -= 1
+		if _portal_turns == 0:
+			_clear_portals()
 	if s.ghost_active:
 		s.set_ghost(false)
 	for b in _ghost_exceptions:
@@ -1451,7 +1508,7 @@ func _on_prop_hit(m: Marble, body: Node3D, contact_pos: Vector3, speed: float) -
 			if state == State.MOVING:
 				shooters[current].add_adrenaline(3)
 		"bumper":
-			m.linear_velocity = (m.linear_velocity * 1.12).limit_length(40.0)
+			m.linear_velocity = (m.linear_velocity * (1.45 if _pinball else 1.12)).limit_length(40.0)
 			juice.play_bumper_sfx(clampf(speed / 18.0, 0.3, 1.0))
 		"breakable":
 			if speed < 5.0:
@@ -1476,3 +1533,83 @@ func _on_prop_hit(m: Marble, body: Node3D, contact_pos: Vector3, speed: float) -
 				if state == State.MOVING:
 					shooters[current].add_adrenaline(12)
 				body.queue_free()
+
+
+# ------------------------------------------------------------------ Tazos nuevos
+
+var _pinball: bool = false
+var _hidra_armed: bool = false
+var _bomb_armed: bool = false
+var _bomb_timer: float = 0.0
+var _trap_pocket_idx: int = -1
+var _portal_turns: int = 0
+
+
+func _clear_portals() -> void:
+	for n in _portal_nodes:
+		if is_instance_valid(n):
+			n.queue_free()
+	_portal_nodes.clear()
+	_portals.clear()
+
+
+## Portalito: un portal a media mesa y el otro junto al hoyo más cercano a tus canicas. Dura 2 tiros.
+func _place_portalito() -> void:
+	_clear_portals()
+	var best_pk := pockets[0]
+	var best_d := INF
+	for pk in pockets:
+		for b in balls:
+			if is_instance_valid(b) and int(ball_owner.get(b.get_instance_id(), -2)) == current:
+				var d := Vector2(b.global_position.x, b.global_position.z).distance_to(pk)
+				if d < best_d:
+					best_d = d
+					best_pk = pk
+	var toward := (-best_pk).normalized()
+	var near := best_pk + toward * (POCKET_R + 1.6)
+	var s := shooters[current]
+	var mid := Vector2(s.global_position.x, s.global_position.z) * 0.5
+	if mid.distance_to(near) < 6.0:
+		mid = Vector2(-near.x * 0.5, -near.y * 0.5)
+	_portals = [mid, near]
+	_portal_nodes.append(_spawn_portal_visual(mid, Color(0.62, 0.36, 1.0)))
+	_portal_nodes.append(_spawn_portal_visual(near, Color(1.0, 0.55, 0.15)))
+	_portal_turns = 2
+
+
+func _trap_spot(p: int) -> Vector2:
+	var hw := arena.half_width - 1.2
+	var hl := arena.half_length - 1.2
+	var cands: Array = []
+	for b in balls:
+		if is_instance_valid(b) and int(ball_owner.get(b.get_instance_id(), -2)) == p:
+			cands.append(b)
+	cands.shuffle()
+	for b in cands:
+		var bxz := Vector2(b.global_position.x, b.global_position.z)
+		for k in range(8):
+			var a := TAU * float(k) / 8.0
+			var c := bxz + Vector2(cos(a), sin(a)) * (POCKET_R + 0.9)
+			if absf(c.x) > hw or absf(c.y) > hl:
+				continue
+			var ok := true
+			for m in _table_marbles():
+				if Vector2(m.global_position.x, m.global_position.z).distance_to(c) < POCKET_R + 0.3:
+					ok = false
+					break
+			for pk in pockets:
+				if pk.distance_to(c) < POCKET_R * 3.0:
+					ok = false
+			if ok:
+				return c
+	return Vector2(999, 999)
+
+
+func _open_trap_pocket() -> void:
+	var c := _trap_spot(current)
+	if c.x > 900.0:
+		return
+	pockets.append(c)
+	_trap_pocket_idx = pockets.size() - 1
+	arena.set_pockets(pockets, POCKET_R)
+	juice.spawn_impact_vfx(Vector3(c.x, 0.2, c.y), 0.9, TazoDB.get_color("traicionero"), true)

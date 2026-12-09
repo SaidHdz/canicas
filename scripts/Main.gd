@@ -1440,6 +1440,10 @@ func _on_tazo_pressed(slot_idx: int) -> void:
 
 
 func _activate_tazo(m: Marble, tazo_id: String) -> bool:
+	if tazo_id in TazoDB.BILLIARD_ONLY:
+		if floating_hud and m == _get_tazo_viewer():
+			floating_hud._on_tazo_denied(-1, "SOLO EN BILLAR")
+		return false
 	var barricade_spot := Vector2(999.0, 999.0)
 	if tazo_id == "barricada":
 		barricade_spot = _find_barricade_spot(m)
@@ -1529,7 +1533,7 @@ func _ai_maybe_use_tazo() -> void:
 	var options: Array = []
 	for id in active_marble.deck:
 		var tid := String(id)
-		if tid == "freno":
+		if tid == "freno" or tid in TazoDB.BILLIARD_ONLY:
 			continue
 		var matona := _get_current_matona()
 		var threatened := matona != null and matona != active_marble

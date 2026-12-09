@@ -184,6 +184,18 @@ func set_table_surfaces(p_mud_center: Vector2, p_mud_r: float, ice_center: Vecto
 		_earth_mat.set_shader_parameter("ice_radius", ice_r)
 
 
+## Actualiza solo los hoyos dibujados (sin tocar obstáculos).
+func set_pockets(p_pockets: Array[Vector2], pocket_r: float) -> void:
+	if _earth_mat == null:
+		return
+	var arr := PackedVector2Array()
+	for i in range(6):
+		arr.append(p_pockets[i] if i < p_pockets.size() else Vector2(999, 999))
+	_earth_mat.set_shader_parameter("pocket_count", mini(p_pockets.size(), 6))
+	_earth_mat.set_shader_parameter("pockets", arr)
+	_earth_mat.set_shader_parameter("pocket_radius", pocket_r)
+
+
 func spawn_bumper(xz: Vector2) -> void:
 	_spawn_corcholata(xz)
 

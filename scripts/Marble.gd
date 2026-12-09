@@ -266,8 +266,14 @@ var shot_power_mult: float = 1.0
 func apply_deck_mods(mods: Dictionary) -> void:
 	tazo_cost_mods = mods.get("costo", {})
 	adrenaline_mult = 1.0 + float(mods.get("carga", 0)) / 100.0
-	shot_power_mult = 1.0 + float(mods.get("fuerza", 0)) / 100.0
-	adrenaline = clampi(int(mods.get("arranque", 0)), 0, TazoDB.ADRENALINE_MAX)
+	shot_power_mult = 1.0 + float(mods.get("empuje", 0)) / 100.0
+	hole_magnet_mult = 1.0 + float(mods.get("iman", 0)) / 100.0
+	coin_luck_mult = 1.0 + float(mods.get("suerte", 0)) / 100.0
+	adrenaline = 0
+
+
+var hole_magnet_mult: float = 1.0
+var coin_luck_mult: float = 1.0
 
 
 func tazo_cost(tazo_id: String) -> int:
@@ -338,7 +344,7 @@ func is_tazo_usable(tazo_id: String) -> bool:
 			return not puas_active and not is_matona
 		"trueque":
 			return not trueque_armed
-		"barricada", "terremoto":
+		"barricada", "terremoto", "portalito", "traicionero", "pinball", "hidra", "bomba":
 			return true
 	return false
 

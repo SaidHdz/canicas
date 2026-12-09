@@ -19,6 +19,8 @@ var _skin_page: Control
 var _deck_cards: Array[Button] = []
 var _coll_cards := {}
 var _info: Label
+var _lvl_btn: Button
+var _focus_id := ""
 var _player_row: HBoxContainer
 var _style_name: Label
 var _style_desc: Label
@@ -74,6 +76,8 @@ func _build_deck_page() -> Control:
 		c.pressed.connect(func() -> void:
 			_sel_deck_slot = idx
 			UiKit.press_pop(c)
+			_focus_id = String(_deck[idx])
+			_info.text = _describe(_focus_id)
 			_refresh_deck())
 		row.add_child(c)
 		_deck_cards.append(c)
@@ -81,6 +85,10 @@ func _build_deck_page() -> Control:
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_info.custom_minimum_size = Vector2(0, 48)
 	v.add_child(_info)
+	_lvl_btn = UiKit.button("SUBIR NIVEL", UiKit.GREEN, 20, 60)
+	_lvl_btn.visible = false
+	_lvl_btn.pressed.connect(_on_level_up)
+	v.add_child(_lvl_btn)
 	v.add_child(UiKit.label("COLECCIÓN", 24, UiKit.YELLOW, 7))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -148,11 +156,9 @@ func _fill_card(b: Button, id: String) -> void:
 	art.modulate = Color.WHITE if owned else Color(0.15, 0.15, 0.25)
 	(b.get_node("V/Name") as Label).text = TazoDB.get_display_name(id)
 	var mat: Dictionary = TazoDB.MATERIALS[GameConfig.get_tazo_material(id)]
-	var cost := TazoDB.get_cost(id)
-	for st in GameConfig.get_tazo_stats(id):
-		if String(st.get("type", "")) == "costo":
-			cost -= int(st.get("value", 0))
-	(b.get_node("V/Cost") as Label).text = ("COSTO %d" % maxi(10, cost)) if owned else "BLOQUEADO"
+	var lv := GameConfig.get_tazo_level(id)
+	var cost := TazoDB.get_cost(id) - TazoDB.level_cost_discount(lv)
+	(b.get_node("V/Cost") as Label).text = ("NV%d · %d" % [lv, maxi(10, cost)]) if owned else "BLOQUEADO"
 	var tg := b.get_node("Tag") as PanelContainer
 	(tg.get_child(0) as Label).text = String(mat["name"]) if owned else "???"
 	var sb := tg.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
@@ -193,6 +199,7 @@ func _pick(id: String, card: Button) -> void:
 	else:
 		_deck[_sel_deck_slot] = id
 	GameConfig.set_player_deck(slot, _deck)
+	_focus_id = id
 	_info.text = _describe(id)
 	_sel_deck_slot = (_sel_deck_slot + 1) % 3 if at < 0 else _sel_deck_slot
 	_refresh_deck()
@@ -209,6 +216,31 @@ func _refresh_deck() -> void:
 		_style_card(_coll_cards[id], id, false, _deck.has(id) or not GameConfig.owns_tazo(id))
 	if _info.text == "":
 		_info.text = "Toca un hueco de tu mazo y luego un Tazo para cambiarlo"
+	_refresh_level_btn()
+
+
+func _refresh_level_btn() -> void:
+	if _lvl_btn == null:
+		return
+	if _focus_id == "" or not GameConfig.owns_tazo(_focus_id):
+		_lvl_btn.visible = false
+		return
+	_lvl_btn.visible = true
+	var lv := GameConfig.get_tazo_level(_focus_id)
+	if lv >= TazoDB.MAX_LEVEL:
+		_lvl_btn.text = "NIVEL MÁXIMO"
+		_lvl_btn.disabled = true
+		return
+	_lvl_btn.text = "SUBIR A NV%d · %d MONEDAS · %d/%d REPETIDOS" % [lv + 1, TazoDB.level_cost_monedas(lv), GameConfig.get_tazo_copies(_focus_id), TazoDB.level_cost_copies(lv)]
+	_lvl_btn.disabled = not GameConfig.can_level_tazo(_focus_id)
+
+
+func _on_level_up() -> void:
+	if GameConfig.level_up_tazo(_focus_id):
+		UiKit.press_pop(_lvl_btn)
+		UiKit.toast(self, "¡%s SUBIÓ A NIVEL %d!" % [TazoDB.get_display_name(_focus_id), GameConfig.get_tazo_level(_focus_id)])
+		_info.text = _describe(_focus_id)
+		_refresh_deck()
 
 
 # ---------------------------------------------------------------- Skin
@@ -349,10 +381,13 @@ func refresh() -> void:
 
 ## Descripción + stats de la copia que tienes.
 func _describe(id: String) -> String:
-	var txt := "%s: %s" % [TazoDB.get_display_name(id), String(TazoDB.get_info(id).get("desc", ""))]
+	var lv := GameConfig.get_tazo_level(id)
+	var txt := "%s NV%d: %s" % [TazoDB.get_display_name(id), lv, String(TazoDB.get_info(id).get("desc", ""))]
+	if id in TazoDB.BILLIARD_ONLY:
+		txt += " (solo billar)"
 	var parts: Array[String] = []
 	for st in GameConfig.get_tazo_stats(id):
-		parts.append(TazoDB.stat_text(st))
+		parts.append(TazoDB.stat_text(st, lv))
 	if not parts.is_empty():
 		txt += "  ·  " + "  ·  ".join(parts)
 	return txt

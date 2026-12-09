@@ -70,6 +70,31 @@ const TAZOS := {
 		"color": Color(0.96, 0.42, 0.96),
 		"desc": "Cambias de lugar con la primera canica que golpees",
 	},
+	"portalito": {
+		"name": "PORTALITO", "role": Role.TACTICO, "cost": 45,
+		"color": Color(0.62, 0.36, 1.00),
+		"desc": "Abre dos portales: uno a media mesa y otro junto a un hoyo",
+	},
+	"traicionero": {
+		"name": "HOYO TRAICIONERO", "role": Role.TACTICO, "cost": 55,
+		"color": Color(0.20, 0.22, 0.30),
+		"desc": "Abre un hoyo extra junto a una de tus canicas este tiro",
+	},
+	"pinball": {
+		"name": "PINBALL", "role": Role.OFENSIVO, "cost": 40,
+		"color": Color(1.00, 0.36, 0.62),
+		"desc": "Las bandas y bumpers rebotan con mucha más fuerza este tiro",
+	},
+	"hidra": {
+		"name": "HIDRA", "role": Role.OFENSIVO, "cost": 60,
+		"color": Color(0.30, 0.85, 0.45),
+		"desc": "Tu tiro se divide en 3 canicas",
+	},
+	"bomba": {
+		"name": "BOMBA DE TIEMPO", "role": Role.OFENSIVO, "cost": 50,
+		"color": Color(0.95, 0.30, 0.20),
+		"desc": "2.5 s después de tirar, tu tiradora explota y empuja todo",
+	},
 }
 
 const DEFAULT_DECK := ["bombocha", "rayo", "freno"]
@@ -89,7 +114,24 @@ const _DEFAULT_MATERIAL := {
 	"bombocha": "peluche", "rayo": "holografico", "freno": "metal", "iman": "metal",
 	"fantasma": "plastico", "onda": "holografico", "dividido": "plastico", "barricada": "metal",
 	"puas": "peluche", "terremoto": "plastico", "trueque": "peluche",
+	"portalito": "metal", "traicionero": "holografico", "pinball": "plastico", "hidra": "peluche",
+	"bomba": "metal",
 }
+
+## Tazos que solo existen en el billar (en Caos se rechazan)
+const BILLIARD_ONLY := ["portalito", "traicionero", "pinball", "hidra", "bomba"]
+
+## Subir de nivel: cuesta monedas y copias repetidas. Nivel máximo 10.
+const MAX_LEVEL := 10
+static func level_cost_monedas(level: int) -> int:
+	return 15 * level * level
+static func level_cost_copies(level: int) -> int:
+	return level
+## Cada nivel arriba del 1: -2 de costo y +8% a sus substats.
+static func level_cost_discount(level: int) -> int:
+	return 2 * (maxi(1, level) - 1)
+static func level_stat_mult(level: int) -> float:
+	return 1.0 + 0.08 * float(maxi(1, level) - 1)
 
 
 static func get_default_material(id: String) -> String:
@@ -121,7 +163,7 @@ static func get_display_name(id: String) -> String:
 
 
 static func random_deck() -> Array:
-	var ids: Array = TAZOS.keys()
+	var ids: Array = TAZOS.keys().filter(func(i): return not (i in BILLIARD_ONLY))
 	ids.shuffle()
 	return ids.slice(0, 3)
 
@@ -131,11 +173,13 @@ static func random_deck() -> Array:
 ## Stats extra al azar. Cada material da tantos como su "substats" (Plástico 0 … Peluche 3).
 ## Valores [mín, máx] para Metal; Holográfico y Peluche suben el rango.
 const STAT_TYPES := {
-	"costo": {"label": "-%d COSTO", "range": [4, 8]},          # este Tazo cuesta menos Adrenalina
+	"empuje": {"label": "+%d%% EMPUJE", "range": [3, 6]},       # tiros más fuertes y canica más pesada
 	"carga": {"label": "+%d%% ADRENALINA", "range": [5, 10]},  # ganas más Adrenalina (todo el mazo)
-	"fuerza": {"label": "+%d%% FUERZA", "range": [2, 4]},      # tus tiros salen más fuertes
-	"arranque": {"label": "EMPIEZAS +%d", "range": [6, 12]},   # Adrenalina al empezar la partida
+	"iman": {"label": "+%d%% IMÁN DE HOYO", "range": [8, 15]},  # los hoyos jalan más tus canicas
+	"suerte": {"label": "+%d%% MONEDAS", "range": [5, 10]},     # más monedas al terminar
 }
+## Stats viejos de partidas guardadas -> nuevos
+const LEGACY_STATS := {"fuerza": "empuje", "costo": "carga", "arranque": "carga"}
 
 
 static func material_rank(material_id: String) -> int:
@@ -156,8 +200,9 @@ static func roll_stats(material_id: String) -> Array:
 	return out
 
 
-static func stat_text(stat: Dictionary) -> String:
+static func stat_text(stat: Dictionary, level: int = 1) -> String:
 	var t := String(stat.get("type", ""))
+	t = String(LEGACY_STATS.get(t, t))
 	if not STAT_TYPES.has(t):
 		return ""
-	return String(STAT_TYPES[t]["label"]) % int(stat.get("value", 0))
+	return String(STAT_TYPES[t]["label"]) % int(round(float(stat.get("value", 0)) * level_stat_mult(level)))

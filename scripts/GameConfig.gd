@@ -376,19 +376,47 @@ func get_tazo_stats(id: String) -> Array:
 	return collection[id].get("stats", []) if collection.has(id) else []
 
 
-## Suma los stats de un mazo: {"costo": {id: n}, "carga": %, "fuerza": %, "arranque": n}
+func get_tazo_level(id: String) -> int:
+	return int(collection[id].get("level", 1)) if collection.has(id) else 1
+
+
+func get_tazo_copies(id: String) -> int:
+	return int(collection[id].get("copies", 0)) if collection.has(id) else 0
+
+
+func can_level_tazo(id: String) -> bool:
+	var lv := get_tazo_level(id)
+	return owns_tazo(id) and lv < TazoDB.MAX_LEVEL \
+		and monedas >= TazoDB.level_cost_monedas(lv) and get_tazo_copies(id) >= TazoDB.level_cost_copies(lv)
+
+
+func level_up_tazo(id: String) -> bool:
+	if not can_level_tazo(id):
+		return false
+	var lv := get_tazo_level(id)
+	collection[id]["copies"] = get_tazo_copies(id) - TazoDB.level_cost_copies(lv)
+	collection[id]["level"] = lv + 1
+	add_monedas(-TazoDB.level_cost_monedas(lv))
+	save_economy()
+	collection_changed.emit()
+	return true
+
+
+## Suma los stats de un mazo: {"costo": {id: n}, "carga": %, "empuje": %, "iman": %, "suerte": %}
 func get_deck_mods(deck: Array) -> Dictionary:
-	var mods := {"costo": {}, "carga": 0, "fuerza": 0, "arranque": 0}
+	var mods := {"costo": {}, "carga": 0, "empuje": 0, "iman": 0, "suerte": 0}
 	for id in deck:
-		for st in get_tazo_stats(String(id)):
+		var sid := String(id)
+		var lv := get_tazo_level(sid)
+		if lv > 1:
+			mods["costo"][sid] = TazoDB.level_cost_discount(lv)
+		for st in get_tazo_stats(sid):
 			var t := String(st.get("type", ""))
-			var v := int(st.get("value", 0))
-			if t == "costo":
-				mods["costo"][String(id)] = int(mods["costo"].get(String(id), 0)) + v
-			elif mods.has(t):
+			t = String(TazoDB.LEGACY_STATS.get(t, t))
+			var v := int(round(float(st.get("value", 0)) * TazoDB.level_stat_mult(lv)))
+			if mods.has(t) and t != "costo":
 				mods[t] = int(mods[t]) + v
 	return mods
-
 
 func get_currency(currency: String) -> int:
 	return monedas if currency == "monedas" else marbles_bank
@@ -495,9 +523,10 @@ func open_bag(kind: String) -> Dictionary:
 			collection[id] = {"material": mat, "stats": entry["stats"]}
 		elif TazoDB.material_rank(mat) > TazoDB.material_rank(get_tazo_material(id)):
 			entry["result"] = "mejora"
-			collection[id] = {"material": mat, "stats": entry["stats"]}
+			collection[id] = {"material": mat, "stats": entry["stats"], "level": get_tazo_level(id), "copies": get_tazo_copies(id)}
 		else:
 			entry["result"] = "repetido"
+			collection[id]["copies"] = get_tazo_copies(id) + 1
 			entry["canicas"] = int(DUPLICATE_CANICAS.get(mat, 5))
 			result["canicas"] += int(entry["canicas"])
 		result["tazos"].append(entry)
