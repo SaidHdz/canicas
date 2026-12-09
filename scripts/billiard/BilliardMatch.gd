@@ -76,6 +76,22 @@ var _ai_wait: float = 0.0
 var _ai_vel: Vector3 = Vector3.ZERO
 var _ai_pending: bool = false
 
+# Tazos en el billar
+var _tazo_used: bool = false
+var _used_tazo_id: String = ""
+var _clones: Array[Marble] = []
+var _first_contact_done: bool = false
+var _rayo_hit: bool = false
+var _skip_next: Array[bool] = [false, false]
+var _puas_owner: int = -1                 # dueño cuyas canicas regresan si el rival las mete
+var _blocked_pockets: Array[Dictionary] = []  # {idx, node, owner, turns}
+var _pending_swap: Array = []
+
+# Reloj de tiro
+const SHOT_CLOCK_SEC := 10.0
+var _shot_clock: float = SHOT_CLOCK_SEC
+var _clock_label: Label = null
+
 
 func _ready() -> void:
 	modal_restart_button.pressed.connect(start_round)
@@ -84,14 +100,18 @@ func _ready() -> void:
 	pause_restart_button.pressed.connect(start_round)
 	pause_menu_button.pressed.connect(_on_menu_pressed)
 	floating_hud.pause_pressed.connect(_on_pause_pressed)
-	floating_hud.tazo_pressed.connect(func(_i: int) -> void:
-		_flash_status("TAZOS EN BILLAR: MUY PRONTO", UiKit.YELLOW))
+	floating_hud.tazo_pressed.connect(_on_tazo_pressed)
 	_restyle_modals()
 	# El pozo del modo Caos no se usa aquí
 	hole.visible = false
 	hole.set_physics_process(false)
 	hole.monitoring = false
 	_build_status_label()
+	_clock_label = UiKit.label("", 44, Color.WHITE, 10)
+	_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_clock_label.size = Vector2(120, 60)
+	_clock_label.visible = false
+	hud.add_child(_clock_label)
 	start_round()
 
 
@@ -113,6 +133,13 @@ func start_round() -> void:
 	_ai_pending = false
 	scores = [0, 0]
 	_shooter_pocketed = [false, false]
+	_skip_next = [false, false]
+	_puas_owner = -1
+	for bp in _blocked_pockets:
+		if is_instance_valid(bp["node"]):
+			(bp["node"] as Node).queue_free()
+	_blocked_pockets.clear()
+	_clones.clear()
 	gold = null
 	for c in marbles_container.get_children():
 		marbles_container.remove_child(c)
@@ -200,6 +227,11 @@ func _name(p: int) -> String:
 
 func _begin_turn() -> void:
 	state = State.AIMING
+	_tazo_used = false
+	_used_tazo_id = ""
+	_shot_clock = SHOT_CLOCK_SEC
+	if _puas_owner == current:
+		_puas_owner = -1
 	is_dragging = false
 	shot_cancelled = true
 	aim_visual.clear_aim()
@@ -207,12 +239,22 @@ func _begin_turn() -> void:
 		shooters[i].is_active_turn = (i == current)
 	_update_hud()
 	if shooters[current].is_bot:
+		_ai_maybe_use_tazo()
 		_plan_ai_shot()
 
 
 # ------------------------------------------------------------------ Input y apuntado
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Freno de Mano: tocar mientras tu tiradora rueda la clava en seco
+	if state == State.MOVING and event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		var sm := shooters[current]
+		if not sm.is_bot and sm.brake_armed and sm.use_hand_brake():
+			juice.spawn_dust_puff(sm.global_position, Vector3.ZERO, 1.0)
+			juice.haptic(40)
+			juice.spawn_callout(hud, camera.unproject_position(sm.global_position + Vector3(0, 1.2, 0)), "¡FRENO!", TazoDB.get_color("freno"))
+			_update_hud()
+		return
 	if state == State.PLACING and not shooters[current].is_bot:
 		if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
 			var t := event as InputEventScreenTouch
@@ -339,6 +381,12 @@ func _launch(vel: Vector3) -> void:
 		s.play_elastic_squash(clampf((strength - 0.55) / 0.45, 0.4, 1.0))
 		s.boost_trail(0.35)
 	juice.spawn_launch_burst(s.global_position, dir, strength)
+	_first_contact_done = false
+	_rayo_hit = false
+	_clock_label.visible = false
+	if s.split_armed:
+		s.split_armed = false
+		_spawn_clone(s, dir.rotated(Vector3.UP, deg_to_rad(20.0)), speed)
 	camera_rig.release_aim_snap(strength)
 	camera_rig.add_trauma(0.15 * strength, 0.0, -dir)
 	_shot_pocketed.clear()
@@ -354,6 +402,10 @@ func _launch(vel: Vector3) -> void:
 func _process(delta: float) -> void:
 	if state == State.AIMING or state == State.MOVING:
 		camera_rig.set_follow_target(shooters[current].global_position if not _shooter_pocketed[current] else Vector3.ZERO)
+	if state == State.AIMING and not shooters[current].is_bot and not game_over_modal.visible:
+		_tick_clock(delta)
+	elif _clock_label.visible:
+		_clock_label.visible = false
 	if state == State.AIMING and _ai_pending:
 		_ai_timer += delta
 		var s := shooters[current]
@@ -376,17 +428,39 @@ func _physics_process(delta: float) -> void:
 	if state != State.MOVING:
 		return
 	_shot_elapsed += delta
+	if not _pending_swap.is_empty():
+		var a: Marble = _pending_swap[0]
+		var b: Marble = _pending_swap[1]
+		_pending_swap.clear()
+		if is_instance_valid(a) and is_instance_valid(b) and not a.is_eliminated and not b.is_eliminated:
+			var pa := a.global_position
+			a.global_position = b.global_position
+			b.global_position = pa
+			var va := a.linear_velocity
+			a.linear_velocity = b.linear_velocity
+			b.linear_velocity = va
+			juice.spawn_callout(hud, camera.unproject_position(pa + Vector3(0, 1.2, 0)), "¡TRUEQUE!", TazoDB.get_color("trueque"))
+	var magnet := shooters[current].magnet_active
 	for m in _table_marbles():
 		var xz := Vector2(m.global_position.x, m.global_position.z)
-		for pk in pockets:
+		var o := int(ball_owner.get(m.get_instance_id(), -2))
+		var lip := POCKET_R * 1.08
+		var pull := 7.0
+		if magnet and (o == current or o == -1):
+			lip = POCKET_R * 2.6
+			pull = 16.0
+		for pi in range(pockets.size()):
+			if _pocket_blocked(pi):
+				continue
+			var pk := pockets[pi]
 			var d := xz.distance_to(pk)
 			if d < POCKET_R * 0.78:
 				_pocket(m, pk)
 				break
-			elif d < POCKET_R * 1.08 and d > 0.001:
-				# Labio del hoyo: lo jala tantito hacia adentro
+			elif d < lip and d > 0.001:
+				# Labio del hoyo: lo jala tantito hacia adentro (con Imán, mucho más)
 				var to := (pk - xz) / d
-				m.linear_velocity += Vector3(to.x, 0.0, to.y) * (7.0 * delta)
+				m.linear_velocity += Vector3(to.x, 0.0, to.y) * (pull * delta)
 	var moving := false
 	for m in _table_marbles():
 		if m.linear_velocity.length() > STOP_SPEED:
@@ -410,12 +484,29 @@ func _table_marbles() -> Array[Marble]:
 	for b in balls:
 		if is_instance_valid(b) and not b.is_eliminated:
 			out.append(b)
+	for c in _clones:
+		if is_instance_valid(c) and not c.is_eliminated:
+			out.append(c)
 	return out
 
 
 func _on_marble_impact(m: Marble, other: Node, contact_pos: Vector3, speed: float) -> void:
 	if state != State.MOVING:
 		return
+	var s := shooters[current]
+	if (m == s or other == s) and other is Marble:
+		var tgt: Marble = (other as Marble) if m == s else m
+		var o := int(ball_owner.get(tgt.get_instance_id(), -2))
+		if s.has_lightning and o == 1 - current:
+			_rayo_hit = true
+		if not _first_contact_done:
+			_first_contact_done = true
+			if s.trueque_armed:
+				s.trueque_armed = false
+				_pending_swap = [s, tgt]
+	if (m == s) and s.blast_armed and speed > 7.0:
+		s.blast_armed = false
+		_trigger_onda(contact_pos)
 	if other is Marble:
 		if m.get_instance_id() < other.get_instance_id():
 			_shot_hits += 1
@@ -430,6 +521,10 @@ func _on_marble_impact(m: Marble, other: Node, contact_pos: Vector3, speed: floa
 
 func _pocket(m: Marble, pk: Vector2) -> void:
 	var entry := {}
+	if m in _clones:
+		_clones.erase(m)
+		m.eliminate(true)
+		return
 	var shooter_idx := shooters.find(m)
 	if shooter_idx >= 0:
 		entry = {"kind": "shooter", "owner": shooter_idx}
@@ -499,6 +594,26 @@ func _respawn_shooter(p: int, xz: Vector2) -> void:
 func _resolve_shot() -> void:
 	var p := current
 	var q := 1 - p
+	if _quake_turn:
+		# Terremoto: lo que cayó cuenta para su dueño, sin faltas; luego tiras normal
+		_quake_turn = false
+		var gold_fell := false
+		for e in _shot_pocketed:
+			if String(e["kind"]) == "ball":
+				scores[int(e["owner"])] += 1
+			elif String(e["kind"]) == "gold":
+				gold_fell = true
+		if gold_fell:
+			_finish(p)
+			return
+		_maybe_spawn_gold()
+		state = State.AIMING
+		_shot_clock = SHOT_CLOCK_SEC
+		shooters[p].is_active_turn = true
+		_update_hud()
+		if shooters[p].is_bot:
+			_plan_ai_shot()
+		return
 	var own_in := 0
 	var rival_in := 0
 	var own_shooter_in := false
@@ -518,8 +633,18 @@ func _resolve_shot() -> void:
 					rival_shooter_in = true
 			"gold":
 				gold_in = true
+	# Púas: las canicas protegidas que el rival metió regresan a la mesa (y no cuentan)
+	if _puas_owner == q and rival_in > 0:
+		for i in range(rival_in):
+			var back := _spawn_marble(_free_spot_near(Vector2.ZERO), shooters[q].marble_color, shooters[q].marble_color.lightened(0.4), OBJECT_STYLE)
+			back.player_id = q
+			balls.append(back)
+			ball_owner[back.get_instance_id()] = q
+		_flash_status("¡PÚAS! LAS CANICAS REGRESAN", TazoDB.get_color("puas"))
+		rival_in = 0
 	scores[p] += own_in
 	scores[q] += rival_in
+	_end_shot_effects(p)
 
 	# Adrenalina por jugar agresivo: choques, rebotes y meter varias
 	var adr := mini(_shot_hits * 4 + _shot_walls * 2, 30) + own_in * 12 + (15 if own_in >= 2 else 0)
@@ -542,6 +667,8 @@ func _resolve_shot() -> void:
 	_maybe_spawn_gold()
 
 	var foul := own_shooter_in or rival_in > 0
+	if own_in > 0 and not foul and _rayo_hit:
+		_skip_next[q] = true
 	if own_in > 0 and not foul:
 		_flash_status("¡OTRA VEZ!" if own_in == 1 else "¡COMBO x%d! OTRA VEZ" % own_in, UiKit.YELLOW)
 		_begin_turn()
@@ -550,6 +677,13 @@ func _resolve_shot() -> void:
 		_flash_status("FALTA: BOLA EN MANO PARA %s" % _name(q), UiKit.CORAL)
 	elif rival_in > 0:
 		_flash_status("FALTA: PUNTO PARA %s" % _name(q), UiKit.CORAL)
+	if _rayo_hit and not own_shooter_in:
+		_skip_next[q] = true
+	if _skip_next[q] and not own_shooter_in:
+		_skip_next[q] = false
+		_flash_status("¡RAYO! %s PIERDE SU TURNO" % _name(q), TazoDB.get_color("rayo"))
+		_begin_turn()
+		return
 	current = q
 	if own_shooter_in:
 		_begin_ball_in_hand()
@@ -768,8 +902,8 @@ func _update_hud() -> void:
 	floating_hud.update_hud_state(shooters[current], shooters)
 	for i in range(2):
 		floating_hud.set_card_text(i, "%s  %d" % [_name(i), scores[i]])
-	var viewer := shooters[0] if not shooters[0].is_bot else shooters[1]
-	floating_hud.update_tazo_bar(viewer, false, "")
+	var viewer := _tazo_viewer()
+	floating_hud.update_tazo_bar(viewer, _can_use_tazo(viewer), _used_tazo_id)
 	floating_hud.update_bank_display(GameConfig.marbles_bank)
 
 
@@ -853,3 +987,193 @@ func _restyle_modals() -> void:
 		b.add_theme_font_override("font", UiKit.FONT)
 		b.add_theme_font_size_override("font_size", 36)
 		UiKit.style_button(b, pair[2])
+
+
+# ------------------------------------------------------------------ Tazos
+
+func _tazo_viewer() -> Marble:
+	if GameConfig.game_mode == GameConfig.GameMode.VS_AI:
+		return shooters[0]
+	return shooters[current]
+
+
+func _can_use_tazo(viewer: Marble) -> bool:
+	return state == State.AIMING and not _tazo_used and viewer == shooters[current] and not viewer.is_bot and not is_dragging
+
+
+func _on_tazo_pressed(slot_idx: int) -> void:
+	var v := _tazo_viewer()
+	if not _can_use_tazo(v) or slot_idx < 0 or slot_idx >= v.deck.size():
+		return
+	_activate_tazo(v, String(v.deck[slot_idx]))
+
+
+func _activate_tazo(m: Marble, id: String) -> bool:
+	if id == "barricada" and _best_pocket_to_block(current) < 0:
+		floating_hud._on_tazo_denied(-1, "NO HAY HOYO QUE TAPAR")
+		return false
+	if not m.activate_tazo(id):
+		return false
+	match id:
+		"barricada":
+			var pi := _best_pocket_to_block(current)
+			var node := arena.spawn_barricade(pockets[pi])
+			node.scale = Vector3.ONE * (POCKET_R / Arena.BARRICADE_RADIUS) * 1.05
+			_blocked_pockets.append({"idx": pi, "node": node, "owner": current, "turns": 2})
+		"terremoto":
+			_trigger_terremoto()
+		"puas":
+			_puas_owner = current
+		"fantasma":
+			for b in balls:
+				if is_instance_valid(b) and int(ball_owner.get(b.get_instance_id(), -2)) == 1 - current:
+					m.add_collision_exception_with(b)
+					_ghost_exceptions.append(b)
+	_tazo_used = true
+	_used_tazo_id = id
+	var t3d := Tazo3D.new()
+	t3d.setup(id)
+	add_child(t3d)
+	t3d.global_position = m.global_position + Vector3(0.0, 1.4, 0.0)
+	t3d.play_activation(m, 1.35)
+	var col := TazoDB.get_color(id)
+	juice.spawn_callout(hud, camera.unproject_position(m.global_position + Vector3(0.0, 1.3, 0.0)), "¡%s!" % TazoDB.get_display_name(id), col)
+	juice.spawn_impact_vfx(m.global_position, 0.8, col, false)
+	juice.play_bumper_sfx(0.7)
+	juice.haptic(20)
+	_update_hud()
+	return true
+
+
+func _pocket_blocked(pi: int) -> bool:
+	for bp in _blocked_pockets:
+		if int(bp["idx"]) == pi:
+			return true
+	return false
+
+
+## Hoyo que más le sirve al rival (el más cercano a sus canicas) para taparlo.
+func _best_pocket_to_block(p: int) -> int:
+	var best := -1
+	var best_score := INF
+	for pi in range(pockets.size()):
+		if _pocket_blocked(pi):
+			continue
+		var sc := 0.0
+		var any := false
+		for b in balls:
+			if is_instance_valid(b) and int(ball_owner.get(b.get_instance_id(), -2)) == 1 - p:
+				sc += Vector2(b.global_position.x, b.global_position.z).distance_to(pockets[pi])
+				any = true
+		if any and sc < best_score:
+			best_score = sc
+			best = pi
+	return best
+
+
+func _trigger_onda(center: Vector3) -> void:
+	for m in _table_marbles():
+		var d := m.global_position - center
+		d.y = 0.0
+		var dist := d.length()
+		if dist < 5.0 and dist > 0.01 and m != shooters[current]:
+			m.linear_velocity += d.normalized() * (14.0 * (1.0 - dist / 5.0) + 4.0)
+	juice.spawn_impact_vfx(center, 1.0, TazoDB.get_color("onda"), true)
+	camera_rig.add_trauma(0.35, 0.0, Vector3.ZERO)
+	juice.trigger_hitstop(0.05)
+	juice.spawn_callout(hud, camera.unproject_position(center + Vector3(0, 1.2, 0)), "¡ONDA!", TazoDB.get_color("onda"))
+
+
+func _trigger_terremoto() -> void:
+	for b in balls:
+		if is_instance_valid(b) and not b.is_eliminated:
+			var a := randf() * TAU
+			b.linear_velocity += Vector3(cos(a), 0.0, sin(a)) * randf_range(5.0, 10.0)
+	camera_rig.add_trauma(0.5, 0.0, Vector3.ZERO)
+	juice.haptic(60)
+	state = State.MOVING
+	_shot_pocketed.clear()
+	_shot_hits = 0
+	_shot_walls = 0
+	_shot_elapsed = 0.0
+	# El terremoto se resuelve como un tiro sin tiradora; luego sigue tu turno normal
+	_quake_turn = true
+
+
+var _quake_turn: bool = false
+var _ghost_exceptions: Array[Marble] = []
+
+
+func _spawn_clone(s: Marble, dir: Vector3, speed: float) -> void:
+	var c := _spawn_marble(Vector2(s.global_position.x, s.global_position.z) + Vector2(dir.x, dir.z) * 0.05, s.marble_color, s.secondary_color, s.style_id)
+	c.add_collision_exception_with(s)
+	s.add_collision_exception_with(c)
+	c.sphere_mesh.transparency = 0.45
+	c.apply_central_impulse(dir * speed * c.mass)
+	_clones.append(c)
+
+
+func _end_shot_effects(p: int) -> void:
+	var s := shooters[p]
+	if s.ghost_active:
+		s.set_ghost(false)
+	for b in _ghost_exceptions:
+		if is_instance_valid(b):
+			s.remove_collision_exception_with(b)
+	_ghost_exceptions.clear()
+	s.on_owner_turn_finished()
+	for c in _clones:
+		if is_instance_valid(c):
+			c.eliminate(false)
+	_clones.clear()
+	# Las barricadas del rival se gastan con cada turno suyo
+	for bp in _blocked_pockets.duplicate():
+		if int(bp["owner"]) != p:
+			bp["turns"] = int(bp["turns"]) - 1
+			if int(bp["turns"]) <= 0:
+				if is_instance_valid(bp["node"]):
+					(bp["node"] as Node).queue_free()
+				_blocked_pockets.erase(bp)
+
+
+func _ai_maybe_use_tazo() -> void:
+	var s := shooters[current]
+	var opts: Array[String] = []
+	for id in s.deck:
+		var sid := String(id)
+		if sid in ["freno", "trueque"]:
+			continue
+		if s.can_afford_tazo(sid) and s.is_tazo_usable(sid):
+			opts.append(sid)
+	if opts.is_empty() or randf() > 0.45:
+		return
+	_activate_tazo(s, opts.pick_random())
+
+
+# ------------------------------------------------------------------ Reloj de tiro
+
+func _tick_clock(delta: float) -> void:
+	if is_dragging and _shot_clock > 1.0:
+		_shot_clock = maxf(1.0, _shot_clock - delta * 0.25)
+	else:
+		_shot_clock -= delta
+	var secs := int(ceil(_shot_clock))
+	if _shot_clock <= 5.0:
+		_clock_label.visible = true
+		_clock_label.text = str(maxi(secs, 0))
+		_clock_label.add_theme_color_override("font_color", UiKit.CORAL if secs <= 3 else Color.WHITE)
+		var sp := camera.unproject_position(shooters[current].global_position + Vector3(0, 1.6, 0))
+		_clock_label.position = sp - _clock_label.size * 0.5 - Vector2(0, 30)
+	if _shot_clock <= 0.0:
+		_clock_label.visible = false
+		if is_dragging and not shot_cancelled:
+			_end_drag(false)
+			return
+		is_dragging = false
+		aim_visual.clear_aim()
+		shooters[current].clear_aim_charge()
+		camera_rig.set_aim_tension(0.0)
+		_flash_status("¡TIEMPO! PIERDES EL TURNO", UiKit.CORAL)
+		shooters[current].on_owner_turn_finished()
+		current = 1 - current
+		_begin_turn()

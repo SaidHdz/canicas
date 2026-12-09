@@ -18,32 +18,32 @@ const TAZOS := {
 	"bombocha": {
 		"name": "BOMBOCHA", "role": Role.OFENSIVO, "cost": 60,
 		"color": Color(0.76, 0.26, 1.00),
-		"desc": "Creces 40% en tamaño y peso este tiro",
+		"desc": "Tu tiradora crece 40% en tamaño y peso este tiro",
 	},
 	"rayo": {
 		"name": "RAYO", "role": Role.TACTICO, "cost": 50,
 		"color": Color(1.00, 0.86, 0.14),
-		"desc": "El primer rival que toques pierde su turno",
+		"desc": "Si tu tiradora toca una canica rival, el rival pierde su turno",
 	},
 	"freno": {
 		"name": "FRENO", "role": Role.DEFENSIVO, "cost": 30,
 		"color": Color(0.95, 0.40, 0.18),
-		"desc": "Toca la pantalla mientras ruedas para clavarte",
+		"desc": "Toca la pantalla mientras ruedas para frenar en seco",
 	},
 	"iman": {
 		"name": "IMAN", "role": Role.TACTICO, "cost": 45,
 		"color": Color(0.92, 0.18, 0.32),
-		"desc": "El hoyo te atrae si pasas cerca",
+		"desc": "Los hoyos jalan tus canicas este tiro",
 	},
 	"fantasma": {
 		"name": "FANTASMA", "role": Role.OFENSIVO, "cost": 40,
 		"color": Color(0.62, 0.86, 1.00),
-		"desc": "Atraviesas piedras y costales este tiro",
+		"desc": "Atraviesas las canicas rivales este tiro",
 	},
 	"onda": {
 		"name": "ONDA", "role": Role.OFENSIVO, "cost": 55,
 		"color": Color(1.00, 0.93, 0.74),
-		"desc": "Explosión radial en tu primer choque fuerte",
+		"desc": "Explosión que empuja todo en tu primer choque fuerte",
 	},
 	"dividido": {
 		"name": "DIVIDIDO", "role": Role.OFENSIVO, "cost": 50,
@@ -53,17 +53,17 @@ const TAZOS := {
 	"barricada": {
 		"name": "BARRICADA", "role": Role.DEFENSIVO, "cost": 35,
 		"color": Color(0.42, 0.46, 0.96),
-		"desc": "Piedra temporal frente a ti por 2 turnos",
+		"desc": "Tapa el hoyo que más le sirve al rival por 2 turnos",
 	},
 	"puas": {
 		"name": "PUAS", "role": Role.DEFENSIVO, "cost": 40,
 		"color": Color(0.72, 0.72, 0.80),
-		"desc": "Si la Matona te pega, rebota y pierde la flama",
+		"desc": "Hasta tu turno, si el rival mete tus canicas, regresan",
 	},
 	"terremoto": {
 		"name": "TERREMOTO", "role": Role.TACTICO, "cost": 55,
 		"color": Color(0.62, 0.40, 0.22),
-		"desc": "Sacude la arena y mueve a los rivales al azar",
+		"desc": "Sacude la mesa y revuelve todas las canicas",
 	},
 	"trueque": {
 		"name": "TRUEQUE", "role": Role.TACTICO, "cost": 45,
