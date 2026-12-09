@@ -4,6 +4,11 @@ render_mode diffuse_toon, specular_disabled;
 // pozo con contorno de tinta y lodo húmedo con brillos.
 
 uniform sampler2D grid_tex : source_color, filter_linear_mipmap, repeat_enable;
+// Fase actual del rediseño ("mesas rancias"): suelo de prototipo (cuadrícula) mientras se
+// dibujan las texturas finales de cada mesa. Apágalo para volver a la tierra de garabatos.
+uniform bool prototype_floor = true;
+uniform vec4 proto_tint : source_color = vec4(0.62, 0.68, 0.82, 1.0);
+uniform float proto_tile = 2.0;
 uniform vec4 earth_light : source_color = vec4(0.93, 0.74, 0.50, 1.0);
 uniform vec4 earth_mid : source_color = vec4(0.87, 0.67, 0.44, 1.0);
 uniform vec4 earth_dark : source_color = vec4(0.78, 0.57, 0.37, 1.0);
@@ -94,6 +99,9 @@ void fragment() {
 	soil = mix(soil, earth_dark.rgb, smoothstep(0.50 - am, 0.50 + am, macro));
 	soil = mix(soil, earth_light.rgb, smoothstep(0.62 - ap, 0.62 + ap, patch2) * 0.85);
 
+	if (prototype_floor) {
+		soil = texture(grid_tex, wp / proto_tile).rgb * proto_tint.rgb;
+	}
 	// Garabatos por celda: piedritas con contorno, rayitas "//" y alguna "x"
 	vec2 cell_sz = vec2(1.6);
 	vec2 cid = floor(wp / cell_sz);
@@ -101,7 +109,9 @@ void fragment() {
 	float rnd = hash21(cid + 7.3);
 	float rnd2 = hash21(cid + 19.1);
 	vec2 jitter = vec2(hash21(cid + 2.0), hash21(cid + 5.0)) * 0.9 + 0.35;
-	if (rnd < 0.30) {
+	if (prototype_floor) {
+		// sin garabatos en el prototipo
+	} else if (rnd < 0.30) {
 		// piedrita ovalada
 		vec2 q = cuv - jitter;
 		float ang = rnd2 * 6.283;

@@ -113,8 +113,8 @@ func generate_round_layout(randomize_layout: bool = true) -> Vector2:
 	]
 
 	# Randomly include or skip Mud Trap with randomized radius!
-	if randf() < 0.80:
-		mud_radius = randf_range(1.55, 2.45)
+	if randf() < 0.45:
+		mud_radius = randf_range(1.55, 2.2)
 		mud_center = _pick_free_spot(placed_spots, mud_radius + 1.0, -half_length + 3.2, half_length - 4.8)
 		if mud_center.x < 900.0:
 			placed_spots.append({"pos": mud_center, "r": mud_radius + 0.9})
@@ -123,25 +123,22 @@ func generate_round_layout(randomize_layout: bool = true) -> Vector2:
 
 	_rebuild_floor_for_pit()
 
-	# Fully randomized obstacle count (5 to 9) & random mix of Bumpers, Rocks, and Brake Blocks!
-	var total_obs := randi_range(5, 9)
+	# Tablero limpio (rediseño): pocos obstáculos claros y sin rocas que estorben al apuntar.
+	# Corcholatas = bumpers; bolsa = freno. Los bloques nuevos (rompibles, portales...) vienen después.
+	var total_obs := randi_range(2, 3)
+	var bags := 0
 	for _i in range(total_obs):
-		var roll := randf()
-		if roll < 0.42:
-			var spot := _pick_free_spot(placed_spots, 1.50, -half_length + 2.8, half_length - 4.4)
-			if spot.x < 900.0:
-				placed_spots.append({"pos": spot, "r": 1.85})
-				_spawn_corcholata(spot)
-		elif roll < 0.76:
-			var spot := _pick_free_spot(placed_spots, 1.60, -half_length + 2.8, half_length - 4.4)
-			if spot.x < 900.0:
-				placed_spots.append({"pos": spot, "r": 1.95})
-				_spawn_rock(spot)
-		else:
+		if randf() < 0.30 and bags == 0:
 			var spot := _pick_free_spot(placed_spots, 1.75, -half_length + 3.0, half_length - 4.6)
 			if spot.x < 900.0:
+				bags += 1
 				placed_spots.append({"pos": spot, "r": 2.10})
 				_spawn_brake_bag(spot)
+		else:
+			var spot := _pick_free_spot(placed_spots, 2.2, -half_length + 2.8, half_length - 4.4)
+			if spot.x < 900.0:
+				placed_spots.append({"pos": spot, "r": 2.4})
+				_spawn_corcholata(spot)
 
 	return pit_center
 

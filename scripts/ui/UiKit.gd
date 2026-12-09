@@ -75,60 +75,41 @@ static func button(text: String, bg: Color, size: int = 24, min_h: float = MIN_T
 	return b
 
 
-## Skin de botón elegida (estilo 3): plumón irregular + sombra negra + rayitas "//".
-## La textura es blanca y se tiñe con el color del botón. Dos tamaños para que el trazo
-## no se vea gordo en botones chicos.
-const SKIN_BIG := preload("res://assets/ui/buttons/btn_ancho.png")     # 120 px de alto
-const SKIN_SMALL := preload("res://assets/ui/buttons/btn_ancho_s.png") # 64 px de alto
-const SKIN_SQUARE := preload("res://assets/ui/buttons/btn_cuadro.png")  # 118x120, tarjetas y paneles
+## Estilo de referencia (panel de Brawl/Clash que pasó el usuario): botones lisos con contorno
+## fino de tinta, canto inferior oscuro y brillo arriba; tarjetas iguales en azul.
+## Todo vectorial (UiBox), sin texturas: nunca se ve borroso.
 
 
-## Trazo de plumón (mismo estilo que los botones) para tarjetas, paneles y muestras de color.
-## Opaco a propósito: con transparencia la sombra negra se transparenta y se ve borroso.
-static func skin_box(tint: Color, pad: float = 10.0) -> StyleBoxTexture:
-	var sb := StyleBoxTexture.new()
-	sb.texture = SKIN_SQUARE
-	sb.texture_margin_left = 28.0
-	sb.texture_margin_right = 32.0
-	sb.texture_margin_top = 28.0
-	sb.texture_margin_bottom = 36.0
-	sb.modulate_color = Color(tint, 1.0)
-	sb.content_margin_left = 12.0 + pad
-	sb.content_margin_right = 16.0 + pad
-	sb.content_margin_top = 10.0 + pad
-	sb.content_margin_bottom = 18.0 + pad
+## Tarjetas, paneles y muestras de color.
+static func skin_box(tint: Color, pad: float = 10.0) -> StyleBox:
+	var sb := UiBox.make(Color(tint, 1.0), 16.0, 6.0, 3.0)
+	sb.content_margin_left = 10.0 + pad
+	sb.content_margin_right = 10.0 + pad
+	sb.content_margin_top = 8.0 + pad
+	sb.content_margin_bottom = 14.0 + pad
 	return sb
 
 
-static func _skin_box(b: Button, tint: Color, pressed: bool) -> StyleBoxTexture:
+static func _skin_box(b: Button, tint: Color, pressed: bool) -> StyleBox:
 	var big := b.custom_minimum_size.y >= 92.0
-	var sb := StyleBoxTexture.new()
-	sb.texture = SKIN_BIG if big else SKIN_SMALL
-	var k := 1.0 if big else 64.0 / 120.0
-	sb.texture_margin_left = 30.0 * k
-	sb.texture_margin_right = 34.0 * k
-	sb.texture_margin_top = 30.0 * k
-	sb.texture_margin_bottom = 40.0 * k
-	sb.modulate_color = tint
-	# Márgenes internos: el trazo mide ~8 px y la sombra ocupa abajo/derecha,
-	# así ícono y texto nunca tocan el contorno.
-	var press := 4.0 if pressed else 0.0
-	# a la izquierda también dejamos libre la zona de las rayitas "//"
-	sb.content_margin_left = 40.0 if big else 28.0
-	sb.content_margin_right = 28.0 * (1.0 if big else 0.85)
-	sb.content_margin_top = (16.0 if big else 12.0) + press
-	sb.content_margin_bottom = (24.0 if big else 18.0) - press
+	var sb := UiBox.make(tint, 16.0 if big else 12.0, 9.0 if big else 6.0, 3.0)
+	sb.pressed = pressed
+	var press := (sb.lip * 0.65) if pressed else 0.0
+	sb.content_margin_left = 18.0 if big else 12.0
+	sb.content_margin_right = 18.0 if big else 12.0
+	sb.content_margin_top = (10.0 if big else 6.0) + press
+	sb.content_margin_bottom = (10.0 if big else 6.0) + sb.lip - press
 	return sb
 
 
 static func style_button(b: Button, bg: Color, _radius: int = 18) -> void:
 	b.add_theme_stylebox_override("normal", _skin_box(b, bg, false))
 	b.add_theme_stylebox_override("hover", _skin_box(b, bg.lightened(0.08), false))
-	b.add_theme_stylebox_override("pressed", _skin_box(b, bg.darkened(0.12), true))
-	b.add_theme_stylebox_override("hover_pressed", _skin_box(b, bg.darkened(0.12), true))
+	b.add_theme_stylebox_override("pressed", _skin_box(b, bg.darkened(0.06), true))
+	b.add_theme_stylebox_override("hover_pressed", _skin_box(b, bg.darkened(0.06), true))
 	b.add_theme_stylebox_override("disabled", _skin_box(b, GREY, false))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	b.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.05))
+	b.add_theme_color_override("font_outline_color", UiBox.INK)
 
 
 ## Botón con ícono arriba y texto abajo (pestañas, ranuras). El ícono se ajusta al alto
@@ -156,10 +137,12 @@ static func box(bg: Color, radius: int = 18, pad: float = 14.0, border: int = 0,
 
 static func panel(bg: Color = PANEL, radius: int = 18, pad: float = 14.0) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	# Translúcido -> se mezcla con el cielo en un tono opaco equivalente
-	var tint := bg if bg.a >= 0.99 else Color(0.27, 0.42, 0.95).lerp(Color(bg, 1.0), bg.a)
-	p.add_theme_stylebox_override("panel", skin_box(tint, pad - 6.0 + radius * 0.0))
+	if bg.a >= 0.99:
+		p.add_theme_stylebox_override("panel", skin_box(bg, pad - 6.0))
+	else:
+		# Panel de fondo de la referencia: azul marino translúcido, liso y redondeado
+		var sb := box(Color(0.05, 0.10, 0.42, 0.55), 16, pad)
+		p.add_theme_stylebox_override("panel", sb)
 	return p
 
 
@@ -169,14 +152,7 @@ static func currency_pill(icon_name: String, text: String) -> Control:
 	root.custom_minimum_size = Vector2(170, 58)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var pill := PanelContainer.new()
-	var psb := StyleBoxTexture.new()
-	psb.texture = SKIN_SMALL
-	psb.texture_margin_left = 16.0
-	psb.texture_margin_right = 18.0
-	psb.texture_margin_top = 16.0
-	psb.texture_margin_bottom = 21.0
-	psb.modulate_color = Color(0.14, 0.17, 0.42)
-	pill.add_theme_stylebox_override("panel", psb)
+	pill.add_theme_stylebox_override("panel", box(Color(0.06, 0.06, 0.20, 0.92), 12, 0))
 	pill.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	pill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pill.offset_left = 26
@@ -212,7 +188,7 @@ static func tag(text: String, bg: Color, size: int = 16) -> PanelContainer:
 	sb.content_margin_bottom = 4
 	sb.set_border_width_all(2)
 	sb.border_width_bottom = 4
-	sb.border_color = Color(0.05, 0.04, 0.05)
+	sb.border_color = bg.darkened(0.4)
 	p.add_theme_stylebox_override("panel", sb)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(label(text, size, Color.WHITE, 6))
