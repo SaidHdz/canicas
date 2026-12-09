@@ -666,7 +666,6 @@ func _launch(vel: Vector3) -> void:
 	camera_rig.release_aim_snap(strength)
 	# Kickback: la cámara se va hacia atrás del tiro y el FOV da un empujón
 	camera_rig.add_trauma(0.18 * strength, -1.6 * strength, -dir)
-	_festejo_done_shot = false
 	_shot_pocketed.clear()
 	_shot_hits = 0
 	_shot_walls = 0
@@ -2366,18 +2365,14 @@ func _sink_into(m: Marble, pk: Vector2) -> void:
 
 
 ## Una bolita vuela del hoyo a la charola del dueño (así se ve a dónde se fue la canica).
-## Festejos meme: máximo uno por tiro; 35% al meter una propia, seguro si ya van 2+ en el tiro.
-const FESTEJO_CHANCE := 0.35
-var _festejo_done_shot := false
+## Festejos meme: salen SIEMPRE que metes una canica propia.
 
 
 ## true si el festejo ya se encarga de llevar la canica a la botella (OVNI).
 func _try_festejo(pk: Vector2, entry: Dictionary) -> bool:
-	if String(entry["kind"]) != "ball" or int(entry["owner"]) != current or _festejo_done_shot:
+	# Siempre: cada canica propia que metes lleva su festejo
+	if String(entry["kind"]) != "ball" or int(entry["owner"]) != current:
 		return false
-	if randf() > FESTEJO_CHANCE and _pending_count(current) < 2:
-		return false
-	_festejo_done_shot = true
 	var o := int(entry["owner"])
 	var kind: String = Festejos.KINDS.pick_random()
 	if not shooters[o].is_bot:
