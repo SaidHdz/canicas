@@ -53,14 +53,13 @@ func start_round() -> void:
 	_goal = clampi(3 + (level - 1) / 2, 3, 10)
 	_spawn_formation(FORMATIONS[(level * 5 + 2) % FORMATIONS.size()], _goal)
 	randomize()
-	shots_left = _goal + (3 if level <= 3 else 2)
+	shots_left = _goal + (3 if level <= 3 else (2 if level <= 15 else 1))
 	current = 0
 	if _trays.size() == 2:
 		_trays[0].slots = _goal
 		_trays[1].visible = false
 		_place_trays.call_deferred()
-	_flash_status("NIVEL %d · METE %d EN %d TIROS" % [level, _goal, shots_left], Color.WHITE)
-	_begin_turn()
+	_toss_in(balls.duplicate(), "NIVEL %d · METE %d EN %d TIROS" % [level, _goal, shots_left])
 
 
 func _spawn_formation(kind: String, n: int) -> void:

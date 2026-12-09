@@ -12,6 +12,12 @@ var _bag_icon: TextureRect
 var _stage: Control
 var _hint: Label
 var _busy: bool = false
+var _thumb: Thumb3D
+var _scratch: float = 0.0       # 0..1 progreso de "rasca para abrir"
+var _bar: ScratchBar
+var _pressing := false
+var _shake_t := 0.0
+const SCRATCH_PX := 1300.0      # cuánto hay que rascar (en px de dedo)
 
 
 static func open(parent: Control, result: Dictionary) -> BagOpener:
@@ -56,9 +62,9 @@ func _ready() -> void:
 	_bag_icon.pivot_offset = Vector2(180, 180)
 	_bag_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stage.add_child(_bag_icon)
-	var thumb := Thumb3D.bag(String(_result.get("kind", "chica")), 360)
-	thumb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_bag_icon.add_child(thumb)
+	_thumb = Thumb3D.bag(String(_result.get("kind", "chica")), 360)
+	_thumb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_bag_icon.add_child(_thumb)
 	if false:
 		# Sin ícono cartoon: bolsa provisional como caja de color con su nombre
 		var ph := PanelContainer.new()
@@ -73,22 +79,94 @@ func _ready() -> void:
 		ph.add_child(pl)
 		_bag_icon.add_child(ph)
 
-	_hint = UiKit.label("TOCA PARA ABRIR", 30, Color.WHITE, 8)
+	_bar = ScratchBar.new()
+	_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_bar.offset_left = -230
+	_bar.offset_right = 230
+	_bar.offset_top = -300
+	_bar.offset_bottom = -244
+	add_child(_bar)
+
+	_hint = UiKit.label("¡RASCA PARA ABRIR!", 30, Color.WHITE, 8)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_hint.offset_top = -220
 	_hint.offset_bottom = -170
 	add_child(_hint)
 
-	# Tiembla mientras espera
-	var tw := create_tween().set_loops()
-	tw.tween_property(_bag_icon, "rotation", 0.08, 0.09)
-	tw.tween_property(_bag_icon, "rotation", -0.08, 0.09)
-	tw.tween_property(_bag_icon, "rotation", 0.0, 0.09)
-	tw.tween_interval(0.5)
+	# Se balancea mientras espera
+	var tw := _bag_icon.create_tween().set_loops()
+	tw.tween_property(_bag_icon, "rotation", 0.05, 0.6).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(_bag_icon, "rotation", -0.05, 0.6).set_trans(Tween.TRANS_SINE)
+
+
+func _process(delta: float) -> void:
+	if _step != -1 or _busy:
+		return
+	# se calma cuando dejas de rascar
+	_shake_t = maxf(0.0, _shake_t - delta)
+	var k := _shake_t * 6.0
+	_bag_icon.position.x = _bag_base_x() + randf_range(-k, k) * 4.0
+	_bar.value = _scratch
+
+
+var _base_x := INF
+func _bag_base_x() -> float:
+	if _base_x == INF:
+		_base_x = _bag_icon.position.x
+	return _base_x
+
+
+func _scratch_by(px: float, at: Vector2) -> void:
+	if _step != -1 or _busy:
+		return
+	_scratch = minf(1.0, _scratch + px / SCRATCH_PX)
+	_shake_t = 0.18
+	if randf() < 0.35:
+		_crumb(at)
+	if randf() < 0.12:
+		var tw := create_tween()
+		tw.tween_property(_bag_icon, "scale", Vector2(1.06, 0.95), 0.05)
+		tw.tween_property(_bag_icon, "scale", Vector2.ONE, 0.08)
+	if _scratch >= 1.0:
+		_tear_open()
+
+
+## Boronitas que saltan al rascar
+func _crumb(at: Vector2) -> void:
+	var c := ColorRect.new()
+	c.size = Vector2(10, 10)
+	c.color = [UiKit.YELLOW, UiKit.CORAL, UiKit.GREEN, UiKit.CREAM].pick_random()
+	c.position = at
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.rotation = randf() * TAU
+	add_child(c)
+	var tw := c.create_tween()
+	var to := at + Vector2(randf_range(-90, 90), randf_range(-120, -30))
+	tw.tween_property(c, "position", to, 0.25).set_ease(Tween.EASE_OUT)
+	tw.tween_property(c, "position:y", to.y + 160.0, 0.35).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(c, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(c.queue_free)
 
 
 func _gui_input(event: InputEvent) -> void:
+	if _step == -1 and not _busy:
+		if event is InputEventScreenDrag:
+			_scratch_by((event as InputEventScreenDrag).relative.length(), (event as InputEventScreenDrag).position)
+			accept_event()
+			return
+		if event is InputEventMouseMotion and ((event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT):
+			_scratch_by((event as InputEventMouseMotion).relative.length(), (event as InputEventMouseMotion).position)
+			accept_event()
+			return
+		var tap := (event is InputEventMouseButton and (event as InputEventMouseButton).pressed) \
+			or (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed)
+		if tap:
+			# un toque también rasca tantito
+			var pos: Vector2 = event.position
+			_scratch_by(SCRATCH_PX * 0.07, pos)
+			accept_event()
+		return
 	var tapped := (event is InputEventMouseButton and (event as InputEventMouseButton).pressed) \
 		or (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed)
 	if tapped and not _busy:
@@ -99,16 +177,6 @@ func _gui_input(event: InputEvent) -> void:
 func _advance() -> void:
 	var tazos: Array = _result.get("tazos", [])
 	if _step == -1:
-		_busy = true
-		var tw := create_tween()
-		tw.tween_property(_bag_icon, "scale", Vector2(1.35, 0.7), 0.12)
-		tw.tween_property(_bag_icon, "scale", Vector2(1.6, 1.6), 0.14)
-		tw.parallel().tween_property(_bag_icon, "modulate:a", 0.0, 0.14)
-		tw.finished.connect(func() -> void:
-			_bag_icon.visible = false
-			_busy = false
-			_step = 0
-			_show_step())
 		return
 	_step += 1
 	if _step > tazos.size() + _extra():
@@ -255,3 +323,135 @@ func juice_pop(c: Control) -> void:
 	tw.tween_property(c, "rotation", 0.04, 0.06)
 	tw.tween_property(c, "rotation", -0.04, 0.06)
 	tw.tween_property(c, "rotation", 0.0, 0.06)
+
+
+## La bolsa se rompe: la parte de arriba sale volando y los premios brotan de adentro.
+func _tear_open() -> void:
+	_busy = true
+	_hint.text = ""
+	var btw := _bar.create_tween()
+	btw.tween_property(_bar, "modulate:a", 0.0, 0.2)
+	var tex: Texture2D = _thumb.texture
+	var rect := _bag_icon.get_global_rect()
+	var mouth := rect.position + Vector2(rect.size.x * 0.5, rect.size.y * 0.3)
+	# apretón antes de romperse
+	var tw := create_tween()
+	tw.tween_property(_bag_icon, "scale", Vector2(1.18, 0.82), 0.10)
+	tw.tween_property(_bag_icon, "scale", Vector2(0.92, 1.12), 0.08)
+	await tw.finished
+	if tex:
+		_bag_icon.visible = false
+		var top := _piece(tex, Rect2(0, 0, 256, 80), rect, 0.0, 80.0 / 256.0)
+		var bot := _piece(tex, Rect2(0, 80, 256, 176), rect, 80.0 / 256.0, 1.0)
+		var t1 := top.create_tween()
+		t1.tween_property(top, "position", top.position + Vector2(220, -420), 0.55).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		t1.parallel().tween_property(top, "rotation", 2.4, 0.55)
+		t1.parallel().tween_property(top, "modulate:a", 0.0, 0.55)
+		t1.tween_callback(top.queue_free)
+		var t2 := bot.create_tween()
+		t2.tween_property(bot, "scale", Vector2(1.1, 0.9), 0.08)
+		t2.tween_property(bot, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t2.tween_interval(0.55)
+		t2.tween_property(bot, "position:y", bot.position.y + 700.0, 0.35).set_ease(Tween.EASE_IN)
+		t2.tween_callback(bot.queue_free)
+	else:
+		_bag_icon.visible = false
+	_flash()
+	# brotan los premios
+	var n_t: int = (_result.get("tazos", []) as Array).size()
+	for i in range(n_t):
+		_burst(mouth, UiKit.YELLOW, 46.0, true)
+	for i in range(mini(14, 4 + int(_result.get("canicas", 0)) / 10)):
+		_burst(mouth, Color(0.55, 0.85, 1.0), 22.0, false)
+	for i in range(mini(8, int(_result.get("monedas", 0)))):
+		_burst(mouth, UiKit.YELLOW, 22.0, false)
+	if _result.has("skin"):
+		_burst(mouth, UiKit.PURPLE, 40.0, false)
+	await get_tree().create_timer(0.75).timeout
+	_busy = false
+	_step = 0
+	_show_step()
+
+
+func _piece(tex: Texture2D, region: Rect2, rect: Rect2, v0: float, v1: float) -> TextureRect:
+	var at := AtlasTexture.new()
+	at.atlas = tex
+	at.region = region
+	var tr := TextureRect.new()
+	tr.texture = at
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var side := minf(rect.size.x, rect.size.y)
+	var origin := rect.get_center() - Vector2(side, side) * 0.5
+	tr.position = origin + Vector2(0, side * v0)
+	tr.size = Vector2(side, side * (v1 - v0))
+	tr.pivot_offset = tr.size * 0.5
+	add_child(tr)
+	return tr
+
+
+func _flash() -> void:
+	var f := ColorRect.new()
+	f.color = Color(1, 0.95, 0.8, 0.8)
+	f.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(f)
+	var tw := f.create_tween()
+	tw.tween_property(f, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(f.queue_free)
+
+
+## Un premio sale disparado de la boca de la bolsa en arco.
+func _burst(from: Vector2, col: Color, r: float, card: bool) -> void:
+	var d := BurstDot.new()
+	d.col = col
+	d.r = r
+	d.card = card
+	d.position = from
+	add_child(d)
+	var vel := Vector2(randf_range(-420, 420), randf_range(-900, -520))
+	var tw := d.create_tween()
+	tw.tween_method(func(t: float) -> void:
+		d.position = from + vel * t + Vector2(0, 1500.0) * t * t
+		d.rotation = t * vel.x * 0.01, 0.0, 0.9, 0.9)
+	tw.parallel().tween_property(d, "modulate:a", 0.0, 0.3).set_delay(0.6)
+	tw.tween_callback(d.queue_free)
+
+
+class BurstDot extends Node2D:
+	var col := Color.WHITE
+	var r := 20.0
+	var card := false
+
+	func _draw() -> void:
+		if card:
+			draw_style_box(UiBox.make(col, 10, 4, 3), Rect2(-r * 0.5, -r * 0.65, r, r * 1.3))
+		else:
+			draw_circle(Vector2.ZERO, r + 3.0, UiBox.INK)
+			draw_circle(Vector2.ZERO, r, col)
+			draw_circle(Vector2(-r * 0.35, -r * 0.35), r * 0.28, Color(1, 1, 1, 0.8))
+
+
+## Barra de "rasca para abrir"
+class ScratchBar extends Control:
+	var value := 0.0:
+		set(v):
+			value = v
+			queue_redraw()
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		draw_style_box(UiBox.make(UiKit.NAVY, 18, 4, 3), r)
+		if value > 0.0:
+			var fr := Rect2(Vector2(6, 6), Vector2((size.x - 12) * value, size.y - 16))
+			if fr.size.x > 24:
+				draw_style_box(UiBox.make(UiKit.YELLOW.lerp(UiKit.GREEN, value), 14, 3, 0), fr)
+		var f := UiKit.FONT
+		var txt := "%d%%" % int(value * 100.0)
+		var ts := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 26)
+		draw_string_outline(f, Vector2(size.x * 0.5 - ts.x * 0.5, size.y * 0.5 + 6), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 6, UiBox.INK)
+		draw_string(f, Vector2(size.x * 0.5 - ts.x * 0.5, size.y * 0.5 + 6), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color.WHITE)

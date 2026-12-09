@@ -3,6 +3,7 @@ render_mode unshaded, cull_back;
 // Canicas de estilo plano con trama (halftone). `look` es la skin:
 // 0 Lisa · 1 Pastel · 2 Bola de billar · 3 Ojo de gato · 4 Gis · 5 Rayada
 // 6 Cuadros · 7 Lunares · 8 Galaxia · 9 Remolino · 10 Bola ocho
+// Canicas de verdad: 11 Agüita · 12 Perla · 13 Cebolla · 14 Mármol · 15 Lechosa · 16 Trebolito
 
 uniform int look = 0;
 uniform vec4 primary_color : source_color = vec4(0.90, 0.25, 0.25, 1.0);
@@ -17,6 +18,21 @@ void vertex() {
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float hash3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+
+float vnoise(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y);
+	float b = mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y);
+	return mix(a, b, f.z);
+}
+
+// Vetas de color "dentro" del vidrio (trébol de 3 aspas)
+float vanes(vec3 o, float n, float w) {
+	float a = atan(o.z, o.x) * n + o.y * 2.2;
+	return 1.0 - smoothstep(w, w + 0.06, abs(sin(a * 0.5)));
+}
 
 // Sombra de 2 tonos + trama de puntos en la transición (el look del juego)
 vec3 shade(vec3 c, float lam, vec2 fc) {
@@ -82,7 +98,52 @@ void fragment() {
 		albedo = mix(albedo, base, (1.0 - smoothstep(0.0, 0.03, abs(d - 0.31))) * 0.0 + (1.0 - smoothstep(0.10, 0.13, d)) * 0.9);
 	}
 
+	bool glass = false;
+	if (look == 11) {
+		// Agüita: vidrio transparente; la luz atraviesa y brilla del lado contrario
+		glass = true;
+		float caustic = smoothstep(-0.35, 0.5, -lam) * (1.0 - smoothstep(0.8, 0.97, length(sp)));
+		albedo = mix(mix(base, vec3(0.6, 0.85, 0.9), 0.35) * 0.8, mix(base, vec3(1.0), 0.6), caustic);
+		float bub = 1.0 - smoothstep(0.035, 0.05, length(fract(o * 2.3 + 0.3) - 0.5));
+		albedo = mix(albedo, vec3(1.0), bub * step(0.7, hash3(floor(o * 2.3 + 0.3))) * 0.6);
+	} else if (look == 12) {
+		// Perla: nacarada, cambia de tono según la vuelta
+		float ang = dot(sp, vec2(0.7, 0.7)) * 3.0 + o.y * 2.0;
+		vec3 iri = 0.5 + 0.5 * cos(6.2831 * (ang * 0.25 + vec3(0.0, 0.33, 0.67)));
+		albedo = mix(vec3(0.95, 0.92, 0.88), iri, 0.22);
+		albedo = mix(albedo, base, 0.18);
+	} else if (look == 13) {
+		// Cebolla: muchas capitas de color que se tuercen
+		float a = atan(o.z, o.x) * 4.0 + o.y * 5.0 + vnoise(o * 3.0) * 2.0;
+		float k = fract(a / 6.2831 * 3.0);
+		albedo = k < 0.33 ? base : (k < 0.66 ? sec : vec3(0.97, 0.95, 0.9));
+	} else if (look == 14) {
+		// Mármol: piedra clarita con vetas sinuosas
+		float v = vnoise(o * 3.5) * 0.65 + vnoise(o * 9.0) * 0.35;
+		float vein = 1.0 - smoothstep(0.015, 0.05, abs(v - 0.5));
+		albedo = mix(mix(vec3(0.93, 0.91, 0.87), base, 0.12), base * 0.55, vein);
+	} else if (look == 15) {
+		// Lechosa: blanca como leche con una cinta de color
+		float band = abs(sin(atan(o.z, o.x) * 1.0 + o.y * 3.0));
+		albedo = mix(vec3(0.96, 0.95, 0.92), base, 1.0 - smoothstep(0.22, 0.28, band));
+		albedo = mix(albedo, sec, (1.0 - smoothstep(0.06, 0.1, abs(band - 0.25))) * 0.0);
+	} else if (look == 16) {
+		// Trebolito: vidrio clarito con trébol de color adentro
+		glass = true;
+		float caustic = smoothstep(0.1, 0.8, -lam);
+		albedo = mix(vec3(0.80, 0.88, 0.90), vec3(0.97, 1.0, 1.0), caustic);
+		float ta = atan(sp.y, sp.x) * 1.5 + (o.x + o.y) * 1.6;
+		float clover = (1.0 - smoothstep(0.38, 0.45, abs(sin(ta)))) * (1.0 - smoothstep(0.55, 0.72, length(sp)));
+		albedo = mix(albedo, base * 0.85, clover);
+	}
+
 	vec3 col = (look == 1) ? albedo : shade(albedo, lam, FRAGCOORD.xy);
+	if (glass) {
+		// vidrio: la sombra pesa menos y tiene un segundo brillo
+		col = mix(col, albedo, 0.45);
+		float h2 = length((sp - vec2(0.30, -0.38)) * vec2(1.0, 1.6));
+		col = mix(col, vec3(1.0), (1.0 - smoothstep(0.06, 0.08, h2)) * 0.7);
+	}
 	if (glossy) {
 		float hd = length((sp - vec2(-0.36, 0.42)) * vec2(1.0, 1.35));
 		col = mix(col, vec3(1.0), 1.0 - smoothstep(0.11, 0.13, hd));

@@ -7,7 +7,7 @@ class_name BilliardMatch
 ##   le da Bola en Mano al rival (+Adrenalina).
 ## - Cuando alguien ya no tiene canicas en la mesa sale la Canica Dorada: quien la meta gana.
 
-enum State { AIMING, PLACING, MOVING, GAME_OVER }
+enum State { AIMING, PLACING, MOVING, GAME_OVER, INTRO }
 
 const MARBLE_SCENE := preload("res://scenes/Marble.tscn")
 const MENU_SCENE_PATH := "res://scenes/menu/Menu.tscn"
@@ -167,8 +167,11 @@ func start_round() -> void:
 	arena.apply_table_theme.call_deferred(randi())
 	for p in range(2):
 		var cfg := GameConfig.get_player_config(p)
-		var s := _spawn_marble(_home[p], cfg.get("primary_color", Color.RED), cfg.get("secondary_color", Color.ORANGE),
-			String(cfg.get("style_id", "trebol")))
+		var sty := String(cfg.get("style_id", "trebol"))
+		if GameConfig.is_slot_ai(p) and randf() < 0.4:
+			# De vez en cuando la IA trae skin
+			sty = String((GameConfig.MARBLE_STYLES.pick_random() as Dictionary)["id"])
+		var s := _spawn_marble(_home[p], cfg.get("primary_color", Color.RED), cfg.get("secondary_color", Color.ORANGE), sty)
 		s.player_name = String(cfg.get("name", "J%d" % (p + 1)))
 		s.player_id = p
 		s.is_bot = GameConfig.is_slot_ai(p)
@@ -204,8 +207,7 @@ func start_round() -> void:
 	current = 0 if randf() < 0.5 else 1
 	_update_hud()
 	_build_trays()
-	_flash_status("EMPIEZA %s" % _name(current), Color.WHITE)
-	_begin_turn()
+	_toss_in(balls.duplicate(), "EMPIEZA %s" % _name(current))
 
 
 func _spawn_marble(xz: Vector2, col: Color, col2: Color, style: String) -> Marble:
@@ -659,6 +661,8 @@ func _physics_process(delta: float) -> void:
 			tm.linear_velocity = tm.linear_velocity.move_toward(Vector3.ZERO, TAIL_DECEL * delta)
 	var magnet := shooters[current].magnet_active
 	for m in _table_marbles():
+		if m.freeze:
+			continue
 		var xz := Vector2(m.global_position.x, m.global_position.z)
 		var o := int(ball_owner.get(m.get_instance_id(), -2))
 		var lip := POCKET_R * 0.95
@@ -1399,6 +1403,7 @@ func _activate_tazo(m: Marble, id: String) -> bool:
 	t3d.play_activation(m, 1.35)
 	var col := TazoDB.get_color(id)
 	juice.spawn_callout(hud, camera.unproject_position(m.global_position + Vector3(0.0, 1.3, 0.0)), "¡%s!" % TazoDB.get_display_name(id), col)
+	_tazo_caption(String(TazoDB.get_info(id).get("desc", "")), col)
 	juice.spawn_impact_vfx(m.global_position, 0.8, col, false)
 	juice.play_bumper_sfx(0.7)
 	juice.haptic(20)
@@ -2695,3 +2700,86 @@ func _frame_camera(poly: Array) -> void:
 	# banda + un respiro alrededor (misma proporción que el encuadre original)
 	half += Vector2(1.7, 2.1)
 	camera_rig.set_frame(half)
+
+
+## Línea corta bajo el marcador: qué hace el Tazo que se acaba de usar.
+func _tazo_caption(text: String, col: Color) -> void:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UiKit.skin_box(col.darkened(0.55), 2.0))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := UiKit.label(text, 22, Color.WHITE, 6)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.custom_minimum_size.x = 560
+	p.add_child(l)
+	hud.add_child(p)
+	p.reset_size()
+	var vs := get_viewport().get_visible_rect().size
+	p.position = Vector2(vs.x * 0.5 - p.size.x * 0.5, 190)
+	p.modulate.a = 0.0
+	var tw := p.create_tween()
+	tw.set_ignore_time_scale(true)
+	tw.tween_property(p, "modulate:a", 1.0, 0.15)
+	tw.tween_interval(2.2)
+	tw.tween_property(p, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(p.queue_free)
+
+
+# ------------------------------------------------------------------ Entrada: las canicas se lanzan y se acomodan solas
+
+var _toss_gen := 0
+
+
+## Avienta las canicas desde tu lado de la mesa; cada una cae en arco a su lugar con su "clac".
+func _toss_in(list: Array, msg: String) -> void:
+	_toss_gen += 1
+	var gen := _toss_gen
+	state = State.INTRO
+	var from := Vector3(0.0, 2.0, (_home[0] as Vector2).y + 2.0)
+	var i := 0
+	for b in list:
+		if not is_instance_valid(b):
+			continue
+		var m: Marble = b
+		var spot := m.global_position
+		m.freeze = true
+		m.collision_layer = 0
+		m.collision_mask = 0
+		m.global_position = from + Vector3(randf_range(-1.5, 1.5), 0, 0)
+		m.visible = false
+		_toss_one(m, spot, 0.06 * i, gen)
+		i += 1
+	await get_tree().create_timer(0.06 * i + 0.75).timeout
+	if gen != _toss_gen or not is_inside_tree():
+		return
+	_flash_status(msg, Color.WHITE)
+	_begin_turn()
+
+
+func _toss_one(m: Marble, spot: Vector3, delay: float, gen: int) -> void:
+	await get_tree().create_timer(delay).timeout
+	if not is_instance_valid(m) or gen != _toss_gen:
+		return
+	m.visible = true
+	var a := m.global_position
+	var peak := 5.0 + randf() * 2.5
+	var tw := m.create_tween()
+	tw.tween_method(func(t: float) -> void:
+		if is_instance_valid(m):
+			var p := a.lerp(spot, t)
+			p.y = lerpf(a.y, spot.y, t) + peak * 4.0 * t * (1.0 - t)
+			m.global_position = p, 0.0, 1.0, 0.5).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func() -> void:
+		if not is_instance_valid(m):
+			return
+		m.global_position = spot
+		m.freeze = false
+		m.collision_layer = Marble.LAYER_MAIN
+		m.collision_mask = m.get_ground_collision_mask()
+		m.linear_velocity = Vector3.ZERO
+		juice.play_combo_clack(0.35, 1)
+		_spawn_star(spot, 0.25)
+		var v := m.visual
+		var sq := v.create_tween()
+		sq.tween_property(v, "scale", Vector3(1.25, 0.7, 1.25), 0.05)
+		sq.tween_property(v, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))

@@ -1,7 +1,7 @@
 extends Control
 class_name DeckScreen
 ## Pestaña derecha: editar el mazo de 3 Tazos y la skin de la canica.
-## Mazo: toca un hueco del mazo y luego un Tazo de tu colección para ponerlo ahí.
+## Mazo estilo Clash: toca un Tazo → INFO / USAR. Con USAR, toca cuál de tu mazo reemplaza.
 
 signal deck_changed(deck: Array)
 signal skin_changed(slot: int)
@@ -26,6 +26,10 @@ var _style_name: Label
 var _style_desc: Label
 var _color_name: Label
 var _swatches: Array[Button] = []
+var _swap_id := ""            # Tazo esperando a que elijas a quién reemplaza
+var _popup: Control = null
+var _cancel_btn: Button
+var _wiggles: Array[Tween] = []
 
 
 func _ready() -> void:
@@ -73,12 +77,7 @@ func _build_deck_page() -> Control:
 		var c := _make_card(Vector2(0, 196))
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var idx := i
-		c.pressed.connect(func() -> void:
-			_sel_deck_slot = idx
-			UiKit.press_pop(c)
-			_focus_id = String(_deck[idx])
-			_info.text = _describe(_focus_id)
-			_refresh_deck())
+		c.pressed.connect(func() -> void: _on_deck_card(idx, c))
 		row.add_child(c)
 		_deck_cards.append(c)
 	_info = UiKit.label("", 18, UiKit.CREAM, 5)
@@ -88,7 +87,10 @@ func _build_deck_page() -> Control:
 	_lvl_btn = UiKit.button("SUBIR NIVEL", UiKit.GREEN, 20, 60)
 	_lvl_btn.visible = false
 	_lvl_btn.pressed.connect(_on_level_up)
-	v.add_child(_lvl_btn)
+	_cancel_btn = UiKit.button("CANCELAR", UiKit.CORAL, 22, 60)
+	_cancel_btn.visible = false
+	_cancel_btn.pressed.connect(_end_swap)
+	v.add_child(_cancel_btn)
 	v.add_child(UiKit.label("COLECCIÓN", 24, UiKit.YELLOW, 7))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -186,36 +188,206 @@ func _style_card(b: Button, id: String, highlight: bool, dim: bool) -> void:
 
 func _pick(id: String, card: Button) -> void:
 	UiKit.press_pop(card)
+	if _swap_id != "":
+		_end_swap()
 	if not GameConfig.owns_tazo(id):
 		UiKit.toast(self, "CONSÍGUELO EN LAS BOLSAS DE BOTANA")
 		return
-	var at := _deck.find(id)
-	if at == _sel_deck_slot:
-		pass
-	elif at >= 0:
-		# Ya está en el mazo: intercambia posiciones
-		_deck[at] = _deck[_sel_deck_slot]
-		_deck[_sel_deck_slot] = id
-	else:
-		_deck[_sel_deck_slot] = id
-	GameConfig.set_player_deck(slot, _deck)
 	_focus_id = id
-	_info.text = _describe(id)
-	_sel_deck_slot = (_sel_deck_slot + 1) % 3 if at < 0 else _sel_deck_slot
+	_info.text = _short(id)
+	var opts: Array = [["INFO", UiKit.BLUE, func() -> void: _open_info(id)]]
+	if not _deck.has(id):
+		opts.append(["USAR", UiKit.GREEN, func() -> void: _begin_swap(id)])
+	_show_popup(card, opts)
+
+
+func _on_deck_card(idx: int, c: Button) -> void:
+	UiKit.press_pop(c)
+	if _swap_id != "":
+		_deck[idx] = _swap_id
+		GameConfig.set_player_deck(slot, _deck)
+		deck_changed.emit(_deck.duplicate())
+		_focus_id = _swap_id
+		_end_swap()
+		var tw := c.create_tween()
+		c.pivot_offset = c.size * 0.5
+		tw.tween_property(c, "scale", Vector2(1.15, 1.15), 0.08)
+		tw.tween_property(c, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_info.text = _short(_focus_id)
+		return
+	var id := String(_deck[idx])
+	_focus_id = id
+	_info.text = _short(id)
+	_show_popup(c, [["INFO", UiKit.BLUE, func() -> void: _open_info(id)]])
+
+
+## Modo "elige cuál cambiar": tu mazo tiembla y la colección se apaga.
+func _begin_swap(id: String) -> void:
+	_swap_id = id
+	_close_popup()
+	_info.text = "TOCA EL TAZO DE TU MAZO QUE QUIERES CAMBIAR POR %s" % TazoDB.get_display_name(id)
+	_cancel_btn.visible = true
+	for c in _deck_cards:
+		c.pivot_offset = c.size * 0.5
+		var tw := c.create_tween().set_loops()
+		tw.tween_property(c, "rotation", 0.05, 0.08)
+		tw.tween_property(c, "rotation", -0.05, 0.08)
+		_wiggles.append(tw)
 	_refresh_deck()
-	deck_changed.emit(_deck.duplicate())
+
+
+func _end_swap() -> void:
+	_swap_id = ""
+	_cancel_btn.visible = false
+	for tw in _wiggles:
+		if tw and tw.is_valid():
+			tw.kill()
+	_wiggles.clear()
+	for c in _deck_cards:
+		c.rotation = 0.0
+	_refresh_deck()
+
+
+func _show_popup(card: Button, opts: Array) -> void:
+	_close_popup()
+	var catcher := Control.new()
+	catcher.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	catcher.mouse_filter = Control.MOUSE_FILTER_STOP
+	catcher.gui_input.connect(func(e: InputEvent) -> void:
+		if (e is InputEventMouseButton and (e as InputEventMouseButton).pressed) or (e is InputEventScreenTouch and (e as InputEventScreenTouch).pressed):
+			_close_popup())
+	add_child(catcher)
+	_popup = catcher
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	catcher.add_child(box)
+	for o in opts:
+		var b := UiKit.button(String(o[0]), o[1], 22, 62)
+		b.custom_minimum_size.x = maxf(card.size.x, 150.0)
+		var cb: Callable = o[2]
+		b.pressed.connect(func() -> void:
+			_close_popup()
+			cb.call())
+		box.add_child(b)
+	var r := card.get_global_rect()
+	var origin := get_global_rect().position
+	box.reset_size()
+	var h := 68.0 * opts.size()
+	var y := r.position.y + r.size.y * 0.5 - h * 0.5
+	box.position = Vector2(r.position.x + r.size.x * 0.5 - maxf(card.size.x, 150.0) * 0.5, y) - origin
+	box.position.x = clampf(box.position.x, 8.0, size.x - maxf(card.size.x, 150.0) - 8.0)
+	box.pivot_offset = Vector2(maxf(card.size.x, 150.0) * 0.5, h * 0.5)
+	box.scale = Vector2(0.6, 0.6)
+	var tw := box.create_tween()
+	tw.tween_property(box, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _close_popup() -> void:
+	if _popup and is_instance_valid(_popup):
+		_popup.queue_free()
+	_popup = null
+
+
+## Ficha completa del Tazo: arte grande, qué hace, material, stats, nivel y botones.
+func _open_info(id: String) -> void:
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	var dim := ColorRect.new()
+	dim.color = Color(UiKit.NAVY, 0.85)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(dim)
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UiKit.skin_box(TazoDB.get_color(id).darkened(0.35), 16.0))
+	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	p.custom_minimum_size = Vector2(580, 0)
+	root.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	p.add_child(v)
+	var art := TextureRect.new()
+	art.texture = TazoIcons.get_texture(id)
+	art.custom_minimum_size = Vector2(0, 240)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	v.add_child(art)
+	var n := UiKit.label(TazoDB.get_display_name(id), 40, Color.WHITE, 10)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(n)
+	var mat: Dictionary = TazoDB.MATERIALS[GameConfig.get_tazo_material(id)]
+	var lv := GameConfig.get_tazo_level(id)
+	var tg := UiKit.tag("%s · NIVEL %d · %d ADRENALINA" % [String(mat["name"]), lv, maxi(10, TazoDB.get_cost(id) - TazoDB.level_cost_discount(lv))], UiKit.RARITY_COLORS.get(String(mat["rarity"]), UiKit.GREY), 18)
+	tg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(tg)
+	var d := UiKit.label(String(TazoDB.get_info(id).get("desc", "")), 24, UiKit.CREAM, 6)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	d.custom_minimum_size.x = 520
+	v.add_child(d)
+	for st in GameConfig.get_tazo_stats(id):
+		var sl := UiKit.label(TazoDB.stat_text(st, lv), 22, UiKit.GREEN.lightened(0.35), 6)
+		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(sl)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	v.add_child(row)
+	var close := func() -> void: root.queue_free()
+	if lv < TazoDB.MAX_LEVEL:
+		var up := UiKit.button("SUBIR NV%d\n%d MON · %d/%d REP" % [lv + 1, TazoDB.level_cost_monedas(lv), GameConfig.get_tazo_copies(id), TazoDB.level_cost_copies(lv)], UiKit.YELLOW, 18, 76)
+		up.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		up.disabled = not GameConfig.can_level_tazo(id)
+		up.pressed.connect(func() -> void:
+			_focus_id = id
+			_on_level_up()
+			root.queue_free()
+			_open_info(id))
+		row.add_child(up)
+	if not _deck.has(id):
+		var use := UiKit.button("USAR", UiKit.GREEN, 24, 76)
+		use.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		use.pressed.connect(func() -> void:
+			root.queue_free()
+			_begin_swap(id))
+		row.add_child(use)
+	var cl := UiKit.button("CERRAR", UiKit.PANEL_SOLID, 24, 76)
+	cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cl.pressed.connect(close)
+	row.add_child(cl)
+	dim.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+			root.queue_free())
+	_overlay_parent().add_child(root)
+	await get_tree().process_frame
+	p.reset_size()
+	p.position = root.size * 0.5 - p.size * 0.5
+	p.pivot_offset = p.size * 0.5
+	p.scale = Vector2(0.7, 0.7)
+	var tw := p.create_tween()
+	tw.tween_property(p, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _overlay_parent() -> Control:
+	var n: Node = self
+	while n.get_parent() is Control:
+		n = n.get_parent()
+	return n as Control
+
+
+## Una línea: nombre, nivel y qué hace.
+func _short(id: String) -> String:
+	return "%s NV%d: %s" % [TazoDB.get_display_name(id), GameConfig.get_tazo_level(id), String(TazoDB.get_info(id).get("desc", ""))]
 
 
 func _refresh_deck() -> void:
 	_deck = GameConfig.get_player_deck(slot) if _deck.is_empty() else _deck
 	for i in 3:
 		_fill_card(_deck_cards[i], String(_deck[i]))
-		_style_card(_deck_cards[i], String(_deck[i]), i == _sel_deck_slot, false)
+		_style_card(_deck_cards[i], String(_deck[i]), _swap_id != "", false)
 	for id in _coll_cards:
 		_fill_card(_coll_cards[id], id)
-		_style_card(_coll_cards[id], id, false, _deck.has(id) or not GameConfig.owns_tazo(id))
+		_style_card(_coll_cards[id], id, id == _swap_id, (_swap_id != "" and id != _swap_id) or not GameConfig.owns_tazo(id))
 	if _info.text == "":
-		_info.text = "Toca un hueco de tu mazo y luego un Tazo para cambiarlo"
+		_info.text = "Toca un Tazo para ver qué hace o usarlo"
 	_refresh_level_btn()
 
 

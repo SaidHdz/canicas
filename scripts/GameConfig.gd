@@ -16,6 +16,12 @@ const MARBLE_STYLES := [
 	{"id": "cuadros", "name": "CUADROS", "desc": "Cuadros de dos colores", "look": 6},
 	{"id": "lunares", "name": "LUNARES", "desc": "Con puntitos", "look": 7},
 	{"id": "ocho", "name": "BOLA OCHO", "desc": "La negra de la suerte", "look": 10},
+	{"id": "aguita", "name": "AGÜITA", "desc": "Vidrio transparente de a de veras", "look": 11},
+	{"id": "perla", "name": "PERLA", "desc": "Nacarada, cambia de tono", "look": 12},
+	{"id": "cebolla", "name": "CEBOLLA", "desc": "Capitas de color torcidas", "look": 13},
+	{"id": "marmol", "name": "MÁRMOL", "desc": "Piedra con vetas", "look": 14},
+	{"id": "lechosa", "name": "LECHOSA", "desc": "Blanca con cinta de color", "look": 15},
+	{"id": "trebolito", "name": "TREBOLITO", "desc": "Vidrio con trébol adentro", "look": 16},
 ]
 
 const COLOR_PRESETS := [
@@ -80,6 +86,12 @@ const SHOP_STYLES := {
 	"cuadros": {"price": 15, "currency": "monedas"},
 	"galaxia": {"price": 20, "currency": "monedas"},
 	"ocho": {"price": 30, "currency": "monedas"},
+	"lechosa": {"price": 140, "currency": "canicas"},
+	"aguita": {"price": 160, "currency": "canicas"},
+	"cebolla": {"price": 200, "currency": "canicas"},
+	"marmol": {"price": 260, "currency": "canicas"},
+	"perla": {"price": 25, "currency": "monedas"},
+	"trebolito": {"price": 35, "currency": "monedas"},
 }
 
 var game_mode: GameMode = GameMode.VS_AI

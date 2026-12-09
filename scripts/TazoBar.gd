@@ -24,6 +24,9 @@ const BAR_H := METER_H + METER_GAP + CHIP_SIZE + 6.0
 
 class TazoChip extends Control:
 	signal tapped(chip: TazoChip)
+	signal held(chip: TazoChip, on: bool)
+	var _down_t := -1.0
+	var _held := false
 
 	var slot_idx: int = 0
 	var tazo_id: String = ""
@@ -95,6 +98,12 @@ class TazoChip extends Control:
 		_cost_label.add_theme_font_size_override("font_size", font_size)
 
 	func _process(delta: float) -> void:
+		# Dejar presionado = ver qué hace (sin usarlo)
+		if _down_t >= 0.0:
+			_down_t += delta / maxf(Engine.time_scale, 0.05)
+			if _down_t > 0.35 and not _held:
+				_held = true
+				held.emit(self, true)
 		_time += delta
 		if is_ready and interactive and not used:
 			queue_redraw()
@@ -119,9 +128,15 @@ class TazoChip extends Control:
 			var mb := event as InputEventMouseButton
 			if mb.pressed:
 				scale = Vector2.ONE * 0.9
+				_down_t = 0.0
 			else:
 				scale = Vector2.ONE
-				if Rect2(Vector2.ZERO, size).has_point(mb.position):
+				var was_held := _held
+				_down_t = -1.0
+				if _held:
+					_held = false
+					held.emit(self, false)
+				if not was_held and Rect2(Vector2.ZERO, size).has_point(mb.position):
 					tapped.emit(self)
 			accept_event()
 
@@ -161,6 +176,7 @@ func _ready() -> void:
 		var chip := TazoChip.new(i)
 		chip.position = Vector2(i * (CHIP_SIZE + CHIP_GAP), METER_H + METER_GAP)
 		chip.tapped.connect(_on_chip_tapped)
+		chip.held.connect(_on_chip_held)
 		add_child(chip)
 		_chips.append(chip)
 
@@ -228,6 +244,7 @@ func _on_chip_tapped(chip: TazoChip) -> void:
 		chip.shake()
 		var falta := chip._cost - _adrenaline
 		tazo_denied.emit(chip.slot_idx, "FALTAN %d" % falta if falta > 0 else "NO DISPONIBLE")
+		show_tip(chip, 1.6)
 	else:
 		chip._pop(1.12)
 		tazo_pressed.emit(chip.slot_idx)
@@ -277,3 +294,52 @@ func _draw() -> void:
 	border.set_border_width_all(4)
 	border.border_color = INK
 	draw_style_box(border, rect)
+
+
+var _tip: PanelContainer = null
+
+
+## Globito con lo que hace el Tazo (mientras lo dejas presionado o cuando no alcanza).
+func _on_chip_held(chip: TazoChip, on: bool) -> void:
+	if on:
+		show_tip(chip)
+	else:
+		hide_tip()
+
+
+func show_tip(chip: TazoChip, secs: float = 0.0) -> void:
+	hide_tip()
+	if chip.tazo_id == "":
+		return
+	_tip = PanelContainer.new()
+	_tip.add_theme_stylebox_override("panel", UiKit.skin_box(UiKit.NAVY, 4.0))
+	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	_tip.add_child(v)
+	var n := UiKit.label(TazoDB.get_display_name(chip.tazo_id), 24, TazoDB.get_color(chip.tazo_id).lightened(0.2), 7)
+	v.add_child(n)
+	var d := UiKit.label(String(TazoDB.get_info(chip.tazo_id).get("desc", "")), 19, UiKit.CREAM, 5)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.custom_minimum_size.x = BAR_W - 40.0
+	v.add_child(d)
+	add_child(_tip)
+	_tip.reset_size()
+	_tip.position = Vector2(0, -_tip.size.y - 12.0)
+	_tip.pivot_offset = Vector2(_tip.size.x * 0.5, _tip.size.y)
+	_tip.scale = Vector2(0.8, 0.8)
+	var tw := _tip.create_tween()
+	tw.set_ignore_time_scale(true)
+	tw.tween_property(_tip, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if secs > 0.0:
+		var t := _tip
+		tw.tween_interval(secs)
+		tw.tween_callback(func() -> void:
+			if is_instance_valid(t):
+				t.queue_free())
+
+
+func hide_tip() -> void:
+	if _tip and is_instance_valid(_tip):
+		_tip.queue_free()
+	_tip = null

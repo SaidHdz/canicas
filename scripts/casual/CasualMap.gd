@@ -27,7 +27,7 @@ func _ready() -> void:
 	back.custom_minimum_size = Vector2(88, 80)
 	back.pressed.connect(queue_free)
 	top.add_child(back)
-	var title := UiKit.label("MODO CASUAL", 40, UiKit.YELLOW, 10)
+	var title := UiKit.label("MODO CARRERA", 40, UiKit.YELLOW, 10)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	top.add_child(title)

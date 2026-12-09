@@ -8,6 +8,15 @@ signal config_changed
 
 var _mode_btn: Button
 var _type_btn: Button
+const MODES := ["billar", "casual", "caos"]
+const MODE_NAMES := {"billar": "BILLAR 1V1", "casual": "CARRERA", "caos": "CAOS"}
+const MODE_DESC := {
+	"billar": "1 contra 1: mete tus canicas antes que el rival",
+	"casual": "Niveles sin fin: limpia la mesa con pocos tiros y gana estrellas",
+	"caos": "Todos contra todos en la arena",
+}
+var _mode_tabs := {}
+var _mode_desc: Label
 var _count_btn: Button
 var _slots: Array[Button] = []
 var _arena_label: Label
@@ -60,13 +69,35 @@ func _ready() -> void:
 	GameConfig.bags_changed.connect(_refresh_bags)
 	_refresh_bags()
 
+	# Selector de modo: los 3 a la vista, el elegido grande y amarillo, con su explicación
+	var mode_panel := UiKit.panel(UiKit.PANEL, 20, 10)
+	bottom.add_child(mode_panel)
+	var mv := VBoxContainer.new()
+	mv.add_theme_constant_override("separation", 6)
+	mode_panel.add_child(mv)
+	var seg := HBoxContainer.new()
+	seg.add_theme_constant_override("separation", 8)
+	mv.add_child(seg)
+	for mt in MODES:
+		var mb := UiKit.button(String(MODE_NAMES[mt]), UiKit.PANEL_SOLID, 22, 64)
+		mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var key: String = mt
+		mb.pressed.connect(func() -> void:
+			UiKit.press_pop(mb)
+			GameConfig.set_match_type(key)
+			refresh())
+		seg.add_child(mb)
+		_mode_tabs[mt] = mb
+	_mode_desc = UiKit.label("", 19, UiKit.CREAM, 5)
+	_mode_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_mode_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mv.add_child(_mode_desc)
+
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	bottom.add_child(row)
 	_type_btn = UiKit.button("", UiKit.GREEN, 24, 76)
-	_type_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_type_btn.pressed.connect(_on_type)
-	row.add_child(_type_btn)
+	_type_btn.visible = false
 	_mode_btn = UiKit.button("", UiKit.BLUE, 24, 76)
 	_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mode_btn.pressed.connect(_on_mode)
@@ -89,9 +120,19 @@ func refresh() -> void:
 	_mode_btn.icon = UiKit.icon("vs_ia" if vs_ai else "jugadores")
 	_count_btn.text = "%d JUG." % GameConfig.player_count
 	var mt := GameConfig.match_type
-	_type_btn.text = {"billar": "BILLAR 1V1", "casual": "CASUAL", "caos": "CAOS"}.get(mt, "CAOS")
+	for k in _mode_tabs:
+		var b: Button = _mode_tabs[k]
+		var on: bool = k == mt
+		UiKit.style_button(b, UiKit.YELLOW if on else UiKit.PANEL_SOLID)
+		b.text = String(MODE_NAMES[k])
+		b.modulate = Color.WHITE if on else Color(0.8, 0.78, 0.82)
+	var lvl := ""
+	if mt == "casual":
+		lvl = "  ·  VAS EN EL NIVEL %d" % GameConfig.casual_unlocked
+	_mode_desc.text = String(MODE_DESC.get(mt, "")) + lvl
 	_count_btn.visible = mt == "caos"
 	_mode_btn.visible = mt != "casual"
+	_mode_btn.get_parent().visible = mt != "casual"
 
 
 func _on_type() -> void:
