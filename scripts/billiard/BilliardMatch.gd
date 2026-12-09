@@ -2317,8 +2317,7 @@ func _build_trays() -> void:
 		_trays.append(t)
 		var bv := BottleView.new()
 		bv.max_count = balls_per_player
-		# envase: el tuyo el que tengas puesto; el del rival al azar
-		bv.tint = GameConfig.envase_tint(GameConfig.envase) if i == _human_slot() else GameConfig.envase_tint(String(GameConfig.ENVASES.keys().pick_random()))
+		# Envases: próximamente (por ahora todas son la botella normal)
 		bv.vertical = true
 		hud.add_child(bv)
 		_bottles.append(bv)

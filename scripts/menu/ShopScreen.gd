@@ -31,6 +31,9 @@ func _ready() -> void:
 	_rebuild()
 
 
+var _all_styles := false
+
+
 func _rebuild() -> void:
 	for c in _list.get_children():
 		c.queue_free()
@@ -80,7 +83,9 @@ func _rebuild() -> void:
 	_list.add_child(_section("CANICAS"))
 	var st_row := _grid(3)
 	var pcol: Color = UiKit.CORAL
-	for sid in GameConfig.SHOP_STYLES.keys():
+	var all_ids: Array = GameConfig.SHOP_STYLES.keys()
+	var shown: Array = all_ids if _all_styles else all_ids.slice(0, 3)
+	for sid in shown:
 		var offer: Dictionary = GameConfig.SHOP_STYLES[sid]
 		var name := String(sid).to_upper()
 		for s in GameConfig.MARBLE_STYLES:
@@ -95,35 +100,27 @@ func _rebuild() -> void:
 		sc.get_node("V").move_child(mth, 0)
 		st_row.add_child(sc)
 	_list.add_child(st_row)
+	var more := UiKit.button("VER MENOS" if _all_styles else "VER TODO (%d)" % all_ids.size(), UiKit.BLUE, 24, 64)
+	more.mouse_filter = Control.MOUSE_FILTER_PASS
+	more.pressed.connect(func() -> void:
+		_all_styles = not _all_styles
+		var scr := _list.get_parent() as ScrollContainer
+		var keep := scr.scroll_vertical if scr else 0
+		_rebuild()
+		if scr:
+			await get_tree().process_frame
+			await get_tree().process_frame
+			scr.scroll_vertical = keep)
+	_list.add_child(more)
 
-	# Envases (skins del recipiente de canicas)
+	# Envases (skins del recipiente): próximamente
 	_list.add_child(_section("ENVASES"))
-	var e_row := _grid(3)
-	for eid in GameConfig.ENVASES.keys():
-		var info: Dictionary = GameConfig.ENVASES[eid]
-		var owned := GameConfig.owned_envases.has(eid)
-		var ec := _card("", String(info["name"]), "ENVASE", int(info["price"]), String(info["currency"]), owned,
-			func() -> void: _buy_envase(String(eid)))
-		var ico := EnvaseIcon.new()
-		ico.tint = info["tint"]
-		ico.custom_minimum_size = Vector2(84, 96)
-		ico.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		ec.get_node("V").add_child(ico)
-		ec.get_node("V").move_child(ico, 0)
-		if owned:
-			var b := ec.get_node("V/Buy") as Button
-			var on: bool = GameConfig.envase == String(eid)
-			b.text = "PUESTO" if on else "USAR"
-			b.icon = null
-			b.disabled = on
-			UiKit.style_button(b, UiKit.GREY if on else UiKit.BLUE)
-			if not on:
-				b.pressed.connect(func() -> void:
-					GameConfig.set_envase(String(eid))
-					UiKit.toast(self, "¡%s PUESTO!" % String(info["name"]))
-					_rebuild())
-		e_row.add_child(ec)
-	_list.add_child(e_row)
+	var soon := PanelContainer.new()
+	soon.add_theme_stylebox_override("panel", UiKit.skin_box(UiKit.PANEL_SOLID, 14.0))
+	var sl := UiKit.label("PRÓXIMAMENTE", 30, UiKit.CREAM, 8)
+	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	soon.add_child(sl)
+	_list.add_child(soon)
 
 	# Monedas (dinero real: pendiente)
 	_list.add_child(_section("MONEDAS"))
