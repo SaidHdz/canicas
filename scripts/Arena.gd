@@ -11,6 +11,8 @@ const POCKET_SHADER := preload("res://assets/shaders/pocket_disc.gdshader")
 const ZONE_SHADER := preload("res://assets/shaders/floor_zone.gdshader")
 const RAIL_BLOCK_SHADER := preload("res://assets/shaders/rail_block.gdshader")
 const RAIL_BLOCK_OUTLINE := preload("res://assets/shaders/rail_block_outline.gdshader")
+const RAIL_BRICKS_SHADER := preload("res://assets/shaders/rail_bricks.gdshader")
+const RAIL_BRICKS_OUTLINE := preload("res://assets/shaders/rail_bricks_outline.gdshader")
 
 # Enlarged lengthened vertical court (19.2m x 38.8m playable court!)
 @export var half_width: float = 9.6
@@ -298,7 +300,7 @@ func set_table_shape(poly: Array) -> void:
 # Bloques a lo largo del borde que "respiran" y, al chocar, se botan hacia afuera
 # con su propio congelado (hit-stop) y regresan con resorte.
 
-var _rail_mmis: Array[MultiMeshInstance3D] = []
+var _rail_mmis: Array[MeshInstance3D] = []
 var _rail_blocks: Array = []   # {mm, i, base: Transform3D, out: Vector3, off, vel, hold, phase, sq}
 var _rail_time: float = 0.0
 var _rail_color: Color = Color(0.62, 0.52, 0.80)
@@ -311,105 +313,71 @@ func build_rail_blocks(poly: Array) -> void:
 			m.queue_free()
 	_rail_mmis.clear()
 	_rail_blocks.clear()
+	_rail_active.clear()
 	if _boxes_container:
 		_boxes_container.visible = false
 	var pts: Array = poly
 	if pts.size() < 3:
 		pts = [Vector2(-half_width, -half_length), Vector2(half_width, -half_length),
 			Vector2(half_width, half_length), Vector2(-half_width, half_length)]
-	var ctr := Vector2.ZERO
-	for p in pts:
-		ctr += p
-	ctr /= float(pts.size())
-	var depth := 1.0
-	var xf: Array = [[], []]
-	var meta: Array = [[], []]
-	var k := 0
-	for i in range(pts.size()):
-		var a: Vector2 = pts[i]
-		var b: Vector2 = pts[(i + 1) % pts.size()]
-		var L := a.distance_to(b)
-		if L < 0.05:
-			continue
-		var tng := (b - a) / L
-		var n := Vector2(-tng.y, tng.x)
-		if n.dot(ctr - (a + b) * 0.5) < 0.0:
-			n = -n
-		var count := maxi(1, int(round(L / 1.7)))
-		var step := L / float(count)
-		for j in range(count):
-			var c := a + tng * (step * (float(j) + 0.5)) - n * depth * 0.5
-			var h := 1.15 if (k % 2 == 0) else 1.3
-			var basis := Basis(Vector3.UP, -atan2(tng.y, tng.x)).scaled(Vector3(step - 0.08, h, depth))
-			var t := Transform3D(basis, Vector3(c.x, h * 0.5 - 0.15, c.y))
-			var which := k % 2
-			meta[which].append({"base": t, "out": Vector3(-n.x, 0.0, -n.y), "h": h})
-			xf[which].append(t)
-			k += 1
-		# bloque de esquina (cubre el hueco entre lados)
-		var cc := b - n * depth * 0.5
-		var tc := Transform3D(Basis(Vector3.UP, -atan2(tng.y, tng.x)).scaled(Vector3(depth, 1.4, depth)), Vector3(cc.x, 0.55, cc.y))
-		meta[k % 2].append({"base": tc, "out": Vector3(-n.x, 0.0, -n.y), "h": 1.4})
-		xf[k % 2].append(tc)
-		k += 1
-	for which in range(2):
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true
-		mm.mesh = _shared_box_mesh
-		mm.instance_count = xf[which].size()
-		for i in range(xf[which].size()):
-			mm.set_instance_transform(i, xf[which][i])
-			# fase de la respiración: la anima el sombreador (sin tocar la CPU cada cuadro)
-			mm.set_instance_custom_data(i, Color(randf(), 0, 0, 0))
-		var mmi := MultiMeshInstance3D.new()
-		mmi.name = "RailBlocks%d" % which
-		mmi.multimesh = mm
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mmi.custom_aabb = AABB(Vector3(-40, -2, -50), Vector3(80, 6, 100))
-		add_child(mmi)
-		_rail_mmis.append(mmi)
-		for i in range(meta[which].size()):
-			var d: Dictionary = meta[which][i]
-			d["mm"] = which
-			d["i"] = i
-			d["off"] = 0.0
-			d["vel"] = 0.0
-			d["hold"] = 0.0
-			d["sq"] = 0.0
-			_rail_blocks.append(d)
-	_rail_active.clear()
+	# Banda "fusión": base + cojín continuos y ladrillos curvos (ver RailBuilder)
+	var built := RailBuilder.build(pts)
+	var bricks: Array = built["bricks"]
+	_brick_img = Image.create(maxi(1, bricks.size()), 1, false, Image.FORMAT_RGBA8)
+	_brick_img.fill(Color(0.5, 0.0, 0.0, 1.0))
+	_brick_tex = ImageTexture.create_from_image(_brick_img)
+	var main := MeshInstance3D.new()
+	main.name = "RailBricks"
+	main.mesh = built["mesh"]
+	main.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(main)
+	var ol := MeshInstance3D.new()
+	ol.name = "RailBricksInk"
+	ol.mesh = built["outline"]
+	ol.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ol)
+	_rail_mmis.append(main)
+	_rail_mmis.append(ol)
+	for b in bricks:
+		var d: Dictionary = b
+		d["off"] = 0.0
+		d["vel"] = 0.0
+		d["hold"] = 0.0
+		d["sq"] = 0.0
+		_rail_blocks.append(d)
 	_apply_rail_materials()
 	build_table_skin(pts)
+
+
+var _brick_img: Image
+var _brick_tex: ImageTexture
 
 
 func _apply_rail_materials() -> void:
 	if _rail_mmis.size() < 2:
 		return
-	_rail_mmis[0].material_override = _rail_block_mat(_rail_color)
-	_rail_mmis[1].material_override = _rail_block_mat(_rail_color.darkened(0.12))
-
-
-func _rail_block_mat(c: Color) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = RAIL_BLOCK_SHADER
-	m.set_shader_parameter("tint_color", c)
+	m.shader = RAIL_BRICKS_SHADER
+	m.set_shader_parameter("tint_color", _rail_color)
+	m.set_shader_parameter("cushion_color", _rail_color.darkened(0.55).lerp(Color(0.25, 0.2, 0.35), 0.35))
+	m.set_shader_parameter("brick_data", _brick_tex)
+	_rail_mmis[0].material_override = m
 	var o := ShaderMaterial.new()
-	o.shader = RAIL_BLOCK_OUTLINE
-	o.set_shader_parameter("outline_width", 0.075)
+	o.shader = RAIL_BRICKS_OUTLINE
+	o.set_shader_parameter("outline_width", 0.06)
 	o.set_shader_parameter("outline_color", Color(0.07, 0.06, 0.11))
-	m.next_pass = o
-	return m
+	o.set_shader_parameter("brick_data", _brick_tex)
+	_rail_mmis[1].material_override = o
 
 
-## Golpe en la banda: los bloques cercanos se botan hacia afuera, se congelan un instante y regresan.
+## Golpe en la banda: los ladrillos cercanos se botan hacia afuera, se congelan un instante y regresan.
 func hit_rail(pos: Vector3, strength: float) -> void:
 	var s := clampf(strength, 0.0, 1.0)
 	if s < 0.08:
 		return
 	for d in _rail_blocks:
-		var t: Transform3D = d["base"]
-		var dist := Vector2(t.origin.x - pos.x, t.origin.z - pos.z).length()
+		var c: Vector2 = d["c"]
+		var dist := Vector2(c.x - pos.x, c.y - pos.z).length()
 		var reach := 1.6 + 2.2 * s
 		if dist > reach:
 			continue
@@ -417,19 +385,19 @@ func hit_rail(pos: Vector3, strength: float) -> void:
 		d["off"] = maxf(float(d["off"]), (0.25 + 0.55 * s) * f)
 		d["vel"] = 0.0
 		d["sq"] = maxf(float(d["sq"]), 0.35 * s * f)
-		d["hold"] = (0.04 + 0.08 * s) * f   # hit-stop propio de cada bloque
+		d["hold"] = (0.04 + 0.08 * s) * f   # hit-stop propio de cada ladrillo
 		if not _rail_active.has(d):
 			_rail_active.append(d)
 
 
-## Solo se mueven en CPU los bloques que acaban de recibir un golpe; la respiración va en el GPU.
+## Solo se mueven los ladrillos que acaban de recibir un golpe (1 px por ladrillo en una textura).
 var _rail_active: Array = []
 
 
 func _process(delta: float) -> void:
-	if _rail_active.is_empty():
+	if _rail_active.is_empty() or _brick_img == null:
 		return
-	# tiempo real: los bloques siguen su propio ritmo aunque el juego esté en hit-stop
+	# tiempo real: los ladrillos siguen su propio ritmo aunque el juego esté en hit-stop
 	var dt := delta / maxf(Engine.time_scale, 0.02)
 	dt = minf(dt, 0.05)
 	for d in _rail_active.duplicate():
@@ -444,15 +412,12 @@ func _process(delta: float) -> void:
 			d["off"] = off
 			d["vel"] = vel
 			d["sq"] = move_toward(float(d["sq"]), 0.0, dt * 2.5)
-		var base: Transform3D = d["base"]
-		var sq: float = d["sq"]
-		var b := base.basis.scaled_local(Vector3(1.0 + sq * 0.3, 1.0 - sq * 0.4, 1.0 + sq * 0.2))
-		var o := base.origin + (d["out"] as Vector3) * float(d["off"])
-		o.y = base.origin.y * (1.0 - sq * 0.4)
-		_rail_mmis[int(d["mm"])].multimesh.set_instance_transform(int(d["i"]), Transform3D(b, o))
-		if absf(float(d["off"])) < 0.002 and absf(float(d["vel"])) < 0.02 and sq <= 0.0 and float(d["hold"]) <= 0.0:
-			_rail_mmis[int(d["mm"])].multimesh.set_instance_transform(int(d["i"]), base)
+		var done := absf(float(d["off"])) < 0.002 and absf(float(d["vel"])) < 0.02 and float(d["sq"]) <= 0.0 and float(d["hold"]) <= 0.0
+		if done:
+			d["off"] = 0.0
 			_rail_active.erase(d)
+		_brick_img.set_pixel(int(d["i"]), 0, Color(clampf(float(d["off"]) * 0.5 + 0.5, 0.0, 1.0), clampf(float(d["sq"]), 0.0, 1.0), 0.0, 1.0))
+	_brick_tex.update(_brick_img)
 
 
 func set_rail_color(c: Color) -> void:

@@ -265,6 +265,8 @@ func _name(p: int) -> String:
 
 
 func _begin_turn() -> void:
+	if floating_hud._tazo_bar and not floating_hud._tazo_bar.refresher.is_valid():
+		floating_hud._tazo_bar.refresher = _update_hud
 	_tick_blink()
 	_maybe_smoke()
 	state = State.AIMING
@@ -642,7 +644,17 @@ func _launch(vel: Vector3) -> void:
 
 # ------------------------------------------------------------------ Física del tiro
 
+var _tazo_refresh_t := 0.0
+
+
 func _process(delta: float) -> void:
+	# Mientras apuntas, los Tazos se re-evalúan seguido (por si una animación dejó el estado viejo)
+	if state == State.AIMING:
+		_tazo_refresh_t -= delta
+		if _tazo_refresh_t <= 0.0:
+			_tazo_refresh_t = 0.25
+			var v := _tazo_viewer()
+			floating_hud.update_tazo_bar(v, _can_use_tazo(v), _used_tazo_id)
 	if _guide and _guide.on and not is_dragging and not _ai_pending:
 		_guide.hide_guide()
 	if state == State.AIMING or state == State.MOVING:

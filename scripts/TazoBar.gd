@@ -233,7 +233,13 @@ func is_point_on_chip(screen_pos: Vector2) -> bool:
 	return false
 
 
+## Lo pone la partida: refresca el estado real antes de decidir un toque (evita botones "apagados" viejos).
+var refresher: Callable
+
+
 func _on_chip_tapped(chip: TazoChip) -> void:
+	if refresher.is_valid():
+		refresher.call()
 	if chip.used:
 		chip.shake()
 		tazo_denied.emit(chip.slot_idx, "YA USASTE UN TAZO")

@@ -204,8 +204,13 @@ static func get_info(id: String) -> Dictionary:
 	return TAZOS.get(id, {})
 
 
+## Los Tazos cuestan 15% más adrenalina que su valor base (balance).
+const COST_MULT := 1.15
+
+
 static func get_cost(id: String) -> int:
-	return int(get_info(id).get("cost", 999))
+	var base := int(get_info(id).get("cost", 999))
+	return base if base >= 999 else int(round(float(base) * COST_MULT))
 
 
 static func get_color(id: String) -> Color:
