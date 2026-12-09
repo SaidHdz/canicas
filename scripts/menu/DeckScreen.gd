@@ -95,6 +95,7 @@ func _build_deck_page() -> Control:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_deadzone = 14
 	v.add_child(scroll)
 	var grid := GridContainer.new()
 	grid.columns = 4
@@ -118,6 +119,7 @@ func _make_card(min_size: Vector2) -> Button:
 	b.custom_minimum_size = min_size
 	b.focus_mode = Control.FOCUS_NONE
 	b.clip_contents = true
+	b.mouse_filter = Control.MOUSE_FILTER_PASS   # deja deslizar la lista aunque el dedo empiece en la carta
 	var v := VBoxContainer.new()
 	v.name = "V"
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

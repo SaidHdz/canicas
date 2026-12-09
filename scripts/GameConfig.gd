@@ -43,6 +43,7 @@ signal monedas_changed(new_total: int)
 signal collection_changed
 signal bags_changed
 signal styles_changed
+signal emotes_changed
 signal points_changed(new_total: int)
 
 ## Economía: CANICAS = moneda base (se ganan jugando; mejoras y tienda).
@@ -112,6 +113,31 @@ var monedas: int = 60
 var collection: Dictionary = {}   # tazo_id -> {"material": String, "stats": Array}
 var bags: Array = []              # [{"kind": String, "ready_at": int}]  ready_at: 0 = sin abrir el candado
 var owned_styles: Array = []
+
+## Frases rancias (emotes). Las "free" vienen de inicio; las demás se compran o salen en bolsas.
+const EMOTES := {
+	"ni_modo": {"text": "¡NI MODO!", "free": true},
+	"ahi_nomas": {"text": "AHÍ NOMÁS", "free": true},
+	"toma": {"text": "¡TOMA!", "free": true},
+	"se_puso_bueno": {"text": "SE PUSO BUENO", "free": true},
+	"esa_mero": {"text": "¡ESA MERO!", "free": true},
+	"la_quedada": {"text": "¿Y LA QUEDADA?", "free": true},
+	"bien_gacho": {"text": "BIEN GACHO", "free": true},
+	"que_pex": {"text": "¿QUÉ PEX?", "free": true},
+	"chiquito": {"text": "ESTOY CHIQUITO", "price": 50},
+	"canso_ganso": {"text": "¡ME CANSO GANSO!", "price": 50},
+	"no_esta_padre": {"text": "NO ESTÁ PADRE", "price": 60},
+	"actitud": {"text": "ES CUESTIÓN DE ACTITUD", "price": 60},
+	"chispoteo": {"text": "SE ME CHISPOTEÓ", "price": 70},
+	"andale_pues": {"text": "¡ÁNDALE PUES!", "price": 70},
+	"su_canica": {"text": "SEÑORA, SU CANICA", "price": 80},
+	"lo_tengo": {"text": "LO TENGO TODO CALCULADO", "price": 90},
+	"aguas": {"text": "¡AGUAS!", "price": 50},
+	"suave": {"text": "SUAVE COMO LA SEDA", "price": 80},
+}
+const DEFAULT_EMOTES := ["ni_modo", "toma", "se_puso_bueno", "la_quedada"]
+var owned_emotes: Array = []
+var equipped_emotes: Array = []
 var last_gift_day: String = ""
 var arena_points: int = 0
 
@@ -132,6 +158,9 @@ func load_economy() -> void:
 	collection = cfg.get_value("economy", "collection", {})
 	bags = cfg.get_value("economy", "bags", [{"kind": "chica", "ready_at": 1}])
 	owned_styles = cfg.get_value("economy", "owned_styles", STARTER_STYLES.duplicate())
+	owned_emotes = cfg.get_value("economy", "owned_emotes", [])
+	equipped_emotes = cfg.get_value("economy", "equipped_emotes", DEFAULT_EMOTES.duplicate())
+	_fix_emotes()
 	last_gift_day = String(cfg.get_value("economy", "last_gift_day", ""))
 	arena_points = maxi(0, int(cfg.get_value("economy", "arena_points", 0)))
 	if collection.is_empty():
@@ -165,6 +194,8 @@ func save_economy() -> void:
 	cfg.set_value("economy", "collection", collection)
 	cfg.set_value("economy", "bags", bags)
 	cfg.set_value("economy", "owned_styles", owned_styles)
+	cfg.set_value("economy", "owned_emotes", owned_emotes)
+	cfg.set_value("economy", "equipped_emotes", equipped_emotes)
 	cfg.set_value("economy", "last_gift_day", last_gift_day)
 	cfg.set_value("economy", "arena_points", arena_points)
 	cfg.set_value("settings", "game_mode", int(game_mode))
@@ -388,6 +419,9 @@ func _new_profile() -> void:
 	monedas = 60
 	bags = [{"kind": "chica", "ready_at": 1}]  # la primera bolsa viene lista para abrir
 	owned_styles = STARTER_STYLES.duplicate()
+	owned_emotes = []
+	equipped_emotes = DEFAULT_EMOTES.duplicate()
+	_fix_emotes()
 	_grant_starters()
 	_ensure_used_items_owned()
 
@@ -587,6 +621,15 @@ func open_bag(kind: String) -> Dictionary:
 	for sid in SHOP_STYLES.keys():
 		if not owns_style(String(sid)):
 			missing.append(String(sid))
+	var locked_em: Array = []
+	for eid in EMOTES:
+		if not owned_emotes.has(eid):
+			locked_em.append(eid)
+	if not locked_em.is_empty() and randf() < 0.3:
+		var em := String(locked_em.pick_random())
+		owned_emotes.append(em)
+		result["emote"] = em
+		emotes_changed.emit()
 	if not missing.is_empty() and randf() < float(skin_chance.get(kind, 0.1)):
 		var sk := String(missing.pick_random())
 		owned_styles.append(sk)
@@ -627,6 +670,54 @@ func style_name(style_id: String) -> String:
 		if s["id"] == style_id:
 			return String(s["name"])
 	return style_id.to_upper()
+
+
+# --- Frases (emotes)
+
+func _fix_emotes() -> void:
+	for id in EMOTES:
+		if bool(EMOTES[id].get("free", false)) and not owned_emotes.has(id):
+			owned_emotes.append(id)
+	var clean: Array = []
+	for id in equipped_emotes:
+		if EMOTES.has(String(id)) and owned_emotes.has(String(id)) and not clean.has(id):
+			clean.append(id)
+	for id in DEFAULT_EMOTES:
+		if clean.size() >= 4:
+			break
+		if not clean.has(id):
+			clean.append(id)
+	equipped_emotes = clean.slice(0, 4)
+
+
+func emote_text(id: String) -> String:
+	return String(EMOTES.get(id, {}).get("text", id))
+
+
+func owns_emote(id: String) -> bool:
+	return owned_emotes.has(id)
+
+
+func buy_emote(id: String) -> bool:
+	if owns_emote(id) or not EMOTES.has(id):
+		return false
+	if not spend("canicas", int(EMOTES[id].get("price", 50))):
+		return false
+	owned_emotes.append(id)
+	save_economy()
+	emotes_changed.emit()
+	return true
+
+
+func equip_emote(slot_i: int, id: String) -> void:
+	if not owns_emote(id) or slot_i < 0 or slot_i > 3:
+		return
+	var at := equipped_emotes.find(id)
+	if at >= 0:
+		equipped_emotes[at] = equipped_emotes[slot_i]
+	equipped_emotes[slot_i] = id
+	save_economy()
+	emotes_changed.emit()
 
 
 func owns_style(style_id: String) -> bool:

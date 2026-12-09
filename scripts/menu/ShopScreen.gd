@@ -18,6 +18,7 @@ func _ready() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_deadzone = 14
 	add_child(scroll)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -146,6 +147,7 @@ func _card(icon: String, title: String, sub: String, price: int, currency: Strin
 	var p := PanelContainer.new()
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.add_theme_stylebox_override("panel", UiKit.skin_box(UiKit.PANEL_SOLID, 2.0))
+	p.mouse_filter = Control.MOUSE_FILTER_PASS
 	var v := VBoxContainer.new()
 	v.name = "V"
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -171,6 +173,7 @@ func _card(icon: String, title: String, sub: String, price: int, currency: Strin
 			"moneda" if currency == "monedas" else ("canica" if currency == "canicas" else ""))
 		b.pressed.connect(on_buy)
 	b.name = "Buy"
+	b.mouse_filter = Control.MOUSE_FILTER_PASS   # deja deslizar la lista aunque el dedo empiece en la carta
 	v.add_child(b)
 	return p
 

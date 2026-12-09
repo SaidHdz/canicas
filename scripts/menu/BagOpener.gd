@@ -271,6 +271,11 @@ func _summary_card() -> Control:
 	v.add_child(_reward_row("canica", "+%d CANICAS" % int(_result.get("canicas", 0))))
 	if int(_result.get("monedas", 0)) > 0:
 		v.add_child(_reward_row("moneda", "+%d MONEDAS" % int(_result.get("monedas", 0))))
+	if _result.has("emote"):
+		v.add_child(UiKit.label("FRASE NUEVA", 26, UiKit.YELLOW, 7))
+		var eb := EmoteBubble.make(GameConfig.emote_text(String(_result["emote"])), 26)
+		eb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(eb)
 	return p
 
 

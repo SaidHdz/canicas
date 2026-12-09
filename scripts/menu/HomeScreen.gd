@@ -38,6 +38,13 @@ func _ready() -> void:
 	arena_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	arena_row.add_theme_constant_override("separation", 10)
 	bottom.add_child(arena_row)
+	var prof := UiKit.button("PERFIL", UiKit.CREAM.darkened(0.05), 20, 56)
+	prof.add_theme_color_override("font_color", UiBox.INK)
+	prof.add_theme_constant_override("outline_size", 0)
+	prof.pressed.connect(func() -> void:
+		UiKit.press_pop(prof)
+		ProfileModal.open(_overlay_root()))
+	arena_row.add_child(prof)
 	var trophy := TextureRect.new()
 	trophy.texture = UiKit.icon("trofeo")
 	trophy.visible = trophy.texture != null
@@ -282,3 +289,10 @@ func _cap(b: Button, text: String) -> void:
 		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(cap)
 	cap.text = text
+
+
+func _overlay_root() -> Control:
+	var n: Node = self
+	while n.get_parent() is Control:
+		n = n.get_parent()
+	return n as Control

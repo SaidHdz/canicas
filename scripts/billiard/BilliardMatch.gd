@@ -105,6 +105,7 @@ func _ready() -> void:
 	pause_menu_button.pressed.connect(_on_menu_pressed)
 	floating_hud.pause_pressed.connect(_on_pause_pressed)
 	floating_hud.tazo_pressed.connect(_on_tazo_pressed)
+	_build_emote_button.call_deferred()
 	_restyle_modals()
 	# El pozo del modo Caos no se usa aquí
 	hole.visible = false
@@ -277,7 +278,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if state == State.PLACING and not shooters[current].is_bot:
 		if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
 			var t := event as InputEventScreenTouch
-			if floating_hud.is_screen_point_on_controls(t.position):
+			if _on_controls(t.position):
 				return
 			_try_place_ball_in_hand(t.position)
 		return
@@ -286,7 +287,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:
-			if not is_dragging and floating_hud.is_screen_point_on_controls(touch.position):
+			if not is_dragging and _on_controls(touch.position):
 				return
 			if not is_dragging:
 				is_dragging = true
@@ -943,6 +944,7 @@ func _resolve_shot() -> void:
 					rival_shooter_in = true
 			"gold":
 				gold_in = true
+	_ai_react(p, own_in, rival_in, own_shooter_in)
 	# Púas: las canicas protegidas que el rival metió regresan a la mesa (y no cuentan)
 	if _puas_owner == q and rival_in > 0:
 		for i in range(rival_in):
@@ -1403,7 +1405,7 @@ func _activate_tazo(m: Marble, id: String) -> bool:
 	t3d.play_activation(m, 1.35)
 	var col := TazoDB.get_color(id)
 	juice.spawn_callout(hud, camera.unproject_position(m.global_position + Vector3(0.0, 1.3, 0.0)), "¡%s!" % TazoDB.get_display_name(id), col)
-	_tazo_caption(String(TazoDB.get_info(id).get("desc", "")), col)
+	_tazo_caption(id, col)
 	juice.spawn_impact_vfx(m.global_position, 0.8, col, false)
 	juice.play_bumper_sfx(0.7)
 	juice.haptic(20)
@@ -2702,26 +2704,34 @@ func _frame_camera(poly: Array) -> void:
 	camera_rig.set_frame(half)
 
 
-## Línea corta bajo el marcador: qué hace el Tazo que se acaba de usar.
-func _tazo_caption(text: String, col: Color) -> void:
+## Globito compacto bajo el nombre del Tazo: qué hace (mismo estilo que el de dejar presionado).
+func _tazo_caption(id: String, col: Color) -> void:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UiKit.skin_box(col.darkened(0.55), 2.0))
+	p.add_theme_stylebox_override("panel", UiKit.skin_box(UiKit.NAVY, 2.0))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := UiKit.label(text, 22, Color.WHITE, 6)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	p.add_child(v)
+	var n := UiKit.label(TazoDB.get_display_name(id), 22, col.lightened(0.25), 7)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(n)
+	var l := UiKit.label(String(TazoDB.get_info(id).get("desc", "")), 18, UiKit.CREAM, 5)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.custom_minimum_size.x = 560
-	p.add_child(l)
+	l.custom_minimum_size.x = 380
+	v.add_child(l)
 	hud.add_child(p)
 	p.reset_size()
 	var vs := get_viewport().get_visible_rect().size
-	p.position = Vector2(vs.x * 0.5 - p.size.x * 0.5, 190)
-	p.modulate.a = 0.0
+	p.position = Vector2(vs.x * 0.5 - p.size.x * 0.5, 168)
+	p.pivot_offset = Vector2(p.size.x * 0.5, 0)
+	p.scale = Vector2(0.7, 0.7)
+	p.rotation = -0.03
 	var tw := p.create_tween()
 	tw.set_ignore_time_scale(true)
-	tw.tween_property(p, "modulate:a", 1.0, 0.15)
-	tw.tween_interval(2.2)
-	tw.tween_property(p, "modulate:a", 0.0, 0.3)
+	tw.tween_property(p, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(2.0)
+	tw.tween_property(p, "modulate:a", 0.0, 0.25)
 	tw.tween_callback(p.queue_free)
 
 
@@ -2783,3 +2793,119 @@ func _toss_one(m: Marble, spot: Vector3, delay: float, gen: int) -> void:
 		var sq := v.create_tween()
 		sq.tween_property(v, "scale", Vector3(1.25, 0.7, 1.25), 0.05)
 		sq.tween_property(v, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
+
+
+# ------------------------------------------------------------------ Frases rancias en partida
+
+var _emote_btn: Button
+var _emote_menu: Control
+var _emote_cd := 0
+var _ai_emote_cd := 0
+const AI_HAPPY := ["toma", "esa_mero", "se_puso_bueno", "lo_tengo", "suave", "andale_pues", "canso_ganso"]
+const AI_SAD := ["ni_modo", "bien_gacho", "chispoteo", "no_esta_padre", "que_pex", "chiquito", "actitud"]
+
+
+func _build_emote_button() -> void:
+	if _emote_btn:
+		return
+	_emote_btn = UiKit.button("¡JA!", UiKit.CREAM, 24, 80)
+	_emote_btn.add_theme_color_override("font_color", UiBox.INK)
+	_emote_btn.add_theme_constant_override("outline_size", 0)
+	_emote_btn.custom_minimum_size = Vector2(92, 80)
+	hud.add_child(_emote_btn)
+	var vs := get_viewport().get_visible_rect().size
+	_emote_btn.position = Vector2(vs.x - 110, -2)
+	_emote_btn.pressed.connect(_toggle_emote_menu)
+
+
+func _human_slot() -> int:
+	for i in range(shooters.size()):
+		if not shooters[i].is_bot:
+			return i
+	return -1
+
+
+func _toggle_emote_menu() -> void:
+	if _emote_menu and is_instance_valid(_emote_menu):
+		_emote_menu.queue_free()
+		_emote_menu = null
+		return
+	UiKit.press_pop(_emote_btn)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	box.mouse_filter = Control.MOUSE_FILTER_STOP
+	for id in GameConfig.equipped_emotes:
+		var eid := String(id)
+		var b := UiKit.button(GameConfig.emote_text(eid), UiKit.CREAM, 20, 60)
+		b.add_theme_color_override("font_color", UiBox.INK)
+		b.add_theme_constant_override("outline_size", 0)
+		b.custom_minimum_size.x = 300
+		b.pressed.connect(func() -> void:
+			_toggle_emote_menu()
+			var h := _human_slot()
+			if h >= 0 and Time.get_ticks_msec() > _emote_cd:
+				_emote_cd = Time.get_ticks_msec() + 2500
+				_say(h, eid))
+		box.add_child(b)
+	hud.add_child(box)
+	var vs := get_viewport().get_visible_rect().size
+	box.reset_size()
+	box.position = Vector2(vs.x - box.size.x - 14, 96)
+	box.pivot_offset = Vector2(box.size.x, 0)
+	box.scale = Vector2(0.6, 0.6)
+	var tw := box.create_tween()
+	tw.set_ignore_time_scale(true)
+	tw.tween_property(box, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_emote_menu = box
+
+
+## Globo de frase sobre la tiradora del jugador p.
+func _say(p: int, id: String) -> void:
+	if p < 0 or p >= shooters.size() or not is_instance_valid(shooters[p]):
+		return
+	var b := EmoteBubble.make(GameConfig.emote_text(id), 24)
+	b.follow = shooters[p]
+	b.cam = camera
+	b.life = 2.4
+	if shooters[p].is_bot:
+		b.fill = Color(1.0, 0.86, 0.84)
+	hud.add_child(b)
+	juice.play_bounce_sfx(0.4, 1.6, -4.0)
+
+
+## La IA se burla o se lamenta de vez en cuando.
+func _ai_react(p: int, own_in: int, rival_in: int, shooter_in: bool) -> void:
+	if Time.get_ticks_msec() < _ai_emote_cd:
+		return
+	var ai := -1
+	for i in range(shooters.size()):
+		if shooters[i].is_bot:
+			ai = i
+	if ai < 0:
+		return
+	var pool: Array = []
+	if p == ai:
+		if own_in >= 1 and randf() < 0.45:
+			pool = AI_HAPPY
+		elif (shooter_in or rival_in > 0) and randf() < 0.45:
+			pool = AI_SAD
+	else:
+		if own_in >= 2 and randf() < 0.5:
+			pool = AI_SAD
+		elif (shooter_in or rival_in > 0) and randf() < 0.5:
+			pool = AI_HAPPY
+	if pool.is_empty():
+		return
+	_ai_emote_cd = Time.get_ticks_msec() + 7000
+	var id := String(pool.pick_random())
+	get_tree().create_timer(0.5).timeout.connect(func() -> void: _say(ai, id))
+
+
+func _on_controls(pos: Vector2) -> bool:
+	if floating_hud.is_screen_point_on_controls(pos):
+		return true
+	if _emote_btn and _emote_btn.get_global_rect().grow(6).has_point(pos):
+		return true
+	if _emote_menu and is_instance_valid(_emote_menu) and _emote_menu.get_global_rect().grow(6).has_point(pos):
+		return true
+	return false

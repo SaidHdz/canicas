@@ -80,8 +80,8 @@ func _build_stage() -> void:
 		_spinners.append(bag)
 
 	# INICIO: canica del jugador en pedestal + bolsa de premio
-	_add_pedestal(Vector3(SPOT_X[1], 0.0, 0.0))
-	_home_marble = _make_marble(Vector3(SPOT_X[1], 1.15, 0.0), 1.75)
+	# Sin base: la canica flota sola en el centro
+	_home_marble = _make_marble(Vector3(SPOT_X[1], 1.5, 0.0), 1.9)
 	var prize := BotanaBag.new()
 	prize.position = Vector3(SPOT_X[1] + 2.3, 1.6, -1.2)
 	prize.rotation_degrees = Vector3(0, -24, 10)
@@ -162,6 +162,8 @@ func _process(delta: float) -> void:
 			m.sphere_mesh.rotate_y(delta * 1.2)
 			m.sphere_mesh.rotate_x(delta * 0.4)
 	var tt := Time.get_ticks_msec() * 0.001
+	if _home_marble:
+		_home_marble.position.y = 1.5 + sin(tt * 1.4) * 0.14
 	for i in _spinners.size():
 		_spinners[i].position.y = 2.1 + sin(tt * 1.6 + i * 1.7) * 0.08
 	if _deck_tazos:
