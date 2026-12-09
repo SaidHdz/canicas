@@ -8,6 +8,9 @@ const ROW_H := 190.0
 
 var _scroll: ScrollContainer
 var _path: Control
+var _dragging := false
+var _drag_dist := 0.0
+var _vel := 0.0
 
 
 func _ready() -> void:
@@ -42,10 +45,12 @@ func _ready() -> void:
 	_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_scroll.offset_top = 136
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.scroll_deadzone = 100000  # el arrastre lo hace _input (si no, contaría doble)
 	add_child(_scroll)
 
 	var count := GameConfig.casual_unlocked + VISIBLE_AHEAD
 	_path = PathCanvas.new()
+	_path.mouse_filter = Control.MOUSE_FILTER_PASS
 	_path.custom_minimum_size = Vector2(0, count * ROW_H + 160)
 	_path.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_path)
@@ -73,8 +78,11 @@ func _build_nodes(count: int) -> void:
 		b.size = Vector2(NODE_SIZE, NODE_SIZE)
 		b.position = c - Vector2(NODE_SIZE, NODE_SIZE) * 0.5
 		b.disabled = not unlocked
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
 		var lvl := n
-		b.pressed.connect(func() -> void: _play(lvl, b))
+		b.pressed.connect(func() -> void:
+			if _drag_dist < 14.0:
+				_play(lvl, b))
 		_path.add_child(b)
 		if unlocked:
 			var sr := StarRow.new(30.0)
@@ -92,6 +100,39 @@ func _build_nodes(count: int) -> void:
 	await get_tree().process_frame
 	var cur := _node_pos(GameConfig.casual_unlocked, count, w)
 	_scroll.scroll_vertical = int(cur.y - _scroll.size.y * 0.6)
+
+
+## Deslizar el mapa con el dedo (o el mouse). Los botones dejan pasar el toque; si te moviste
+## más de 14 px cuenta como arrastre y no abre el nivel. Sigue resbalando tantito al soltar.
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
+	# solo eventos de toque: el mouse ya se convierte en toque (emulate_touch_from_mouse)
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_dragging = true
+			_drag_dist = 0.0
+			_vel = 0.0
+		else:
+			_dragging = false
+	elif event is InputEventMouseButton and event.pressed:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_scroll.scroll_vertical -= 90
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_scroll.scroll_vertical += 90
+	elif _dragging and event is InputEventScreenDrag:
+		var dy: float = event.relative.y
+		_drag_dist += absf(dy)
+		_scroll.scroll_vertical -= int(dy)
+		_vel = -dy * 60.0
+
+
+func _process(delta: float) -> void:
+	if _dragging or absf(_vel) < 5.0:
+		return
+	_scroll.scroll_vertical += int(_vel * delta)
+	_vel = move_toward(_vel, 0.0, 2600.0 * delta)
 
 
 func _play(n: int, b: Button) -> void:

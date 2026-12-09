@@ -257,7 +257,7 @@ func _apply_avatars() -> void:
 
 func _name(p: int) -> String:
 	if GameConfig.game_mode == GameConfig.GameMode.VS_AI:
-		return "TÚ" if p == 0 else "LA IA"
+		return GameConfig.display_name() if p == 0 else "LA IA"
 	return "J%d" % (p + 1)
 
 
@@ -1092,6 +1092,7 @@ func _maybe_spawn_gold() -> void:
 		return
 	var spot := _free_spot_near(Vector2.ZERO)
 	gold = _spawn_marble(spot, GOLD_COLOR, Color(1.0, 0.97, 0.7), "cromada")
+	NewsPanel.show_new.call_deferred(hud, ["dorada"])
 	gold.player_id = -1
 	balls.append(gold)
 	ball_owner[gold.get_instance_id()] = -1
@@ -1287,6 +1288,7 @@ func _finish(winner: int) -> void:
 	GameConfig.add_monedas(coins)
 	lines.append("+%d MONEDAS" % coins)
 	if GameConfig.game_mode == GameConfig.GameMode.VS_AI:
+		GameConfig.record_match(place == 1)
 		var dp := GameConfig.apply_match_points(place)
 		lines.append("%+d PUNTOS · %s (%d)" % [dp, GameConfig.get_arena_name(), GameConfig.arena_points])
 	if place == 1:
@@ -1310,7 +1312,7 @@ func _update_hud() -> void:
 		_shown_scores = scores.duplicate()
 	floating_hud.update_hud_state(shooters[current], shooters)
 	for i in range(2):
-		floating_hud.set_card_text(i, "%s  %d" % [_name(i), _shown_scores[i]])
+		floating_hud.set_card_text(i, "%s  %d" % [_name(i).left(8), _shown_scores[i]])
 	var viewer := _tazo_viewer()
 	floating_hud.update_tazo_bar(viewer, _can_use_tazo(viewer), _used_tazo_id)
 	floating_hud.update_bank_display(GameConfig.marbles_bank)
@@ -3005,12 +3007,31 @@ func _toss_in(list: Array, msg: String) -> void:
 	await get_tree().create_timer(0.07 * i + 0.75).timeout
 	if gen != _toss_gen or not is_inside_tree():
 		return
+	await NewsPanel.show_new(hud, _table_news())
+	if gen != _toss_gen or not is_inside_tree():
+		return
 	if _wants_coin_flip():
 		await _coin_flip()
 		if gen != _toss_gen or not is_inside_tree():
 			return
 	_flash_status(msg, Color.WHITE)
 	_begin_turn()
+
+
+## Lo que trae esta mesa que podría ser nuevo para el jugador (ver NewsPanel.CATALOG).
+func _table_news() -> Array:
+	var out: Array = []
+	for z in _zones:
+		out.append(["zona_hielo", "zona_aceite", "zona_banda"][clampi(int(z["kind"]), 0, 2)])
+	if _blink_idx >= 0:
+		out.append("blink")
+	if table_shape == "islas":
+		out.append("portales")
+	if table_shape == "pinball":
+		out.append("pinball")
+	for d in _specials.values():
+		out.append(String(d["type"]))
+	return out
 
 
 ## ¿Se echa volado para ver quién rompe? (los modos de un jugador no)

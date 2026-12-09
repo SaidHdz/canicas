@@ -20,7 +20,7 @@ const SPOT_X := [-12.0, 0.0, 12.0]
 const CAM_LOOK_Y := [-0.6, -0.9, -1.6]
 const CAM_DIST := 15.0
 const TAB_BAR_H := 144.0
-const TOP_BAR_H := 76.0
+const TOP_BAR_H := 182.0
 const SWIPE_MIN := 90.0
 
 var tab := 1
@@ -32,6 +32,7 @@ var _tab_btns: Array[Button] = []
 var _home_marble: Marble
 var _deck_marble: Marble
 var _deck_tazos: Node3D
+var _profile_chip: ProfileChip
 var _lean := Vector2.ZERO
 var _spinners: Array[Node3D] = []
 var _touch_start := Vector2.ZERO
@@ -48,6 +49,17 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	_go_to(1, false)
+	_announce_unlocks.call_deferred()
+
+
+## Si ganaste fotos de perfil jugando, te avisa con el panel de novedades.
+func _announce_unlocks() -> void:
+	var items: Array = []
+	for id in GameConfig.pending_new_avatars():
+		GameConfig.mark_seen("foto_" + String(id))
+		items.append([String(GameConfig.AVATAR_NAMES.get(id, id)), "Foto de perfil nueva: póntela en tu perfil.", UiKit.YELLOW, GameConfig.avatar_tex(String(id))])
+	if not items.is_empty():
+		await NewsPanel.show_items(_ui, "¡FOTO NUEVA!" if items.size() == 1 else "¡FOTOS NUEVAS!", items)
 
 
 # ------------------------------------------------------------------ escenario 3D
@@ -217,21 +229,44 @@ func _build_ui() -> void:
 		_deck_marble.visible = is_skin
 		_deck_tazos.visible = not is_skin)
 
-	# Barra superior: título de la pestaña + canicas ganadas
+	# Barra superior: tu perfil (foto cuadrada + nombre) a la izquierda; a la derecha el engrane
+	# de ajustes y abajo de él las canicas y las monedas.
 	var top := HBoxContainer.new()
 	top.name = "TopBar"
 	top.add_theme_constant_override("separation", 10)
 	_ui.add_child(top)
 	_title = UiKit.label("", 44, Color.WHITE, 10)
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_title.visible = false
 	top.add_child(_title)
+	_profile_chip = ProfileChip.new()
+	_profile_chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_profile_chip.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_profile_chip.pressed.connect(func() -> void:
+		UiKit.press_pop(_profile_chip)
+		ProfileModal.open(_ui))
+	top.add_child(_profile_chip)
+	GameConfig.avatar_changed.connect(_profile_chip.refresh)
+	GameConfig.points_changed.connect(func(_p: int) -> void: _profile_chip.refresh())
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 2)
+	top.add_child(right)
+	var gear := UiKit.button("", UiKit.PANEL_SOLID, 20, 62)
+	gear.custom_minimum_size = Vector2(66, 62)
+	gear.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var gg := GearGlyph.new()
+	gg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	gear.add_child(gg)
+	gear.pressed.connect(func() -> void:
+		UiKit.press_pop(gear)
+		SettingsModal.open(_ui))
+	right.add_child(gear)
 	_pill = UiKit.currency_pill("canica", str(GameConfig.marbles_bank))
-	top.add_child(_pill)
+	_pill.custom_minimum_size = Vector2(170, 50)
+	right.add_child(_pill)
 	GameConfig.marbles_bank_changed.connect(_on_bank_changed)
 	var coin_pill := UiKit.currency_pill("moneda", str(GameConfig.monedas))
-	coin_pill.custom_minimum_size.x = 150
-	top.add_child(coin_pill)
+	coin_pill.custom_minimum_size = Vector2(170, 50)
+	right.add_child(coin_pill)
 	_coin_pill = coin_pill
 	GameConfig.monedas_changed.connect(_on_monedas_changed)
 	GameConfig.collection_changed.connect(_on_collection_changed)
@@ -351,3 +386,64 @@ func _on_monedas_changed(v: int) -> void:
 
 func _on_collection_changed() -> void:
 	_rebuild_deck_tazos(GameConfig.get_player_deck(0))
+
+
+## Botón de perfil: foto cuadrada con su nombre y puntos a la derecha. Al tocarlo, editas.
+class ProfileChip extends Button:
+	var _pic: FloatingHud.AvatarPic
+	var _name: Label
+	var _pts: Label
+
+	func _init() -> void:
+		flat = true
+		focus_mode = Control.FOCUS_NONE
+		custom_minimum_size = Vector2(300, 112)
+		var sb := UiKit.box(Color(0.06, 0.06, 0.20, 0.85), 18, 8)
+		add_theme_stylebox_override("normal", sb)
+		add_theme_stylebox_override("hover", sb)
+		add_theme_stylebox_override("pressed", sb)
+		_pic = FloatingHud.AvatarPic.new()
+		_pic.position = Vector2(10, 10)
+		_pic.size = Vector2(92, 92)
+		add_child(_pic)
+		_name = UiKit.label("", 30, Color.WHITE, 8)
+		_name.position = Vector2(116, 14)
+		_name.size = Vector2(180, 44)
+		_name.clip_text = true
+		add_child(_name)
+		_pts = UiKit.label("", 20, UiKit.YELLOW, 6)
+		_pts.position = Vector2(116, 58)
+		_pts.size = Vector2(180, 30)
+		add_child(_pts)
+		var hint := UiKit.label("EDITAR", 15, UiKit.CREAM, 4)
+		hint.position = Vector2(116, 82)
+		add_child(hint)
+		refresh()
+
+	func refresh() -> void:
+		_pic.tex = GameConfig.avatar_tex(GameConfig.avatar_id)
+		_pic.queue_redraw()
+		_name.text = GameConfig.user_name if GameConfig.user_name != "" else "SIN NOMBRE"
+		_pts.text = "%d PTS · %s" % [GameConfig.arena_points, GameConfig.get_arena_name()]
+
+
+## Engrane dibujado (ícono de ajustes).
+class GearGlyph extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size * 0.5 + Vector2(0, -2)
+		var ink := Color(0.05, 0.04, 0.05)
+		var pts := PackedVector2Array()
+		for i in range(48):
+			var a := TAU * float(i) / 48.0
+			var tooth := 1.0 if fposmod(float(i), 6.0) < 3.0 else 0.0
+			pts.append(c + Vector2(cos(a), sin(a)) * (14.0 + tooth * 5.0))
+		var outline := PackedVector2Array()
+		for p in pts:
+			outline.append(c + (p - c) * 1.18)
+		draw_colored_polygon(outline, ink)
+		draw_colored_polygon(pts, Color.WHITE)
+		draw_circle(c, 7.5, ink)
+		draw_circle(c, 4.5, UiKit.PANEL_SOLID)

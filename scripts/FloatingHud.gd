@@ -75,7 +75,7 @@ class CornerPlayerCard extends Control:
 		_photo.size = Vector2(70.0, 70.0)
 		_photo.pivot_offset = Vector2(35.0, 35.0)
 		_photo.position = Vector2(size.x - 64.0, -14.0) if align_right else Vector2(-6.0, -6.0)
-		_photo.rotation_degrees = 4.0 if align_right else -4.0
+		_photo.round_pic = true
 		_photo.visible = false
 		add_child(_photo)
 
@@ -142,6 +142,8 @@ class CornerPlayerCard extends Control:
 class AvatarPic extends Control:
 	var tex: Texture2D = null
 	var selected := false
+	var round_pic := false
+	var locked := false
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -151,6 +153,9 @@ class AvatarPic extends Control:
 		if tex == null:
 			return
 		var r := Rect2(Vector2.ZERO, size)
+		if round_pic:
+			_draw_round(r)
+			return
 		if selected:
 			var glow := StyleBoxFlat.new()
 			glow.bg_color = UiKit.YELLOW
@@ -165,7 +170,38 @@ class AvatarPic extends Control:
 		cream.bg_color = Color(0.98, 0.94, 0.84)
 		cream.set_corner_radius_all(8)
 		draw_style_box(cream, inner)
-		draw_texture_rect(tex, inner.grow(-3.0), false)
+		draw_texture_rect(tex, inner.grow(-3.0), false, Color(0.42, 0.42, 0.48) if locked else Color.WHITE)
+		if locked:
+			_draw_lock(r)
+
+	func _draw_round(r: Rect2) -> void:
+		var c := r.get_center()
+		var rad := minf(r.size.x, r.size.y) * 0.5
+		if selected:
+			draw_circle(c, rad + 6.0, UiKit.YELLOW)
+		draw_circle(c, rad + 1.5, Color(0.05, 0.04, 0.05))
+		draw_circle(c, rad - 2.0, Color(0.98, 0.94, 0.84))
+		var pr := rad - 5.0
+		var pts := PackedVector2Array()
+		var uvs := PackedVector2Array()
+		for i in range(40):
+			var a := TAU * float(i) / 40.0
+			var d := Vector2(cos(a), sin(a))
+			pts.append(c + d * pr)
+			uvs.append(Vector2(0.5, 0.5) + d * 0.5)
+		draw_colored_polygon(pts, Color(0.42, 0.42, 0.48) if locked else Color.WHITE, uvs, tex)
+		if locked:
+			_draw_lock(r)
+
+	## Candado simple dibujado (foto bloqueada).
+	func _draw_lock(r: Rect2) -> void:
+		var c := r.get_center() + Vector2(0, 4)
+		var ink := Color(0.05, 0.04, 0.05)
+		draw_arc(c + Vector2(0, -9), 9.0, PI, TAU, 16, ink, 7.0)
+		draw_arc(c + Vector2(0, -9), 9.0, PI, TAU, 16, UiKit.YELLOW, 3.5)
+		var body := Rect2(c + Vector2(-13, -6), Vector2(26, 20))
+		draw_rect(body.grow(2.5), ink)
+		draw_rect(body, UiKit.YELLOW)
 
 
 ## Dos barras blancas con contorno de tinta (ícono de pausa).

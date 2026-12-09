@@ -10,8 +10,16 @@ const MAX_ON_TABLE := 9
 const PALETTE := [Color(0.88, 0.40, 0.35), Color(0.29, 0.55, 0.95), Color(0.98, 0.76, 0.30),
 	Color(0.47, 0.78, 0.40), Color(0.70, 0.45, 0.90), Color(1.0, 0.55, 0.78)]
 
+## Racha: cada tiro seguido en que metes algo sube el multiplicador (x1..x5).
+const PTS_PER_BALL := 10
+const MAX_MULT := 5
+const STREAK_COLORS := [Color.WHITE, Color(0.55, 0.9, 1.0), Color(0.6, 1.0, 0.5), Color(1.0, 0.85, 0.3), Color(1.0, 0.55, 0.25), Color(1.0, 0.3, 0.4)]
+
 var time_left := START_TIME
-var rush_score := 0
+var rush_score := 0       # canicas metidas
+var rush_points := 0      # puntos (con racha)
+var streak := 0
+var best_streak := 0
 var _spawn_t := 0.0
 var _running := false
 var _shown_secs := -1
@@ -53,6 +61,9 @@ func start_round() -> void:
 	ball_owner.clear()
 	time_left = START_TIME
 	rush_score = 0
+	rush_points = 0
+	streak = 0
+	best_streak = 0
 	_spawn_t = 0.0
 	_shown_secs = -1
 	for i in range(6):
@@ -126,12 +137,27 @@ func _resolve_shot() -> void:
 	rush_score += own_in
 	scores[0] = rush_score
 	_end_shot_effects(0)
-	var adr := mini(_shot_hits * 4 + _shot_walls * 2, 30) + own_in * 12
+	# adrenaline más rápida que en billar: aquí los Tazos son para ir más rápido
+	var adr := int((mini(_shot_hits * 4 + _shot_walls * 2, 30) + own_in * 14) * 1.5)
 	if adr > 0:
 		shooters[0].add_adrenaline(adr)
-	if own_in > 0:
+		_fly_adrenaline(shooters[0], adr)
+	if own_in > 0 and not shooter_in:
+		streak += 1
+		best_streak = maxi(best_streak, streak)
+		var mult := mini(streak, MAX_MULT)
+		# cada canica vale 10 x racha; meter varias de un tiro suma extra
+		var pts := own_in * PTS_PER_BALL * mult + maxi(own_in - 1, 0) * 15 * mult
+		rush_points += pts
+		var secs := BONUS * own_in + (1.0 if streak >= 3 else 0.0)
+		time_left += secs
+		_streak_fx(mult, pts, secs, own_in)
+	elif own_in > 0:
+		rush_points += own_in * PTS_PER_BALL
 		time_left += BONUS * own_in
-		_flash_status("+%d s" % int(BONUS * own_in), UiKit.GREEN)
+		_break_streak()
+	else:
+		_break_streak()
 	if shooter_in:
 		time_left -= 3.0
 		_respawn_shooter(0, _free_spot_near(_home[0]))
@@ -143,6 +169,34 @@ func _resolve_shot() -> void:
 		_begin_turn()
 
 
+func _streak_fx(mult: int, pts: int, secs: float, own_in: int) -> void:
+	var col: Color = STREAK_COLORS[clampi(mult, 0, STREAK_COLORS.size() - 1)]
+	var sp := camera.unproject_position(shooters[0].global_position + Vector3(0, 1.5, 0))
+	_float_number(sp, "+%d" % pts, col, 64 + mult * 6, _card_center(0), func() -> void:
+		_update_hud()
+		_pop_card(0))
+	_flash_status("+%d s" % int(secs), UiKit.GREEN)
+	juice.play_combo_clack(clampf(0.4 + mult * 0.12, 0.4, 1.0), 2 + mult * 2)
+	if mult >= 2:
+		var txt := "RACHA x%d" % mult
+		if streak >= 6:
+			txt = "¡EN LLAMAS! x%d" % mult
+		elif own_in >= 3:
+			txt = "¡TRIPLE! x%d" % mult
+		juice.spawn_callout(hud, get_viewport().get_visible_rect().size * Vector2(0.5, 0.36), txt, col)
+		camera_rig.add_trauma(0.12 + mult * 0.05, 0.5, Vector3.ZERO)
+		juice.haptic(15 + mult * 8)
+	if mult >= 4:
+		juice.trigger_hitstop(0.07, true)
+
+
+func _break_streak() -> void:
+	if streak >= 3:
+		juice.spawn_callout(hud, get_viewport().get_visible_rect().size * Vector2(0.5, 0.36), "RACHA ROTA", UiKit.CORAL)
+	streak = 0
+	_update_hud()
+
+
 func _finish_rush() -> void:
 	_running = false
 	state = State.GAME_OVER
@@ -150,17 +204,22 @@ func _finish_rush() -> void:
 	_status.visible = false
 	for m in _table_marbles():
 		m.linear_velocity = Vector3.ZERO
-	var coins := int(round(float(rush_score) * 2.0 * shooters[0].coin_luck_mult))
+	# canicas por puntos; monedas (premium) poquitas
+	var canicas := int(round(float(rush_points) / 5.0 * shooters[0].coin_luck_mult))
+	var coins := rush_points / 80
+	GameConfig.add_won_marbles(canicas)
 	GameConfig.add_monedas(coins)
-	var record := rush_score > GameConfig.rush_best
+	var record := rush_points > GameConfig.rush_best
 	if record:
-		GameConfig.rush_best = rush_score
+		GameConfig.rush_best = rush_points
 	GameConfig.save_economy()
-	winner_label.text = "¡NUEVO RÉCORD!" if record and rush_score > 0 else "¡SE ACABÓ EL TIEMPO!"
+	winner_label.text = "¡NUEVO RÉCORD!" if record and rush_points > 0 else "¡SE ACABÓ EL TIEMPO!"
 	var lines: Array[String] = []
-	lines.append("METISTE %d CANICAS" % rush_score)
-	lines.append("RÉCORD: %d" % GameConfig.rush_best)
-	lines.append("+%d MONEDAS" % coins)
+	lines.append("%d PUNTOS · %d CANICAS METIDAS" % [rush_points, rush_score])
+	lines.append("MEJOR RACHA: x%d · RÉCORD: %d" % [best_streak, GameConfig.rush_best])
+	lines.append("+%d CANICAS" % canicas)
+	if coins > 0:
+		lines.append("+%d MONEDAS" % coins)
 	economy_label.text = "\n".join(lines)
 	modal_restart_button.text = "OTRA VEZ"
 	game_over_modal.visible = true
@@ -171,7 +230,8 @@ func _update_hud() -> void:
 	super._update_hud()
 	if shooters.size() < 2:
 		return
-	floating_hud.set_card_text(0, "METIDAS %d" % rush_score)
+	var mult := mini(maxi(streak, 1), MAX_MULT)
+	floating_hud.set_card_text(0, ("%d  x%d" % [rush_points, mult]) if streak >= 2 else "PTS %d" % rush_points)
 	floating_hud.set_card_text(1, "TIEMPO %d" % int(ceil(maxf(time_left, 0.0))))
 
 

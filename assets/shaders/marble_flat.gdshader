@@ -4,6 +4,7 @@ render_mode unshaded, cull_back;
 // 0 Lisa · 1 Pastel · 2 Bola de billar · 3 Ojo de gato · 4 Gis · 5 Rayada
 // 6 Cuadros · 7 Lunares · 8 Galaxia · 9 Remolino · 10 Bola ocho
 // Canicas de verdad: 11 Agüita · 12 Perla · 13 Cebolla · 14 Mármol · 15 Lechosa · 16 Trebolito
+// Como los Tazos: 17 Holográfica (foil cosmos) · 18 Metal (cromo de caricatura) · 19 Peluche
 
 uniform int look = 0;
 uniform vec4 primary_color : source_color = vec4(0.90, 0.25, 0.25, 1.0);
@@ -32,6 +33,55 @@ float vnoise(vec3 p) {
 float vanes(vec3 o, float n, float w) {
 	float a = atan(o.z, o.x) * n + o.y * 2.2;
 	return 1.0 - smoothstep(w, w + 0.06, abs(sin(a * 0.5)));
+}
+
+// Foil cosmos: figuritas en celdas 3D de la canica; cada una se enciende completa con un color
+// de la rejilla de difracción según hacia dónde mira (cambia al rodar).
+vec3 spectrum(float lam) {
+	float t = clamp((lam - 400.0) / 300.0, 0.0, 1.0);
+	vec3 c;
+	c.r = smoothstep(0.45, 0.62, t) + smoothstep(0.18, 0.0, t) * 0.55;
+	c.g = smoothstep(0.12, 0.38, t) * (1.0 - smoothstep(0.62, 0.86, t));
+	c.b = 1.0 - smoothstep(0.30, 0.50, t);
+	return clamp(c, 0.0, 1.0);
+}
+vec4 grating(vec3 g, vec3 L, vec3 V) {
+	float x = 1400.0 * abs(dot(L, g) - dot(V, g));
+	for (int k = 1; k <= 8; k++) {
+		float lam = x / float(k);
+		if (lam >= 400.0 && lam <= 700.0) {
+			float hue = floor((lam - 400.0) / 300.0 * 12.0) / 12.0;
+			return vec4(spectrum(400.0 + (hue + 0.04) * 300.0), 1.0 - float(k - 1) / 8.0);
+		}
+	}
+	return vec4(0.0);
+}
+vec3 cosmos_marble(vec3 o, vec3 n, vec3 L, vec3 base, mat3 mv) {
+	vec3 col = mix(vec3(0.74, 0.74, 0.88), base, 0.25);
+	vec4 film = grating(normalize(n + vec3(0.3, 0.1, 0.0)), L, vec3(0.0, 0.0, 1.0));
+	col = mix(col, film.rgb * 0.7 + 0.3, film.a * 0.3);
+	for (int layer = 0; layer < 2; layer++) {
+		float cell = 2.2 + float(layer) * 1.1;
+		vec3 p = o * cell;
+		vec3 id = floor(p);
+		vec3 q = fract(p) - 0.5;
+		float h = hash3(id + float(layer) * 7.1);
+		if (h > 0.62) { continue; }
+		vec3 jit = (vec3(hash3(id + 1.3), hash3(id + 5.9), hash3(id + 9.4)) - 0.5) * 0.4;
+		float rad = 0.2 + hash3(id + 3.3) * 0.14;
+		float d = length(q - jit);
+		int kind = int(floor(hash3(id * 1.7 + 2.0) * 3.0));
+		float inside = kind == 1 ? step(abs(d - rad), 0.05) : step(d, rad);
+		if (inside > 0.5) {
+			float ga = hash3(id + 11.0) * 6.2831;
+			vec3 g = normalize(vec3(cos(ga), sin(ga), 0.35));
+			// normal del CENTRO de la figurita: toda se enciende del mismo color
+			vec3 nc = normalize(mv * normalize((id + 0.5 + jit) / cell));
+			vec4 gc = grating(g, L, nc);
+			col = gc.a > 0.0 ? gc.rgb * (0.55 + gc.a * 0.5) + 0.1 : col * 1.08 + 0.03;
+		}
+	}
+	return col;
 }
 
 // Sombra de 2 tonos + trama de puntos en la transición (el look del juego)
@@ -135,9 +185,30 @@ void fragment() {
 		float ta = atan(sp.y, sp.x) * 1.5 + (o.x + o.y) * 1.6;
 		float clover = (1.0 - smoothstep(0.38, 0.45, abs(sin(ta)))) * (1.0 - smoothstep(0.55, 0.72, length(sp)));
 		albedo = mix(albedo, base * 0.85, clover);
+	} else if (look == 17) {
+		// Holográfica: foil cosmos como los Tazos holo
+		albedo = cosmos_marble(o, n, L, base, mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX));
+	} else if (look == 18) {
+		// Metal: cromo de caricatura (cielo claro arriba, línea de horizonte oscura, suelo cálido)
+		vec3 r = reflect(vec3(0.0, 0.0, -1.0), n);
+		float y = r.y;
+		vec3 sky = mix(vec3(0.92, 0.95, 1.0), base * 0.4 + 0.6, 0.35);
+		vec3 ground = mix(vec3(0.45, 0.38, 0.32), base * 0.6, 0.4);
+		albedo = y > 0.08 ? sky : (y > -0.12 ? base * 0.25 + 0.05 : ground);
+		albedo = mix(albedo, albedo * 0.85, step(0.5, fract((sp.x + sp.y) * 3.0)) * step(0.08, y) * 0.3);
+	} else if (look == 19) {
+		// Peluche: pastel con pelito (hebras de ruido) y orilla esponjosa clara
+		glossy = false;
+		vec3 pastel = mix(base, vec3(1.0, 0.96, 0.94), 0.3);
+		float fur = vnoise(o * 38.0 + vec3(o.y * 6.0)) * 0.6 + vnoise(o * 90.0) * 0.4;
+		albedo = pastel * (0.78 + 0.34 * fur);
 	}
 
+
 	vec3 col = (look == 1) ? albedo : shade(albedo, lam, FRAGCOORD.xy);
+	if (look == 17) {
+		col = mix(col, albedo, 0.5);  // el foil se ve aunque esté en sombra
+	}
 	if (glass) {
 		// vidrio: la sombra pesa menos y tiene un segundo brillo
 		col = mix(col, albedo, 0.45);
@@ -149,7 +220,13 @@ void fragment() {
 		col = mix(col, vec3(1.0), 1.0 - smoothstep(0.11, 0.13, hd));
 	}
 	float rim = smoothstep(0.86, 0.97, length(sp));
-	col = mix(col, albedo * 0.35, rim);
+	if (look == 19) {
+		// peluche: la orilla se ve esponjosa y clara en vez de oscura
+		float fz = vnoise(o * 60.0);
+		col = mix(col, mix(albedo, vec3(1.0), 0.45), smoothstep(0.78, 0.95, length(sp) + fz * 0.08));
+	} else {
+		col = mix(col, albedo * 0.35, rim);
+	}
 	col = mix(col, vec3(1.0), flash_amount);
 	ALBEDO = col;
 }

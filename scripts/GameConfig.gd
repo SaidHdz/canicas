@@ -22,6 +22,9 @@ const MARBLE_STYLES := [
 	{"id": "marmol", "name": "MÁRMOL", "desc": "Piedra con vetas", "look": 14},
 	{"id": "lechosa", "name": "LECHOSA", "desc": "Blanca con cinta de color", "look": 15},
 	{"id": "trebolito", "name": "TREBOLITO", "desc": "Vidrio con trébol adentro", "look": 16},
+	{"id": "holo", "name": "HOLOGRÁFICA", "desc": "Foil de figuritas que brillan de colores", "look": 17},
+	{"id": "metalica", "name": "METÁLICA", "desc": "Cromo que refleja el cielo", "look": 18},
+	{"id": "peluche", "name": "PELUCHE", "desc": "Peludita y suavecita", "look": 19},
 ]
 
 const COLOR_PRESETS := [
@@ -94,6 +97,9 @@ const SHOP_STYLES := {
 	"marmol": {"price": 260, "currency": "canicas"},
 	"perla": {"price": 25, "currency": "monedas"},
 	"trebolito": {"price": 35, "currency": "monedas"},
+	"metalica": {"price": 40, "currency": "monedas"},
+	"holo": {"price": 60, "currency": "monedas"},
+	"peluche": {"price": 80, "currency": "monedas"},
 }
 
 var game_mode: GameMode = GameMode.VS_AI
@@ -107,8 +113,23 @@ var casual_level: int = 1
 var casual_unlocked: int = 1
 var rush_best: int = 0          # récord del Contrarreloj
 ## Fotos de perfil (memes pixeleados en assets/ui/avatars)
-const AVATARS := ["gatito", "larry", "minion", "carajo", "suegra", "yoga", "tigre"]
+const AVATARS := ["gatito", "larry", "minion", "carajo", "suegra", "yoga", "tigre", "michi_triste", "miles"]
+const AVATAR_NAMES := {"gatito": "GATITO", "larry": "LARRY", "minion": "MINION", "carajo": "CARAJO",
+	"suegra": "EL ABUELO", "yoga": "EL DEL YOGA", "tigre": "TIGRE PENSANTE", "michi_triste": "MICHI TRISTE", "miles": "EL ASUSTADO"}
+## Fotos que se ganan jugando: id -> [estadística, meta, texto]
+const AVATAR_UNLOCKS := {
+	"suegra": ["wins", 3, "Gana 3 partidas"],
+	"tigre": ["games", 10, "Juega 10 partidas"],
+	"michi_triste": ["losses", 5, "Pierde 5 partidas"],
+	"yoga": ["casual", 10, "Llega al nivel 10 de Carrera"],
+	"miles": ["rush", 300, "Haz 300 puntos en Contrarreloj"],
+}
 var avatar_id: String = "gatito"
+var user_name: String = ""
+var stats := {"wins": 0, "losses": 0, "games": 0}
+var seen: Array = []             # novedades que ya se le enseñaron al jugador
+var sound_on := true
+var language := "es"
 var reto_done_day: int = 0      # último Reto Diario ganado (aaaammdd)
 var casual_stars: Dictionary = {}
 ## Al volver de una partida Casual, el menú abre directo el mapa de niveles
@@ -175,6 +196,12 @@ func load_economy() -> void:
 	casual_stars = cfg.get_value("economy", "casual_stars", {})
 	rush_best = int(cfg.get_value("economy", "rush_best", 0))
 	avatar_id = String(cfg.get_value("settings", "avatar", "gatito"))
+	user_name = String(cfg.get_value("settings", "user_name", ""))
+	stats = cfg.get_value("economy", "stats", {"wins": 0, "losses": 0, "games": 0})
+	seen = cfg.get_value("economy", "seen", [])
+	sound_on = bool(cfg.get_value("settings", "sound_on", true))
+	language = String(cfg.get_value("settings", "language", "es"))
+	apply_sound()
 	if not AVATARS.has(avatar_id):
 		avatar_id = "gatito"
 	reto_done_day = int(cfg.get_value("economy", "reto_done_day", 0))
@@ -211,6 +238,11 @@ func save_economy() -> void:
 	cfg.set_value("economy", "casual_stars", casual_stars)
 	cfg.set_value("economy", "rush_best", rush_best)
 	cfg.set_value("settings", "avatar", avatar_id)
+	cfg.set_value("settings", "user_name", user_name)
+	cfg.set_value("economy", "stats", stats)
+	cfg.set_value("economy", "seen", seen)
+	cfg.set_value("settings", "sound_on", sound_on)
+	cfg.set_value("settings", "language", language)
 	cfg.set_value("economy", "reto_done_day", reto_done_day)
 	for i in range(players.size()):
 		var section := "slot_%d" % i
@@ -264,8 +296,74 @@ static func avatar_tex(id: String) -> Texture2D:
 	return load("res://assets/ui/avatars/%s.png" % id) as Texture2D
 
 
+## Nombre que se ve en el perfil y en la partida ("TÚ" si no has puesto uno).
+func display_name() -> String:
+	return user_name if user_name.strip_edges() != "" else "TÚ"
+
+
+func set_user_name(n: String) -> void:
+	user_name = n.strip_edges().to_upper().left(12)
+	save_economy()
+	avatar_changed.emit()
+
+
+func avatar_unlocked(id: String) -> bool:
+	if not AVATAR_UNLOCKS.has(id):
+		return true
+	var req: Array = AVATAR_UNLOCKS[id]
+	return avatar_progress(id) >= int(req[1])
+
+
+func avatar_progress(id: String) -> int:
+	if not AVATAR_UNLOCKS.has(id):
+		return 0
+	match String(AVATAR_UNLOCKS[id][0]):
+		"casual":
+			return casual_unlocked
+		"rush":
+			return rush_best
+		var k:
+			return int(stats.get(k, 0))
+
+
+## Suma una partida 1v1 a las estadísticas (para desbloquear fotos).
+func record_match(won: bool) -> void:
+	stats["games"] = int(stats.get("games", 0)) + 1
+	var k := "wins" if won else "losses"
+	stats[k] = int(stats.get(k, 0)) + 1
+	save_economy()
+
+
+## Fotos ya desbloqueadas que el jugador todavía no ha visto (para el aviso de novedades).
+func pending_new_avatars() -> Array:
+	var out: Array = []
+	for id in AVATAR_UNLOCKS:
+		if avatar_unlocked(String(id)) and not seen.has("foto_" + String(id)):
+			out.append(String(id))
+	return out
+
+
+## Devuelve true la primera vez que se ve algo (y lo marca como visto).
+func mark_seen(id: String) -> bool:
+	if seen.has(id):
+		return false
+	seen.append(id)
+	save_economy()
+	return true
+
+
+func apply_sound() -> void:
+	AudioServer.set_bus_mute(0, not sound_on)
+
+
+func set_sound(on: bool) -> void:
+	sound_on = on
+	apply_sound()
+	save_economy()
+
+
 func set_avatar(id: String) -> void:
-	if not AVATARS.has(id):
+	if not AVATARS.has(id) or not avatar_unlocked(id):
 		return
 	avatar_id = id
 	save_economy()

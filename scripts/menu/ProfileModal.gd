@@ -7,6 +7,7 @@ var _sel := 0
 var _slots: Array[Button] = []
 var _grid: GridContainer
 var _pics := {}
+var _name_edit: LineEdit
 
 
 static func open(parent: Control) -> ProfileModal:
@@ -38,26 +39,57 @@ func _ready() -> void:
 	var close := UiKit.button("X", UiKit.CORAL, 30, 64)
 	close.pressed.connect(queue_free)
 	head.add_child(close)
-	var cfg := GameConfig.get_player_config(0)
-	v.add_child(UiKit.label("%s  ·  %d PTS" % [String(cfg.get("name", "TÚ")), GameConfig.arena_points], 26, Color.WHITE, 7))
+	# Nombre de usuario (se ve en el menú y en la partida)
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 8)
+	v.add_child(name_row)
+	_name_edit = LineEdit.new()
+	_name_edit.text = GameConfig.user_name
+	_name_edit.placeholder_text = "ESCRIBE TU NOMBRE"
+	_name_edit.max_length = 12
+	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name_edit.custom_minimum_size.y = 60
+	_name_edit.add_theme_font_override("font", UiKit.FONT)
+	_name_edit.add_theme_font_size_override("font_size", 28)
+	_name_edit.add_theme_color_override("font_color", UiBox.INK)
+	_name_edit.add_theme_color_override("font_placeholder_color", Color(UiBox.INK, 0.4))
+	var eb := UiKit.box(UiKit.CREAM, 14, 10)
+	_name_edit.add_theme_stylebox_override("normal", eb)
+	_name_edit.add_theme_stylebox_override("focus", eb)
+	_name_edit.text_submitted.connect(func(_t: String) -> void: _save_name())
+	_name_edit.focus_exited.connect(_save_name)
+	name_row.add_child(_name_edit)
+	var ok := UiKit.button("LISTO", UiKit.GREEN, 22, 60)
+	ok.pressed.connect(func() -> void:
+		_save_name()
+		_name_edit.release_focus()
+		UiKit.toast(self, "¡NOMBRE GUARDADO!"))
+	name_row.add_child(ok)
+	v.add_child(UiKit.label("%d PTS  ·  %d GANADAS  ·  %d JUGADAS" % [GameConfig.arena_points, int(GameConfig.stats.get("wins", 0)), int(GameConfig.stats.get("games", 0))], 20, Color.WHITE, 6))
 
 	v.add_child(UiKit.label("TU FOTO", 28, UiKit.YELLOW, 8))
-	var pics := HBoxContainer.new()
-	pics.add_theme_constant_override("separation", 6)
-	pics.alignment = BoxContainer.ALIGNMENT_CENTER
+	var pics := GridContainer.new()
+	pics.columns = 5
+	pics.add_theme_constant_override("h_separation", 10)
+	pics.add_theme_constant_override("v_separation", 10)
 	v.add_child(pics)
 	for aid in GameConfig.AVATARS:
 		var id := String(aid)
 		var pic := FloatingHud.AvatarPic.new()
 		pic.tex = GameConfig.avatar_tex(id)
-		pic.custom_minimum_size = Vector2(80, 80)
-		pic.pivot_offset = Vector2(40, 40)
+		pic.round_pic = true
+		pic.custom_minimum_size = Vector2(96, 96)
+		pic.pivot_offset = Vector2(48, 48)
 		pic.mouse_filter = Control.MOUSE_FILTER_STOP
 		pic.gui_input.connect(func(ev: InputEvent) -> void:
 			if (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed):
-				GameConfig.set_avatar(id)
 				UiKit.press_pop(pic)
-				_refresh_pics())
+				if GameConfig.avatar_unlocked(id):
+					GameConfig.set_avatar(id)
+					_refresh_pics()
+				else:
+					var req: Array = GameConfig.AVATAR_UNLOCKS[id]
+					UiKit.toast(self, "%s (%d/%d)" % [String(req[2]).to_upper(), GameConfig.avatar_progress(id), int(req[1])]))
 		pics.add_child(pic)
 		_pics[id] = pic
 	_refresh_pics()
@@ -102,11 +134,16 @@ func _refresh_pics() -> void:
 	for id in _pics:
 		var pic: Control = _pics[id]
 		var on := String(id) == GameConfig.avatar_id
-		pic.modulate = Color.WHITE if on else Color(0.72, 0.72, 0.78)
+		pic.modulate = Color.WHITE
 		pic.set("selected", on)
+		pic.set("locked", not GameConfig.avatar_unlocked(String(id)))
 		pic.queue_redraw()
-		pic.rotation_degrees = 0.0 if on else -3.0
-		pic.scale = Vector2.ONE * (1.0 if on else 0.82)
+		pic.scale = Vector2.ONE * (1.0 if on else 0.9)
+
+
+func _save_name() -> void:
+	if _name_edit and _name_edit.text.strip_edges().to_upper() != GameConfig.user_name:
+		GameConfig.set_user_name(_name_edit.text)
 
 
 func _refresh() -> void:

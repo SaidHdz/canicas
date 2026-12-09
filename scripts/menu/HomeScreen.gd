@@ -14,7 +14,7 @@ const MODE_DESC := {
 	"billar": "1 contra 1: mete tus canicas antes que el rival",
 	"casual": "Niveles sin fin: limpia la mesa con pocos tiros y gana estrellas",
 	"caos": "Billar loco: mesas raras, hielo, aceite, bombas y Tazos a cada rato",
-	"rush": "60 segundos: cada canica que metes te da +3 s y monedas",
+	"rush": "60 segundos: mete seguido para subir la racha (hasta x5) y gana canicas",
 	"reto": "Un solo tiro y un Tazo: mete 3 canicas de un golpe",
 }
 var _mode_tabs := {}
@@ -40,13 +40,6 @@ func _ready() -> void:
 	arena_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	arena_row.add_theme_constant_override("separation", 10)
 	bottom.add_child(arena_row)
-	var prof := UiKit.button("PERFIL", UiKit.CREAM.darkened(0.05), 20, 56)
-	prof.add_theme_color_override("font_color", UiBox.INK)
-	prof.add_theme_constant_override("outline_size", 0)
-	prof.pressed.connect(func() -> void:
-		UiKit.press_pop(prof)
-		ProfileModal.open(_overlay_root()))
-	arena_row.add_child(prof)
 	var trophy := TextureRect.new()
 	trophy.texture = UiKit.icon("trofeo")
 	trophy.visible = trophy.texture != null
@@ -143,7 +136,7 @@ func refresh() -> void:
 	elif mt == "rush" and GameConfig.rush_best > 0:
 		lvl = "  ·  RÉCORD: %d" % GameConfig.rush_best
 	elif mt == "reto":
-		lvl = "  ·  HOY YA LO GANASTE" if GameConfig.reto_done_day == GameConfig.today_key() else "  ·  PREMIO: 30 MONEDAS + BOLSA"
+		lvl = "  ·  HOY YA LO GANASTE" if GameConfig.reto_done_day == GameConfig.today_key() else "  ·  PREMIO: 12 MONEDAS, 60 CANICAS Y BOLSA"
 	_mode_desc.text = String(MODE_DESC.get(mt, "")) + lvl
 	var solo := mt in ["casual", "rush", "reto"]
 	_count_btn.visible = false

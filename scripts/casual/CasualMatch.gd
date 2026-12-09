@@ -257,12 +257,17 @@ func _finish_casual(win: bool) -> void:
 		var prev := int(GameConfig.casual_stars.get(level, 0))
 		GameConfig.casual_stars[level] = maxi(prev, st)
 		GameConfig.casual_unlocked = maxi(GameConfig.casual_unlocked, level + 1)
-		var coins := int(round(float(2 + st * 2) * shooters[0].coin_luck_mult))
-		GameConfig.add_monedas(coins)
+		# canicas siempre; monedas (premium) solo por las estrellas nuevas (no se farmean)
+		var canicas := int(round(float(10 + st * 5) * shooters[0].coin_luck_mult))
+		GameConfig.add_won_marbles(canicas)
+		lines.append("+%d CANICAS" % canicas)
+		var coins := maxi(st - prev, 0) * 2
 		GameConfig.save_economy()
 		winner_label.text = "¡NIVEL %d SUPERADO!" % level
 		_star_row.stars = st
-		lines.append("+%d MONEDAS" % coins)
+		if coins > 0:
+			GameConfig.add_monedas(coins)
+			lines.append("+%d MONEDAS (ESTRELLAS NUEVAS)" % coins)
 		lines.append("TE SOBRARON %d TIROS" % maxi(shots_left, 0))
 		modal_restart_button.text = "SIGUIENTE"
 		_advance_next = true
