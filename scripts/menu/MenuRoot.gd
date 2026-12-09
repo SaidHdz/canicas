@@ -44,6 +44,7 @@ var _pill: Control
 
 func _ready() -> void:
 	Engine.time_scale = 1.0
+	MusicPlayer.play("menu")
 	_build_stage()
 	_build_ui()
 	get_viewport().size_changed.connect(_layout)

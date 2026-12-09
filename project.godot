@@ -20,6 +20,7 @@ config/icon="res://assets/ui/icons/app_icon.png"
 [autoload]
 
 GameConfig="*res://scripts/GameConfig.gd"
+MusicPlayer="*res://scripts/MusicPlayer.gd"
 
 [display]
 

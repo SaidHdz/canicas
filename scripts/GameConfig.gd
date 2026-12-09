@@ -129,6 +129,7 @@ var user_name: String = ""
 var stats := {"wins": 0, "losses": 0, "games": 0}
 var seen: Array = []             # novedades que ya se le enseñaron al jugador
 var sound_on := true
+var music_volume := 0.7          # 0..1 (0 = sin música)
 var language := "es"
 var reto_done_day: int = 0      # último Reto Diario ganado (aaaammdd)
 var casual_stars: Dictionary = {}
@@ -200,6 +201,7 @@ func load_economy() -> void:
 	stats = cfg.get_value("economy", "stats", {"wins": 0, "losses": 0, "games": 0})
 	seen = cfg.get_value("economy", "seen", [])
 	sound_on = bool(cfg.get_value("settings", "sound_on", true))
+	music_volume = float(cfg.get_value("settings", "music_volume", 0.7))
 	language = String(cfg.get_value("settings", "language", "es"))
 	apply_sound()
 	if not AVATARS.has(avatar_id):
@@ -242,6 +244,7 @@ func save_economy() -> void:
 	cfg.set_value("economy", "stats", stats)
 	cfg.set_value("economy", "seen", seen)
 	cfg.set_value("settings", "sound_on", sound_on)
+	cfg.set_value("settings", "music_volume", music_volume)
 	cfg.set_value("settings", "language", language)
 	cfg.set_value("economy", "reto_done_day", reto_done_day)
 	for i in range(players.size()):
@@ -354,6 +357,15 @@ func mark_seen(id: String) -> bool:
 
 func apply_sound() -> void:
 	AudioServer.set_bus_mute(0, not sound_on)
+
+
+func set_music_volume(v: float, save := true) -> void:
+	music_volume = clampf(v, 0.0, 1.0)
+	var mp := get_node_or_null("/root/MusicPlayer")
+	if mp:
+		mp.apply_volume()
+	if save:
+		save_economy()
 
 
 func set_sound(on: bool) -> void:

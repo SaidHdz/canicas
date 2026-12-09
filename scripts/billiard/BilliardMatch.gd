@@ -99,6 +99,7 @@ var _clock_label: Label = null
 
 
 func _ready() -> void:
+	MusicPlayer.play("match")
 	modal_restart_button.pressed.connect(start_round)
 	modal_menu_button.pressed.connect(_on_menu_pressed)
 	resume_button.pressed.connect(_on_resume_pressed)
@@ -2056,6 +2057,7 @@ func _build_trays() -> void:
 		_trays.append(t)
 		var bv := BottleView.new()
 		bv.max_count = balls_per_player
+		bv.vertical = true
 		hud.add_child(bv)
 		_bottles.append(bv)
 	_place_trays.call_deferred()
@@ -2070,16 +2072,18 @@ func _place_trays() -> void:
 		var vs := get_viewport().get_visible_rect().size
 		if i < _bottles.size() and is_instance_valid(_bottles[i]):
 			var bv := _bottles[i]
+			# Paradas a los costados de la mesa: la del rival a la izquierda (arriba, boca hacia abajo),
+			# la tuya a la derecha (abajo, boca hacia arriba). Ya no estorban a la pausa ni a los Tazos.
+			bv.vertical = true
+			var bw := 96.0
+			var bh := 290.0
+			bv.size = Vector2(bw, bh)
 			if r.position.y < 400.0:
-				# arriba, entre la pausa y el botón de frases; la boca apunta a la izquierda
-				bv.mouth_right = false
-				bv.position = Vector2(vs.x * 0.5 + 36.0, 8.0)
+				bv.mouth_down = true
+				bv.position = Vector2(6.0, vs.y * 0.22)
 			else:
-				# abajo a la izquierda, junto a los Tazos; la boca apunta a la derecha
-				bv.mouth_right = true
-				bv.position = Vector2(4.0, vs.y - 150.0)
-			# la de arriba más chica: a su derecha va la píldora de canicas
-			bv.size = Vector2(160, 80) if r.position.y < 400.0 else Vector2(196, 98)
+				bv.mouth_down = false
+				bv.position = Vector2(vs.x - bw - 6.0, vs.y * 0.78 - bh)
 			bv.color = shooters[i].marble_color
 			bv._refresh()
 		var t := _trays[i]
