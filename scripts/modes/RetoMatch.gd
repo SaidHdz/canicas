@@ -3,7 +3,10 @@ class_name RetoMatch
 ## Reto Diario "Un Solo Tiro": una mesa ya acomodada (igual para todos ese día), un solo tiro
 ## y un Tazo específico. Mete 3 canicas de un golpe. El premio se da una vez al día.
 
-const DAY_TAZOS := ["iman", "abduccion", "onda", "pinball", "terremoto", "petardo"]
+## Solo Tazos con los que el reto SIEMPRE se puede: con el Imán, las 3 canicas quedan dentro de su
+## alcance y caen solas durante tu tiro (sin él no caen).
+const DAY_TAZOS := ["iman"]
+var force_day := 0     # pruebas
 const GOAL := 3
 var day := 0
 var reto_tazo := ""
@@ -33,7 +36,7 @@ func _tick_clock(_delta: float) -> void:
 
 
 func start_round() -> void:
-	day = GameConfig.today_key()
+	day = force_day if force_day > 0 else GameConfig.today_key()
 	seed(day * 31 + 7)
 	super.start_round()
 	_ai_pending = false
@@ -62,30 +65,58 @@ func start_round() -> void:
 		_trays[0].slots = GOAL
 		_trays[1].visible = false
 	_update_hud()
-	_toss_in(balls.duplicate(), "RETO: METE %d DE UN TIRO · TAZO %s" % [GOAL, String(TazoDB.TAZOS[reto_tazo]["name"])])
+	_toss_in(balls.duplicate(), "RETO: METE %d DE UN TIRO · USA EL TAZO %s" % [GOAL, String(TazoDB.TAZOS[reto_tazo]["name"])])
 
 
-## 3 canicas tuyas cerca de 3 hoyos distintos y unas canicas grises que estorban.
+## 3 canicas tuyas, cada una junto a un hoyo distinto y dentro del alcance del Imán (pero fuera
+## del jalón normal del hoyo), y unas grises que estorban lejos de los hoyos.
 func _build_puzzle() -> void:
 	var col: Color = shooters[0].marble_color
 	var idx := range(pockets.size())
 	idx.shuffle()
 	var placed := 0
+	var used: Array[Vector2] = []
 	for i in idx:
 		if placed >= GOAL:
 			break
 		var pk := pockets[i]
-		var to_c := (-pk).normalized()
-		var side := Vector2(-to_c.y, to_c.x)
-		var spot := pk + to_c * randf_range(2.6, 4.2) + side * randf_range(-1.2, 1.2)
-		if not _spot_ok(spot, arena.half_width - 1.0, arena.half_length - 1.0):
-			spot = _free_spot_near(spot)
+		var spot := _near_pocket_spot(pk)
+		if spot.x > 900.0:
+			continue
 		_add(spot, col, 0)
+		used.append(pk)
 		placed += 1
 	var grey := Color(0.55, 0.52, 0.58)
 	for k in range(2 + day % 3):
-		var c := Vector2(randf_range(-4.0, 4.0), randf_range(-5.0, 3.0))
-		_add(_free_spot_near(c), grey, 1)
+		for attempt in range(40):
+			var c := Vector2(randf_range(-5.0, 5.0), randf_range(-6.0, 4.0))
+			var far := true
+			for pk in pockets:
+				if pk.distance_to(c) < 5.0:
+					far = false
+			if far and c.distance_to(_home[0]) > 3.0 and _spot_ok(c, arena.half_width - 1.0, arena.half_length - 1.0):
+				_add(c, grey, 1)
+				break
+
+
+## Junto al hoyo, hacia el centro: a 1.7-2.2 del centro del hoyo (el Imán alcanza 2.86).
+func _near_pocket_spot(pk: Vector2) -> Vector2:
+	var to_c := (-pk).normalized()
+	var side := Vector2(-to_c.y, to_c.x)
+	for attempt in range(30):
+		var spot := pk + to_c * randf_range(1.7, 2.2) + side * randf_range(-0.5, 0.5)
+		if spot.distance_to(pk) > POCKET_R * 2.6 * 0.85:
+			continue
+		var ok := _inside_table(spot, R + 0.2)
+		for m in balls:
+			if is_instance_valid(m) and Vector2(m.global_position.x, m.global_position.z).distance_to(spot) < 2.0 * R + 0.4:
+				ok = false
+		for pk2 in pockets:
+			if pk2 != pk and pk2.distance_to(spot) < POCKET_R * 3.0:
+				ok = false
+		if ok:
+			return spot
+	return Vector2(999, 999)
 
 
 func _add(xz: Vector2, col: Color, owner: int) -> void:
@@ -110,7 +141,7 @@ func _resolve_shot() -> void:
 		_begin_turn()
 		return
 	_end_shot_effects(0)
-	_finish_reto(_reto_in >= GOAL and not shooter_in)
+	_finish_reto(_reto_in >= GOAL)
 
 
 func _finish_reto(win: bool) -> void:
