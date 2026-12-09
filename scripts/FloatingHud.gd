@@ -21,6 +21,7 @@ class CornerPlayerCard extends Control:
 	var is_ko: bool = false
 
 	var _avatar_rect: TextureRect = null
+	var _photo: AvatarPic = null
 	var _shield_rect: TextureRect = null
 	var _name_label: Label = null
 	var _pop_tween: Tween = null
@@ -70,6 +71,24 @@ class CornerPlayerCard extends Control:
 		_name_label.position = Vector2(10.0, 4.0)
 		add_child(_name_label)
 
+		_photo = AvatarPic.new()
+		_photo.size = Vector2(70.0, 70.0)
+		_photo.pivot_offset = Vector2(35.0, 35.0)
+		_photo.position = Vector2(size.x - 64.0, -14.0) if align_right else Vector2(-6.0, -6.0)
+		_photo.rotation_degrees = 4.0 if align_right else -4.0
+		_photo.visible = false
+		add_child(_photo)
+
+	## Pone la foto de perfil y recorre el nombre para que no la tape.
+	func set_photo(t: Texture2D) -> void:
+		_photo.tex = t
+		_photo.visible = t != null
+		_photo.queue_redraw()
+		if t != null:
+			_name_label.add_theme_font_size_override("font_size", 22)
+			_name_label.size = Vector2(108.0, 60.0)
+			_name_label.position = Vector2(6.0, 8.0) if align_right else Vector2(62.0, 8.0)
+
 	func _draw() -> void:
 		# Placa con el mismo trazo de plumón que los botones del menú (textura teñida)
 		var plate := Rect2(Vector2(2.0, 2.0), size - Vector2(4.0, 4.0))
@@ -117,6 +136,36 @@ class CornerPlayerCard extends Control:
 			scale = Vector2(1.16, 1.16)
 			_pop_tween = create_tween()
 			_pop_tween.tween_property(self, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+## Foto de perfil: marco de tinta con borde crema, un poquito chueca (estampa pegada).
+class AvatarPic extends Control:
+	var tex: Texture2D = null
+	var selected := false
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	func _draw() -> void:
+		if tex == null:
+			return
+		var r := Rect2(Vector2.ZERO, size)
+		if selected:
+			var glow := StyleBoxFlat.new()
+			glow.bg_color = UiKit.YELLOW
+			glow.set_corner_radius_all(14)
+			draw_style_box(glow, r.grow(7.0))
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.05, 0.04, 0.05)
+		sb.set_corner_radius_all(10)
+		draw_style_box(sb, r.grow(2.0))
+		var inner := r.grow(-3.0)
+		var cream := StyleBoxFlat.new()
+		cream.bg_color = Color(0.98, 0.94, 0.84)
+		cream.set_corner_radius_all(8)
+		draw_style_box(cream, inner)
+		draw_texture_rect(tex, inner.grow(-3.0), false)
 
 
 ## Dos barras blancas con contorno de tinta (ícono de pausa).
@@ -311,6 +360,20 @@ func update_hud_state(active_marble: Marble, all_marbles: Array[Marble]) -> void
 				card.mark_ko(tag)
 		else:
 			card.visible = false
+
+
+## Foto de perfil en la tarjeta i (null la quita).
+func set_avatar(i: int, t: Texture2D) -> void:
+	if i >= 0 and i < _cards.size():
+		_cards[i].set_photo(t)
+
+
+## La píldora de canicas sube a la esquina de arriba a la derecha (abajo va el botón de frases).
+func move_bank_to_top() -> void:
+	_bag_holder.anchor_top = 0.0
+	_bag_holder.anchor_bottom = 0.0
+	_bag_holder.offset_top = 6.0
+	_bag_holder.offset_bottom = 66.0
 
 
 ## Texto libre en la tarjeta de un jugador (p. ej. "TÚ  3" en el billar).

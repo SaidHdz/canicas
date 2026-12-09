@@ -6,6 +6,7 @@ class_name ProfileModal
 var _sel := 0
 var _slots: Array[Button] = []
 var _grid: GridContainer
+var _pics := {}
 
 
 static func open(parent: Control) -> ProfileModal:
@@ -40,6 +41,27 @@ func _ready() -> void:
 	var cfg := GameConfig.get_player_config(0)
 	v.add_child(UiKit.label("%s  ·  %d PTS" % [String(cfg.get("name", "TÚ")), GameConfig.arena_points], 26, Color.WHITE, 7))
 
+	v.add_child(UiKit.label("TU FOTO", 28, UiKit.YELLOW, 8))
+	var pics := HBoxContainer.new()
+	pics.add_theme_constant_override("separation", 6)
+	pics.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(pics)
+	for aid in GameConfig.AVATARS:
+		var id := String(aid)
+		var pic := FloatingHud.AvatarPic.new()
+		pic.tex = GameConfig.avatar_tex(id)
+		pic.custom_minimum_size = Vector2(80, 80)
+		pic.pivot_offset = Vector2(40, 40)
+		pic.mouse_filter = Control.MOUSE_FILTER_STOP
+		pic.gui_input.connect(func(ev: InputEvent) -> void:
+			if (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed):
+				GameConfig.set_avatar(id)
+				UiKit.press_pop(pic)
+				_refresh_pics())
+		pics.add_child(pic)
+		_pics[id] = pic
+	_refresh_pics()
+
 	v.add_child(UiKit.label("TUS FRASES", 28, UiKit.YELLOW, 8))
 	var hint := UiKit.label("Toca un hueco y luego la frase que quieres ahí", 18, UiKit.CREAM, 5)
 	v.add_child(hint)
@@ -73,6 +95,18 @@ func _ready() -> void:
 	sc.add_child(_grid)
 	GameConfig.emotes_changed.connect(_refresh)
 	_refresh()
+
+
+## La foto elegida se ve grande y derecha; las demás, chiquitas y apagadas.
+func _refresh_pics() -> void:
+	for id in _pics:
+		var pic: Control = _pics[id]
+		var on := String(id) == GameConfig.avatar_id
+		pic.modulate = Color.WHITE if on else Color(0.72, 0.72, 0.78)
+		pic.set("selected", on)
+		pic.queue_redraw()
+		pic.rotation_degrees = 0.0 if on else -3.0
+		pic.scale = Vector2.ONE * (1.0 if on else 0.82)
 
 
 func _refresh() -> void:

@@ -211,6 +211,7 @@ func start_round() -> void:
 		ball_owner[b.get_instance_id()] = o
 
 	current = 0 if randf() < 0.5 else 1
+	_apply_avatars()
 	_update_hud()
 	_build_trays()
 	_toss_in(balls.duplicate(), "EMPIEZA %s" % _name(current))
@@ -238,6 +239,20 @@ func _spawn_marble(xz: Vector2, col: Color, col2: Color, style: String) -> Marbl
 	m.position = Vector3(xz.x, R, xz.y)
 	m.marble_impact.connect(_on_marble_impact)
 	return m
+
+
+var _rival_avatar := ""
+
+
+## Tu foto de perfil y una al azar (distinta) para el rival.
+func _apply_avatars() -> void:
+	if _rival_avatar == "":
+		var pool: Array = GameConfig.AVATARS.duplicate()
+		pool.erase(GameConfig.avatar_id)
+		_rival_avatar = String(pool.pick_random())
+	floating_hud.set_avatar(0, GameConfig.avatar_tex(GameConfig.avatar_id))
+	# en los modos de un jugador la tarjeta de arriba es el nivel/tiempo, sin rival
+	floating_hud.set_avatar(1, GameConfig.avatar_tex(_rival_avatar) if _wants_coin_flip() else null)
 
 
 func _name(p: int) -> String:
@@ -2040,12 +2055,13 @@ func _place_trays() -> void:
 			if r.position.y < 400.0:
 				# arriba, entre la pausa y el botón de frases; la boca apunta a la izquierda
 				bv.mouth_right = false
-				bv.position = Vector2(vs.x * 0.5 + 48.0, 4.0)
+				bv.position = Vector2(vs.x * 0.5 + 36.0, 8.0)
 			else:
 				# abajo a la izquierda, junto a los Tazos; la boca apunta a la derecha
 				bv.mouth_right = true
 				bv.position = Vector2(4.0, vs.y - 150.0)
-			bv.size = Vector2(190, 95)
+			# la de arriba más chica: a su derecha va la píldora de canicas
+			bv.size = Vector2(150, 75) if r.position.y < 400.0 else Vector2(190, 95)
 		var t := _trays[i]
 		t.size = Vector2(t.slots * 26 + 8, 30)
 		# debajo de la tarjeta de arriba / encima de la de abajo
@@ -2989,8 +3005,41 @@ func _toss_in(list: Array, msg: String) -> void:
 	await get_tree().create_timer(0.07 * i + 0.75).timeout
 	if gen != _toss_gen or not is_inside_tree():
 		return
+	if _wants_coin_flip():
+		await _coin_flip()
+		if gen != _toss_gen or not is_inside_tree():
+			return
 	_flash_status(msg, Color.WHITE)
 	_begin_turn()
+
+
+## ¿Se echa volado para ver quién rompe? (los modos de un jugador no)
+func _wants_coin_flip() -> bool:
+	return true
+
+
+## Volado con la moneda rancia: cara = tu foto, cruz = la del rival. Decide `current`.
+func _coin_flip() -> void:
+	var coin := CoinFlip.new()
+	add_child(coin)
+	var cam_y := camera.global_position.y
+	var base_y := 2.0
+	var peak_y := minf(cam_y * 0.5, 14.0)
+	coin.position = Vector3(0, base_y, 0)
+	juice.play_combo_clack(0.5, 1)
+	await coin.flip(current, GameConfig.avatar_tex(GameConfig.avatar_id), GameConfig.avatar_tex(_rival_avatar), base_y, peak_y)
+	if not is_instance_valid(coin):
+		return
+	juice.play_pocket_pop()
+	juice.haptic(30)
+	var sp := camera.unproject_position(coin.global_position + Vector3(0, 0, -2.2))
+	juice.spawn_callout(hud, sp, "¡ROMPES TÚ!" if (current == 0 and GameConfig.game_mode == GameConfig.GameMode.VS_AI) else "¡ROMPE %s!" % _name(current), UiKit.YELLOW)
+	await get_tree().create_timer(0.8).timeout
+	if not is_instance_valid(coin):
+		return
+	var tw := coin.create_tween()
+	tw.tween_property(coin, "scale", Vector3.ONE * 0.01, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_callback(coin.queue_free)
 
 
 func _toss_one(m: Marble, spot: Vector3, delay: float, gen: int, o: int = 0) -> void:
@@ -3038,14 +3087,23 @@ const AI_SAD := ["resbalo", "rng"]
 func _build_emote_button() -> void:
 	if _emote_btn:
 		return
-	_emote_btn = UiKit.button("¡JA!", UiKit.CREAM, 24, 80)
+	# Encima de tu tarjeta de perfil (abajo a la derecha); las canicas suben a la esquina
+	_emote_btn = UiKit.button("¡JA!", UiKit.CREAM, 24, 64)
 	_emote_btn.add_theme_color_override("font_color", UiBox.INK)
 	_emote_btn.add_theme_constant_override("outline_size", 0)
-	_emote_btn.custom_minimum_size = Vector2(92, 80)
+	_emote_btn.custom_minimum_size = Vector2(104, 64)
 	hud.add_child(_emote_btn)
-	var vs := get_viewport().get_visible_rect().size
-	_emote_btn.position = Vector2(vs.x - 110, -2)
+	floating_hud.move_bank_to_top()
+	_place_emote_btn.call_deferred()
 	_emote_btn.pressed.connect(_toggle_emote_menu)
+
+
+func _place_emote_btn() -> void:
+	if not is_instance_valid(_emote_btn) or floating_hud._cards.is_empty():
+		return
+	var r := (floating_hud._cards[0] as Control).get_global_rect()
+	_emote_btn.reset_size()
+	_emote_btn.global_position = Vector2(r.position.x + 4.0, r.position.y - _emote_btn.size.y - 8.0)
 
 
 func _human_slot() -> int:
@@ -3080,8 +3138,9 @@ func _toggle_emote_menu() -> void:
 	hud.add_child(box)
 	var vs := get_viewport().get_visible_rect().size
 	box.reset_size()
-	box.position = Vector2(vs.x - box.size.x - 14, 96)
-	box.pivot_offset = Vector2(box.size.x, 0)
+	var er := _emote_btn.get_global_rect()
+	box.position = Vector2(vs.x - box.size.x - 14, er.position.y - box.size.y - 10)
+	box.pivot_offset = Vector2(box.size.x, box.size.y)
 	box.scale = Vector2(0.6, 0.6)
 	var tw := box.create_tween()
 	tw.set_ignore_time_scale(true)

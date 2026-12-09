@@ -58,6 +58,7 @@ func start_round() -> void:
 	for i in range(6):
 		_rush_ball(false)
 	current = 0
+	_apply_avatars()
 	if _trays.size() == 2:
 		_trays[1].visible = false
 	_update_hud()
@@ -172,3 +173,7 @@ func _update_hud() -> void:
 		return
 	floating_hud.set_card_text(0, "METIDAS %d" % rush_score)
 	floating_hud.set_card_text(1, "TIEMPO %d" % int(ceil(maxf(time_left, 0.0))))
+
+
+func _wants_coin_flip() -> bool:
+	return false

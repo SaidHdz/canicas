@@ -74,6 +74,7 @@ func start_round() -> void:
 	shots_left = shots_for(_goal, level)
 	_shots_total = shots_left
 	current = 0
+	_apply_avatars()
 	if _trays.size() == 2:
 		_trays[0].slots = _goal
 		_trays[1].visible = false
@@ -282,3 +283,7 @@ func _update_hud() -> void:
 		return
 	floating_hud.set_card_text(0, "TIROS %d" % maxi(shots_left, 0))
 	floating_hud.set_card_text(1, "NIVEL %d" % level)
+
+
+func _wants_coin_flip() -> bool:
+	return false

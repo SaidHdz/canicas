@@ -61,6 +61,7 @@ func start_round() -> void:
 	s.adrenaline = 0
 	s.add_adrenaline(TazoDB.ADRENALINE_MAX)
 	current = 0
+	_apply_avatars()
 	if _trays.size() == 2:
 		_trays[0].slots = GOAL
 		_trays[1].visible = false
@@ -179,3 +180,7 @@ func _update_hud() -> void:
 		return
 	floating_hud.set_card_text(0, "METIDAS %d/%d" % [_reto_in, GOAL])
 	floating_hud.set_card_text(1, "1 TIRO")
+
+
+func _wants_coin_flip() -> bool:
+	return false

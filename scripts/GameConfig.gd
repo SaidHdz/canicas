@@ -44,6 +44,7 @@ signal collection_changed
 signal bags_changed
 signal styles_changed
 signal emotes_changed
+signal avatar_changed
 signal points_changed(new_total: int)
 
 ## Economía: CANICAS = moneda base (se ganan jugando; mejoras y tienda).
@@ -105,6 +106,9 @@ var marble_look: int = 0
 var casual_level: int = 1
 var casual_unlocked: int = 1
 var rush_best: int = 0          # récord del Contrarreloj
+## Fotos de perfil (memes pixeleados en assets/ui/avatars)
+const AVATARS := ["gatito", "larry", "minion", "carajo", "suegra", "yoga", "tigre"]
+var avatar_id: String = "gatito"
 var reto_done_day: int = 0      # último Reto Diario ganado (aaaammdd)
 var casual_stars: Dictionary = {}
 ## Al volver de una partida Casual, el menú abre directo el mapa de niveles
@@ -170,6 +174,9 @@ func load_economy() -> void:
 	casual_unlocked = int(cfg.get_value("economy", "casual_unlocked", 1))
 	casual_stars = cfg.get_value("economy", "casual_stars", {})
 	rush_best = int(cfg.get_value("economy", "rush_best", 0))
+	avatar_id = String(cfg.get_value("settings", "avatar", "gatito"))
+	if not AVATARS.has(avatar_id):
+		avatar_id = "gatito"
 	reto_done_day = int(cfg.get_value("economy", "reto_done_day", 0))
 	for i in range(players.size()):
 		var section := "slot_%d" % i
@@ -203,6 +210,7 @@ func save_economy() -> void:
 	cfg.set_value("economy", "casual_unlocked", casual_unlocked)
 	cfg.set_value("economy", "casual_stars", casual_stars)
 	cfg.set_value("economy", "rush_best", rush_best)
+	cfg.set_value("settings", "avatar", avatar_id)
 	cfg.set_value("economy", "reto_done_day", reto_done_day)
 	for i in range(players.size()):
 		var section := "slot_%d" % i
@@ -250,6 +258,18 @@ func _is_valid_style(style_id: String) -> bool:
 func set_match_type(t: String) -> void:
 	match_type = t
 	save_economy()
+
+
+static func avatar_tex(id: String) -> Texture2D:
+	return load("res://assets/ui/avatars/%s.png" % id) as Texture2D
+
+
+func set_avatar(id: String) -> void:
+	if not AVATARS.has(id):
+		return
+	avatar_id = id
+	save_economy()
+	avatar_changed.emit()
 
 
 func get_match_scene() -> String:
