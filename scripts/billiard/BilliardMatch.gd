@@ -995,6 +995,8 @@ func _resolve_shot() -> void:
 
 	# Adrenalina por jugar agresivo: choques, rebotes y meter varias
 	var adr := mini(_shot_hits * 4 + _shot_walls * 2, 30) + own_in * 12 + (15 if own_in >= 2 else 0)
+	if _chaos():
+		adr = int(adr * 1.6) + 8
 	if adr > 0:
 		shooters[p].add_adrenaline(adr)
 		_fly_adrenaline(shooters[p], adr)
@@ -3171,6 +3173,11 @@ func _blink_allowed() -> bool:
 	return true
 
 
+## Modo Caos: siempre zonas, hoyos que se tapan, más especiales y adrenalina rápida.
+func _chaos() -> bool:
+	return false
+
+
 func _clear_table_extras() -> void:
 	for n in _table_nodes:
 		if is_instance_valid(n):
@@ -3194,13 +3201,14 @@ func _build_table_extras(_poly: Array) -> void:
 			_build_pinball()
 	if not _gimmicks_allowed():
 		return
-	if randf() < 0.45:
+	var chaos := _chaos()
+	if chaos or randf() < 0.45:
 		var kinds := [ZONE_ICE, ZONE_OIL, ZONE_BELT]
 		kinds.shuffle()
-		var n := 1 if randf() < 0.6 else 2
+		var n := (2 + randi() % 2) if chaos else (1 if randf() < 0.6 else 2)
 		for i in range(n):
 			_place_zone(int(kinds[i]))
-	if _blink_allowed() and pockets.size() >= 4 and randf() < 0.3:
+	if _blink_allowed() and pockets.size() >= 4 and randf() < (0.75 if chaos else 0.3):
 		_setup_blink(randi() % pockets.size())
 
 
@@ -3458,7 +3466,9 @@ func _spawn_random_specials() -> void:
 		return
 	var r := randf()
 	var n := 0
-	if r < 0.38:
+	if _chaos():
+		n = 2 + randi() % 2
+	elif r < 0.38:
 		n = 1
 	elif r < 0.52:
 		n = 2

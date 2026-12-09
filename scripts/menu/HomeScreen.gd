@@ -13,7 +13,7 @@ const MODE_NAMES := {"billar": "BILLAR 1V1", "casual": "CARRERA", "caos": "CAOS"
 const MODE_DESC := {
 	"billar": "1 contra 1: mete tus canicas antes que el rival",
 	"casual": "Niveles sin fin: limpia la mesa con pocos tiros y gana estrellas",
-	"caos": "Todos contra todos en la arena",
+	"caos": "Billar loco: mesas raras, hielo, aceite, bombas y Tazos a cada rato",
 	"rush": "60 segundos: cada canica que metes te da +3 s y monedas",
 	"reto": "Un solo tiro y un Tazo: mete 3 canicas de un golpe",
 }
@@ -146,7 +146,7 @@ func refresh() -> void:
 		lvl = "  ·  HOY YA LO GANASTE" if GameConfig.reto_done_day == GameConfig.today_key() else "  ·  PREMIO: 30 MONEDAS + BOLSA"
 	_mode_desc.text = String(MODE_DESC.get(mt, "")) + lvl
 	var solo := mt in ["casual", "rush", "reto"]
-	_count_btn.visible = mt == "caos"
+	_count_btn.visible = false
 	_mode_btn.visible = not solo
 	_mode_btn.get_parent().visible = not solo
 

@@ -97,7 +97,7 @@ const SHOP_STYLES := {
 
 var game_mode: GameMode = GameMode.VS_AI
 var player_count: int = 4
-## Modo de partida: "billar" (principal, 1v1) o "caos" (todos contra todos, hasta 4)
+## Modo de partida: "billar" (1v1), "caos" (billar 1v1 con todo encendido), "casual", "rush", "reto"
 var match_type: String = "billar"
 ## Acabado de las canicas en billar/casual (ver marble_flat.gdshader). -1 = brilloso.
 var marble_look: int = 0
@@ -262,6 +262,8 @@ func get_match_scene() -> String:
 			return "res://scenes/Rush.tscn"
 		"reto":
 			return "res://scenes/Reto.tscn"
+		"caos":
+			return "res://scenes/Caos.tscn"
 	return "res://scenes/Main.tscn"
 
 
