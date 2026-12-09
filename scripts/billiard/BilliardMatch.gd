@@ -1704,21 +1704,26 @@ func _activate_tazo(m: Marble, id: String) -> bool:
 					_ghost_exceptions.append(b)
 	_tazo_used = true
 	_used_tazo_id = id
-	# Presentación grande en 2D: sale del botón (o de la tarjeta del rival), se planta y cae en la canica
+	# El Tazo aparece GRANDE encima de su canica, flota y la azota (acostado de cara a la cámara)
 	var col := TazoDB.get_color(id)
-	var to := camera.unproject_position(m.global_position)
-	var from := to
-	if not m.is_bot and floating_hud._tazo_bar:
-		for ch in floating_hud._tazo_bar._chips:
-			if ch.visible and ch.slot_idx < m.deck.size() and String(m.deck[ch.slot_idx]) == id:
-				from = ch.get_global_rect().get_center()
-	elif m.is_bot and floating_hud._cards.size() > 1:
-		from = (floating_hud._cards[1] as Control).get_global_rect().get_center()
-	TazoReveal.play(hud, id, from, to)
+	var holder := Node3D.new()
+	add_child(holder)
+	holder.global_position = m.global_position + Vector3(0.0, 1.4, 0.0)
+	holder.rotation_degrees = Vector3(camera_rig.pitch_degrees, 0.0, 0.0)
+	var t3d := Tazo3D.new()
+	t3d.setup(id)
+	holder.add_child(t3d)
+	_tazo_sfx(0.0)
+	t3d.play_activation_big(m, 2.4, func() -> void:
+		if not is_instance_valid(m):
+			return
+		_tazo_sfx(-1.0)
+		juice.spawn_impact_vfx(m.global_position, 1.2, col, false)
+		camera_rig.add_trauma(0.25, 0.0, Vector3.ZERO)
+		juice.haptic(35)
+		m.hit_flash_white(0.15))
+	t3d.tree_exited.connect(holder.queue_free)
 	_tazo_caption(id, col)
-	juice.spawn_impact_vfx(m.global_position, 0.8, col, false)
-	juice.play_bumper_sfx(0.7)
-	juice.haptic(20)
 	_update_hud()
 	return true
 
@@ -1782,6 +1787,29 @@ func _trigger_terremoto() -> void:
 
 var _quake_turn: bool = false
 var _botellazo_used := [false, false]
+var _tazo_player: AudioStreamPlayer = null
+const TAZO_SFX := preload("res://assets/sfx/tazo_slam.wav")
+
+
+## Sonido del Tazo: al salir (whoosh, desde el inicio) y al azotar (solo el golpe).
+func _tazo_sfx(from_sec: float) -> void:
+	if _tazo_player == null:
+		_tazo_player = AudioStreamPlayer.new()
+		_tazo_player.stream = TAZO_SFX
+		_tazo_player.bus = "Master"
+		add_child(_tazo_player)
+	if from_sec < 0.0:
+		_tazo_player.volume_db = 0.0
+		_tazo_player.play(0.22)   # solo el golpe
+		return
+	_tazo_player.volume_db = -4.0
+	_tazo_player.play(0.0)        # el whoosh; se corta antes del golpe
+	get_tree().create_timer(0.21, true, false, true).timeout.connect(_cut_tazo_whoosh)
+
+
+func _cut_tazo_whoosh() -> void:
+	if _tazo_player and _tazo_player.playing and _tazo_player.get_playback_position() < 0.3:
+		_tazo_player.stop()
 
 
 ## BOTELLAZO: zape a la botella del rival; una de sus canicas sale volando de regreso a la mesa.
@@ -2383,15 +2411,17 @@ func _try_festejo(pk: Vector2, entry: Dictionary) -> bool:
 	var kind: String = Festejos.KINDS.pick_random()
 	var at := camera.unproject_position(Vector3(pk.x, 0.3, pk.y))
 	var col := shooters[o].marble_color
+	var edge := camera.unproject_position(Vector3(pk.x + POCKET_R, 0.3, pk.y))
+	var hole_px := edge.distance_to(at) * 2.0
 	if kind == "kaboom":
-		camera_rig.add_trauma(0.4, 0.0, Vector3.ZERO)
+		camera_rig.add_trauma(0.3, 0.0, Vector3.ZERO)
 		juice.haptic(60)
 	if kind == "ovni":
 		Festejos.play(hud, kind, at, _bottle_mouth(o), col, func() -> void:
 			if o < _bottles.size() and is_instance_valid(_bottles[o]):
 				_bottles[o].add_marble(col))
 		return true
-	Festejos.play(hud, kind, at, _bottle_mouth(o), col)
+	Festejos.play(hud, kind, at, _bottle_mouth(o), col, Callable(), hole_px)
 	return false
 
 

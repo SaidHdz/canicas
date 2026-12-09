@@ -112,7 +112,7 @@ func _rebuild() -> void:
 		ec.get_node("V").move_child(ico, 0)
 		if owned:
 			var b := ec.get_node("V/Buy") as Button
-			var on := GameConfig.envase == eid
+			var on: bool = GameConfig.envase == String(eid)
 			b.text = "PUESTO" if on else "USAR"
 			b.icon = null
 			b.disabled = on
