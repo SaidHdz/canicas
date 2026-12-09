@@ -5,7 +5,7 @@ class_name UiBox
 ## contorno fino de tinta + canto inferior más oscuro + cara de color con brillo arriba.
 ## Todo vectorial (StyleBoxFlat), así nunca se ve borroso ni con orillas transparentes.
 
-const INK := Color(0.04, 0.05, 0.16)
+const INK := Color(0.09, 0.05, 0.11)
 
 var face: Color = Color(0.2, 0.55, 1.0)
 var radius: float = 14.0

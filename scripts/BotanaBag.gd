@@ -4,7 +4,7 @@ class_name BotanaBag
 ## Se usará en las Bolsas de Papitas (cofres) del menú.
 
 const BAG_SCENE := preload("res://assets/models/bolsa_botoanaz.glb")
-const TOON_SHADER := preload("res://assets/shaders/toon_object.gdshader")
+const TOON_SHADER := preload("res://assets/shaders/flat_textured.gdshader")
 const OUTLINE_SHADER := preload("res://assets/shaders/toon_outline.gdshader")
 const LABELS := {
 	"chile": preload("res://assets/textures/botanaz/bolsa_frente_chile.png"),
@@ -13,6 +13,19 @@ const LABELS := {
 const BACK_LABEL := preload("res://assets/textures/botanaz/bolsa_reverso.png")
 
 @export var flavor: String = "chile"
+## Tinte por tamaño (la familiar sale dorada)
+@export var tint: Color = Color(1, 1, 1)
+
+
+static func for_kind(kind: String) -> BotanaBag:
+	var b := BotanaBag.new()
+	match kind:
+		"mediana":
+			b.flavor = "queso"
+		"familiar":
+			b.flavor = "chile"
+			b.tint = Color(1.0, 0.86, 0.55)
+	return b
 
 
 func _ready() -> void:
@@ -24,17 +37,12 @@ func _ready() -> void:
 			var is_back := s == 1
 			var mat := ShaderMaterial.new()
 			mat.shader = TOON_SHADER
-			mat.set_shader_parameter("use_texture", true)
 			mat.set_shader_parameter("albedo_tex", BACK_LABEL if is_back else LABELS.get(flavor, LABELS["chile"]))
-			mat.set_shader_parameter("tint_color", Color(1.0, 1.0, 1.0))
-			mat.set_shader_parameter("specular_size", 0.07)  # brillo duro de bolsa metalizada
-			mat.set_shader_parameter("shadow_tint", 0.62)
-			mat.set_shader_parameter("rim_strength", 0.5)
-			mat.set_shader_parameter("ink_rim_darkness", 0.25)
+			mat.set_shader_parameter("tint_color", tint)
 			var outline := ShaderMaterial.new()
 			outline.shader = OUTLINE_SHADER
 			outline.set_shader_parameter("outline_color", Color(0.05, 0.04, 0.08, 1.0))
-			outline.set_shader_parameter("outline_width", 0.02)
+			outline.set_shader_parameter("outline_width", 0.03)
 			mat.next_pass = outline
 			mi.set_surface_override_material(s, mat)
 

@@ -56,7 +56,10 @@ func _ready() -> void:
 	_bag_icon.pivot_offset = Vector2(180, 180)
 	_bag_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stage.add_child(_bag_icon)
-	if _bag_icon.texture == null:
+	var thumb := Thumb3D.bag(String(_result.get("kind", "chica")), 360)
+	thumb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_bag_icon.add_child(thumb)
+	if false:
 		# Sin ícono cartoon: bolsa provisional como caja de color con su nombre
 		var ph := PanelContainer.new()
 		ph.add_theme_stylebox_override("panel", UiKit.skin_box(UiKit.CORAL, 10.0))
@@ -108,7 +111,7 @@ func _advance() -> void:
 			_show_step())
 		return
 	_step += 1
-	if _step > tazos.size():
+	if _step > tazos.size() + _extra():
 		closed.emit()
 		queue_free()
 		return
@@ -123,7 +126,10 @@ func _show_step() -> void:
 	var card: Control
 	if _step < tazos.size():
 		card = _tazo_card(tazos[_step])
-		_hint.text = "TOCA PARA SEGUIR  (%d/%d)" % [_step + 1, tazos.size()]
+		_hint.text = "TOCA PARA SEGUIR  (%d/%d)" % [_step + 1, tazos.size() + _extra()]
+	elif _extra() > 0 and _step == tazos.size():
+		card = _skin_card(String(_result["skin"]))
+		_hint.text = "TOCA PARA SEGUIR"
 	else:
 		card = _summary_card()
 		_hint.text = "TOCA PARA TERMINAR"
@@ -212,3 +218,40 @@ func _reward_row(icon: String, text: String) -> Control:
 	h.add_child(ic)
 	h.add_child(UiKit.label(text, 34, Color.WHITE, 8))
 	return h
+
+
+func _extra() -> int:
+	return 1 if _result.has("skin") else 0
+
+
+## Carta de skin nueva: la canica girando con su sombreador plano.
+func _skin_card(sid: String) -> Control:
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(460, 520)
+	p.add_theme_stylebox_override("panel", UiKit.skin_box(UiKit.PURPLE, 16.0))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 10)
+	p.add_child(v)
+	var t := UiKit.label("¡SKIN NUEVA!", 42, UiKit.YELLOW, 10)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	var th := Thumb3D.marble(sid, UiKit.CORAL, 250)
+	th.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(th)
+	var n := UiKit.label(GameConfig.style_name(sid), 36, Color.WHITE, 9)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(n)
+	var h := UiKit.label("Póntela en MAZO", 22, UiKit.CREAM, 6)
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(h)
+	juice_pop(p)
+	return p
+
+
+func juice_pop(c: Control) -> void:
+	var tw := c.create_tween().set_loops(3)
+	tw.tween_property(c, "rotation", 0.04, 0.06)
+	tw.tween_property(c, "rotation", -0.04, 0.06)
+	tw.tween_property(c, "rotation", 0.0, 0.06)

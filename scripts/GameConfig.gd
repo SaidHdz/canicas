@@ -569,6 +569,17 @@ func open_bag(kind: String) -> Dictionary:
 	var mr: Array = info["monedas"]
 	result["canicas"] += randi_range(int(cr[0]), int(cr[1]))
 	result["monedas"] = randi_range(int(mr[0]), int(mr[1]))
+	# Chance de skin de canica que todavía no tienes
+	var skin_chance := {"chica": 0.10, "mediana": 0.25, "familiar": 0.5}
+	var missing: Array = []
+	for sid in SHOP_STYLES.keys():
+		if not owns_style(String(sid)):
+			missing.append(String(sid))
+	if not missing.is_empty() and randf() < float(skin_chance.get(kind, 0.1)):
+		var sk := String(missing.pick_random())
+		owned_styles.append(sk)
+		result["skin"] = sk
+		styles_changed.emit()
 	marbles_bank += int(result["canicas"])
 	monedas += int(result["monedas"])
 	save_economy()
@@ -598,6 +609,13 @@ func grant_win_bag() -> String:
 
 
 # --- Skins y regalo diario
+
+func style_name(style_id: String) -> String:
+	for s in MARBLE_STYLES:
+		if s["id"] == style_id:
+			return String(s["name"])
+	return style_id.to_upper()
+
 
 func owns_style(style_id: String) -> bool:
 	return owned_styles.has(style_id)

@@ -2080,7 +2080,7 @@ func _build_table(kind: String) -> void:
 			for i in range(44):
 				var a := TAU * float(i) / 44.0
 				poly.append(Vector2(cos(a), sin(a)) * rr)
-			for deg in [45.0, 135.0, 225.0, 315.0, 90.0, 270.0]:
+			for deg in [45.0, 135.0, 225.0, 315.0]:
 				pk_raw.append(Vector2.from_angle(deg_to_rad(deg)) * rr)
 			_center_obstacle_r = 1.5
 		"cuadrado":
@@ -2088,8 +2088,6 @@ func _build_table(kind: String) -> void:
 			var q := minf(W, H)
 			poly = [Vector2(-q, -q), Vector2(q, -q), Vector2(q, q), Vector2(-q, q)]
 			pk_raw = poly.duplicate()
-			pk_raw.append(Vector2(q, 0))
-			pk_raw.append(Vector2(-q, 0))
 		"ovalo":
 			for i in range(44):
 				var a := TAU * float(i) / 44.0
@@ -2167,6 +2165,7 @@ func _build_table(kind: String) -> void:
 		_set_rect_walls()
 	else:
 		_set_poly_walls(poly)
+	_frame_camera(poly)
 	# Casas de las tiradoras: sobre el eje largo, a 3.5 de la banda
 	var up: float = _cast(Vector2.ZERO, Vector2(0, 1), null)["t"]
 	var dn: float = _cast(Vector2.ZERO, Vector2(0, -1), null)["t"]
@@ -2683,3 +2682,16 @@ class FloatNum extends Node2D:
 		add_child(_lbl)
 		_lbl.reset_size()
 		_lbl.position = -_lbl.size * 0.5
+
+
+## La cámara se acerca a la mesa: las formas chicas se ven tan grandes como el rectángulo.
+func _frame_camera(poly: Array) -> void:
+	var half := Vector2(arena.half_width, arena.half_length)
+	if poly.size() >= 3:
+		half = Vector2.ZERO
+		for p in poly:
+			half.x = maxf(half.x, absf((p as Vector2).x))
+			half.y = maxf(half.y, absf((p as Vector2).y))
+	# banda + un respiro alrededor (misma proporción que el encuadre original)
+	half += Vector2(1.7, 2.1)
+	camera_rig.set_frame(half)

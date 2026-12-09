@@ -48,9 +48,12 @@ func _ready() -> void:
 	bags.add_theme_constant_override("separation", 10)
 	bag_panel.add_child(bags)
 	for i in GameConfig.MAX_BAGS:
-		var b := UiKit.button_vertical("0:00", UiKit.PANEL_SOLID, 18, 122, "bolsa")
+		var b := UiKit.button("0:00", UiKit.PANEL_SOLID, 18, 122)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.clip_text = false
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		b.add_theme_constant_override("h_separation", 0)
 		b.pressed.connect(_on_bag_slot.bind(i))
 		bags.add_child(b)
 		_slots.append(b)
@@ -130,21 +133,22 @@ func _refresh_bags() -> void:
 	for i in _slots.size():
 		var b := _slots[i]
 		if i >= GameConfig.bags.size():
-			b.text = ""
+			_cap(b, "")
 			b.icon = null
+			_set_slot_bag(b, "")
 			UiKit.style_button(b, UiKit.PANEL_SOLID.lerp(UiKit.BLUE, 0.18))
 			continue
 		var kind := String(GameConfig.bags[i]["kind"])
-		b.icon = UiKit.icon(String(GameConfig.BAG_KINDS[kind]["icon"]))
+		_set_slot_bag(b, kind)
 		match GameConfig.bag_state(i):
 			"lista":
-				b.text = "¡ABRIR!"
+				_cap(b, "¡ABRIR!")
 				UiKit.style_button(b, UiKit.GREEN)
 			"abriendo":
-				b.text = _fmt_time(GameConfig.bag_remaining(i))
+				_cap(b, _fmt_time(GameConfig.bag_remaining(i)))
 				UiKit.style_button(b, UiKit.YELLOW if _armed_speedup == i else UiKit.BLUE)
 			_:
-				b.text = _fmt_time(int(GameConfig.BAG_KINDS[kind]["secs"]))
+				_cap(b, _fmt_time(int(GameConfig.BAG_KINDS[kind]["secs"])))
 				UiKit.style_button(b, UiKit.PURPLE)
 
 
@@ -200,3 +204,40 @@ func _exit_tree() -> void:
 
 func _on_points_changed(_v: int) -> void:
 	_refresh_arena()
+
+
+## Bolsa 3D (miniatura con el sombreador plano) dentro de la ranura; el texto va abajo.
+func _set_slot_bag(b: Button, kind: String) -> void:
+	var old := b.get_node_or_null("Bag")
+	if old and String(old.get_meta("kind", "")) == kind:
+		return
+	if old:
+		old.queue_free()
+	if kind == "":
+		return
+	var th := Thumb3D.bag(kind, 84)
+	th.name = "Bag"
+	th.set_meta("kind", kind)
+	th.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	th.offset_left = -42
+	th.offset_right = 42
+	th.offset_top = 6
+	th.offset_bottom = 84
+	b.add_child(th)
+	b.add_theme_constant_override("content_margin_top", 0)
+
+
+## El texto de la ranura va abajo en su propia etiqueta (para no tapar la bolsa).
+func _cap(b: Button, text: String) -> void:
+	b.text = ""
+	var cap := b.get_node_or_null("Cap") as Label
+	if cap == null:
+		cap = UiKit.label("", 18, Color.WHITE, 6)
+		cap.name = "Cap"
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cap.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		cap.offset_top = -40
+		cap.offset_bottom = -12
+		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(cap)
+	cap.text = text

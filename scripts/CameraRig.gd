@@ -40,7 +40,21 @@ func _ready() -> void:
 	_live_dist = _compute_adaptive_distance()
 
 
-func _compute_adaptive_distance(outer_half_w: float = 11.15, outer_half_l: float = 20.85) -> float:
+## Medio ancho / medio largo de lo que hay que encuadrar (la mesa con su banda).
+var frame_half: Vector2 = Vector2(11.15, 20.85)
+
+
+## Encuadra una mesa más chica o más grande y se acomoda al instante.
+func set_frame(half: Vector2) -> void:
+	frame_half = half
+	_live_dist = _compute_adaptive_distance()
+
+
+func _compute_adaptive_distance(outer_half_w: float = -1.0, outer_half_l: float = -1.0) -> float:
+	if outer_half_w < 0.0:
+		outer_half_w = frame_half.x
+	if outer_half_l < 0.0:
+		outer_half_l = frame_half.y
 	var vp := get_viewport()
 	if not vp:
 		return camera_distance

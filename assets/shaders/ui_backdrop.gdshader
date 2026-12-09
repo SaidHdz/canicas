@@ -1,12 +1,12 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, fog_disabled;
 // Fondo del menú: degradado vertical azul + halo claro arriba. Va en un plano pegado a la cámara.
-uniform vec4 top_color : source_color = vec4(0.29, 0.36, 1.0, 1.0);
-uniform vec4 bottom_color : source_color = vec4(0.16, 0.60, 1.0, 1.0);
-uniform float glow = 0.28;
+uniform vec4 top_color : source_color = vec4(0.25, 0.17, 0.30, 1.0);
+uniform vec4 bottom_color : source_color = vec4(0.17, 0.11, 0.21, 1.0);
+uniform float glow = 0.06;
 // Cuadros encima del degradado (se mueven despacito en diagonal)
-uniform float square_px = 72.0;
-uniform float checker_strength = 0.10;
+uniform float square_px = 60.0;
+uniform float checker_strength = 0.20;
 uniform vec2 scroll = vec2(14.0, 10.0);
 
 void fragment() {

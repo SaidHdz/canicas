@@ -108,7 +108,7 @@ func _add_pedestal(pos: Vector3) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = TOON
 	mat.set_shader_parameter("use_texture", false)
-	mat.set_shader_parameter("tint_color", Color(0.16, 0.22, 0.62))
+	mat.set_shader_parameter("tint_color", Color(0.45, 0.32, 0.24))
 	mat.set_shader_parameter("shadow_tint", 0.52)
 	var out := ShaderMaterial.new()
 	out.shader = OUTLINE

@@ -14,6 +14,7 @@ var _list: VBoxContainer
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clip_contents = true
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -42,12 +43,15 @@ func _rebuild() -> void:
 	var gi := VBoxContainer.new()
 	gi.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gi.alignment = BoxContainer.ALIGNMENT_CENTER
-	gi.add_child(UiKit.label("25 CANICAS GRATIS", 26, Color.WHITE, 7))
-	gi.add_child(UiKit.label("Vuelve mañana por más", 18, UiKit.CREAM, 5))
+	var gt := UiKit.label("25 CANICAS GRATIS", 26, Color.WHITE, 7)
+	gt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	gt.custom_minimum_size.x = 10
+	gi.add_child(gt)
+	gi.add_child(UiKit.label("Vuelve mañana", 18, UiKit.CREAM, 5))
 	gh.add_child(gi)
 	var can := GameConfig.can_claim_gift()
 	var gb := UiKit.button("GRATIS" if can else "MAÑANA", UiKit.GREEN if can else UiKit.GREY, 24, 76)
-	gb.custom_minimum_size = Vector2(170, 76)
+	gb.custom_minimum_size = Vector2(150, 76)
 	gb.disabled = not can
 	gb.pressed.connect(func() -> void:
 		if GameConfig.claim_gift() > 0:
@@ -57,17 +61,23 @@ func _rebuild() -> void:
 
 	# Bolsas de Botana
 	_list.add_child(_section("BOLSAS DE BOTANA"))
-	var bags_row := _row()
+	var bags_row := _grid(3)
 	for kind in ["chica", "mediana", "familiar"]:
 		var info: Dictionary = GameConfig.BAG_KINDS[kind]
 		var desc := "%d TAZOS" % int(info["tazos"])
-		bags_row.add_child(_card(String(info["icon"]), String(info["name"]).replace("BOLSA ", ""), desc,
-			int(info["price"]), String(info["currency"]), false, func() -> void: _buy_bag(kind)))
+		var bc := _card("", String(info["name"]).replace("BOLSA ", ""), desc,
+			int(info["price"]), String(info["currency"]), false, func() -> void: _buy_bag(kind))
+		var bth := Thumb3D.bag(kind, 110)
+		bth.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		bc.get_node("V").add_child(bth)
+		bc.get_node("V").move_child(bth, 0)
+		bags_row.add_child(bc)
 	_list.add_child(bags_row)
 
 	# Canicas (skins)
 	_list.add_child(_section("CANICAS"))
-	var st_row := _row()
+	var st_row := _grid(3)
+	var pcol: Color = UiKit.CORAL
 	for sid in GameConfig.SHOP_STYLES.keys():
 		var offer: Dictionary = GameConfig.SHOP_STYLES[sid]
 		var name := String(sid).to_upper()
@@ -75,13 +85,18 @@ func _rebuild() -> void:
 			if s["id"] == sid:
 				name = String(s["name"])
 		var owned := GameConfig.owns_style(String(sid))
-		st_row.add_child(_card("bolsa_canicas", name, "SKIN", int(offer["price"]), String(offer["currency"]), owned,
-			func() -> void: _buy_style(String(sid))))
+		var sc := _card("", name, "SKIN", int(offer["price"]), String(offer["currency"]), owned,
+			func() -> void: _buy_style(String(sid)))
+		var mth := Thumb3D.marble(String(sid), pcol, 84)
+		mth.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		sc.get_node("V").add_child(mth)
+		sc.get_node("V").move_child(mth, 0)
+		st_row.add_child(sc)
 	_list.add_child(st_row)
 
 	# Monedas (dinero real: pendiente)
 	_list.add_child(_section("MONEDAS"))
-	var c_row := _row()
+	var c_row := _grid(3)
 	for pack in COIN_PACKS:
 		var card := _card(String(pack["icon"]), "%d" % int(pack["amount"]), "MONEDAS", 0, "", false,
 			func() -> void: UiKit.toast(self, "PAGOS: PRÓXIMAMENTE"))
@@ -98,6 +113,16 @@ func _rebuild() -> void:
 func _section(text: String) -> Control:
 	var l := UiKit.label(text, 30, UiKit.YELLOW, 9)
 	return l
+
+
+## Rejilla fija: nada se sale de la pantalla (antes las filas empujaban el inicio).
+func _grid(cols: int) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = cols
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 10)
+	return g
 
 
 func _row() -> HBoxContainer:
@@ -126,9 +151,12 @@ func _card(icon: String, title: String, sub: String, price: int, currency: Strin
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 4)
 	p.add_child(v)
-	v.add_child(_icon(icon, 104))
+	if icon != "":
+		v.add_child(_icon(icon, 104))
 	var t := UiKit.label(title, 22, Color.WHITE, 7)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.clip_text = true
+	t.custom_minimum_size.x = 10
 	v.add_child(t)
 	var s := UiKit.label(sub, 16, UiKit.CREAM, 5)
 	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

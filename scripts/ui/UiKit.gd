@@ -7,18 +7,19 @@ class_name UiKit
 const FONT := preload("res://assets/fonts/LilitaOne-Regular.ttf")
 const ICON_DIR := "res://assets/ui/game_icons/"
 
-const NAVY := Color(0.08, 0.09, 0.26)
-const PANEL := Color(0.09, 0.15, 0.48, 0.62)
-const PANEL_SOLID := Color(0.13, 0.22, 0.62)
-const BG_TOP := Color(0.29, 0.36, 1.0)
-const BG_BOTTOM := Color(0.16, 0.60, 1.0)
-const YELLOW := Color(1.0, 0.80, 0.14)
-const GREEN := Color(0.38, 0.80, 0.18)
-const BLUE := Color(0.20, 0.55, 1.0)
-const CORAL := Color(1.0, 0.39, 0.38)
-const PURPLE := Color(0.62, 0.36, 1.0)
-const CREAM := Color(0.95, 0.89, 0.85)
-const GREY := Color(0.38, 0.44, 0.66)
+## Paleta "rancia": colores empolvados como las mesas (fieltro gastado, banda de madera, cuadros oscuros).
+const NAVY := Color(0.11, 0.07, 0.13)
+const PANEL := Color(0.20, 0.13, 0.24, 0.80)
+const PANEL_SOLID := Color(0.33, 0.23, 0.40)
+const BG_TOP := Color(0.25, 0.17, 0.30)
+const BG_BOTTOM := Color(0.18, 0.12, 0.22)
+const YELLOW := Color(0.98, 0.76, 0.30)
+const GREEN := Color(0.47, 0.68, 0.30)
+const BLUE := Color(0.29, 0.55, 0.60)
+const CORAL := Color(0.88, 0.40, 0.35)
+const PURPLE := Color(0.58, 0.40, 0.74)
+const CREAM := Color(0.94, 0.86, 0.74)
+const GREY := Color(0.45, 0.39, 0.48)
 const MIN_TOUCH := 56.0
 ## Color de etiqueta por rareza (Básico, Normal, Raro, Épico)
 const RARITY_COLORS := {
@@ -151,8 +152,8 @@ static func panel(bg: Color = PANEL, radius: int = 18, pad: float = 14.0) -> Pan
 	if bg.a >= 0.99:
 		p.add_theme_stylebox_override("panel", skin_box(bg, pad - 6.0))
 	else:
-		# Panel de fondo de la referencia: azul marino translúcido, liso y redondeado
-		var sb := box(Color(0.05, 0.10, 0.42, 0.55), 16, pad)
+		# Panel de fondo: ciruela oscuro translúcido, liso y redondeado
+		var sb := box(Color(0.10, 0.06, 0.12, 0.55), 16, pad)
 		p.add_theme_stylebox_override("panel", sb)
 	return p
 
