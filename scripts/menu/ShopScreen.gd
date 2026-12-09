@@ -109,7 +109,7 @@ func _row() -> HBoxContainer:
 func _icon(name: String, px: float) -> TextureRect:
 	var ic := TextureRect.new()
 	ic.texture = UiKit.icon(name)
-	ic.custom_minimum_size = Vector2(px, px)
+	ic.custom_minimum_size = Vector2(px, px) if ic.texture else Vector2(0, 8)
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE

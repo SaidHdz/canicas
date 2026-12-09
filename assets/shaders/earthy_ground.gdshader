@@ -9,6 +9,10 @@ uniform sampler2D grid_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool prototype_floor = true;
 uniform vec4 proto_tint : source_color = vec4(0.62, 0.68, 0.82, 1.0);
 uniform float proto_tile = 2.0;
+// Hoyos del billar (modo 1v1): agujeros planos con borde de tinta, hasta 6.
+uniform int pocket_count = 0;
+uniform vec2 pockets[6];
+uniform float pocket_radius = 1.2;
 uniform vec4 earth_light : source_color = vec4(0.93, 0.74, 0.50, 1.0);
 uniform vec4 earth_mid : source_color = vec4(0.87, 0.67, 0.44, 1.0);
 uniform vec4 earth_dark : source_color = vec4(0.78, 0.57, 0.37, 1.0);
@@ -181,6 +185,20 @@ void fragment() {
 	}
 	float rim_ink = 1.0 - smoothstep(0.07 - aa, 0.07 + aa, abs(rp - pit_radius));
 	soil = mix(soil, ink_color.rgb, rim_ink);
+
+	for (int i = 0; i < 6; i++) {
+		if (i >= pocket_count) { break; }
+		float rpk = length(wp - pockets[i]);
+		float plip = 1.0 - smoothstep(0.16 - aa, 0.16 + aa, abs(rpk - pocket_radius * 1.12));
+		soil = mix(soil, pit_lip_color.rgb, plip * 0.85);
+		if (rpk < pocket_radius) {
+			float t = rpk / pocket_radius;
+			vec3 pc = mix(vec3(0.04, 0.03, 0.06), vec3(0.16, 0.12, 0.16), step(0.68, t));
+			soil = pc;
+		}
+		float pink = 1.0 - smoothstep(0.08 - aa, 0.08 + aa, abs(rpk - pocket_radius));
+		soil = mix(soil, ink_color.rgb, pink);
+	}
 
 	ALBEDO = soil;
 	ROUGHNESS = 1.0;

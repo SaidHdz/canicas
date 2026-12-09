@@ -42,6 +42,7 @@ class CornerPlayerCard extends Control:
 		_avatar_rect.size = Vector2(62.0, 62.0)
 		_avatar_rect.position = Vector2(106.0, 9.0) if align_right else Vector2(8.0, 9.0)
 		add_child(_avatar_rect)
+		_avatar_rect.visible = false  # avatares cartoon apagados por ahora
 
 		_shield_rect = TextureRect.new()
 		_shield_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -52,6 +53,7 @@ class CornerPlayerCard extends Control:
 		_shield_rect.size = Vector2(36.0, 36.0)
 		_shield_rect.position = Vector2(64.0, 35.0) if align_right else Vector2(74.0, 35.0)
 		add_child(_shield_rect)
+		_shield_rect.visible = false
 
 		_name_label = Label.new()
 		_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -62,9 +64,10 @@ class CornerPlayerCard extends Control:
 		_name_label.add_theme_constant_override("outline_size", 8)
 		_name_label.add_theme_color_override("font_shadow_color", Color(0.05, 0.04, 0.05, 0.8))
 		_name_label.add_theme_constant_override("shadow_offset_y", 3)
-		_name_label.size = Vector2(92.0, 30.0)
-		_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if align_right else HORIZONTAL_ALIGNMENT_LEFT
-		_name_label.position = Vector2(10.0, 6.0) if align_right else Vector2(72.0, 6.0)
+		_name_label.size = Vector2(156.0, 60.0)
+		_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_name_label.position = Vector2(10.0, 4.0)
 		add_child(_name_label)
 
 	func _draw() -> void:
@@ -308,6 +311,12 @@ func update_hud_state(active_marble: Marble, all_marbles: Array[Marble]) -> void
 				card.mark_ko(tag)
 		else:
 			card.visible = false
+
+
+## Texto libre en la tarjeta de un jugador (p. ej. "TÚ  3" en el billar).
+func set_card_text(i: int, text: String) -> void:
+	if i >= 0 and i < _cards.size():
+		_cards[i]._name_label.text = text
 
 
 func get_bag_screen_center() -> Vector2:

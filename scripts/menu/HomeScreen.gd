@@ -7,6 +7,7 @@ signal play_requested
 signal config_changed
 
 var _mode_btn: Button
+var _type_btn: Button
 var _count_btn: Button
 var _slots: Array[Button] = []
 var _arena_label: Label
@@ -30,6 +31,7 @@ func _ready() -> void:
 	bottom.add_child(arena_row)
 	var trophy := TextureRect.new()
 	trophy.texture = UiKit.icon("trofeo")
+	trophy.visible = trophy.texture != null
 	trophy.custom_minimum_size = Vector2(56, 56)
 	trophy.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	trophy.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -58,6 +60,10 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	bottom.add_child(row)
+	_type_btn = UiKit.button("", UiKit.GREEN, 24, 76)
+	_type_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_type_btn.pressed.connect(_on_type)
+	row.add_child(_type_btn)
 	_mode_btn = UiKit.button("", UiKit.BLUE, 24, 76)
 	_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mode_btn.pressed.connect(_on_mode)
@@ -79,6 +85,15 @@ func refresh() -> void:
 	_mode_btn.text = "VS IA" if vs_ai else "LOCAL"
 	_mode_btn.icon = UiKit.icon("vs_ia" if vs_ai else "jugadores")
 	_count_btn.text = "%d JUG." % GameConfig.player_count
+	var billar := GameConfig.match_type == "billar"
+	_type_btn.text = "BILLAR 1V1" if billar else "CAOS"
+	_count_btn.visible = not billar
+
+
+func _on_type() -> void:
+	GameConfig.set_match_type("caos" if GameConfig.match_type == "billar" else "billar")
+	refresh()
+	config_changed.emit()
 
 
 func _on_mode() -> void:

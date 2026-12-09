@@ -75,6 +75,8 @@ const SHOP_STYLES := {
 
 var game_mode: GameMode = GameMode.VS_AI
 var player_count: int = 4
+## Modo de partida: "billar" (principal, 1v1) o "caos" (todos contra todos, hasta 4)
+var match_type: String = "billar"
 var players: Array[Dictionary] = []
 var marbles_bank: int = 150
 var monedas: int = 60
@@ -109,6 +111,7 @@ func load_economy() -> void:
 	# Preferencias de partida y personalización de cada slot
 	game_mode = clampi(int(cfg.get_value("settings", "game_mode", GameMode.VS_AI)), 0, 1) as GameMode
 	player_count = clampi(int(cfg.get_value("settings", "player_count", 4)), 2, 4)
+	match_type = String(cfg.get_value("settings", "match_type", "billar"))
 	for i in range(players.size()):
 		var section := "slot_%d" % i
 		var style_id := String(cfg.get_value(section, "style_id", players[i]["style_id"]))
@@ -134,6 +137,7 @@ func save_economy() -> void:
 	cfg.set_value("economy", "arena_points", arena_points)
 	cfg.set_value("settings", "game_mode", int(game_mode))
 	cfg.set_value("settings", "player_count", player_count)
+	cfg.set_value("settings", "match_type", match_type)
 	for i in range(players.size()):
 		var section := "slot_%d" % i
 		cfg.set_value(section, "style_id", players[i]["style_id"])
@@ -168,6 +172,15 @@ func _is_valid_style(style_id: String) -> bool:
 		if s["id"] == style_id:
 			return true
 	return false
+
+
+func set_match_type(t: String) -> void:
+	match_type = t
+	save_economy()
+
+
+func get_match_scene() -> String:
+	return "res://scenes/Billiard.tscn" if match_type == "billar" else "res://scenes/Main.tscn"
 
 
 func set_player_count(count: int) -> void:

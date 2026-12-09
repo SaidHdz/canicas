@@ -56,6 +56,19 @@ func _ready() -> void:
 	_bag_icon.pivot_offset = Vector2(180, 180)
 	_bag_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stage.add_child(_bag_icon)
+	if _bag_icon.texture == null:
+		# Sin ícono cartoon: bolsa provisional como caja de color con su nombre
+		var ph := PanelContainer.new()
+		ph.add_theme_stylebox_override("panel", UiKit.skin_box(UiKit.CORAL, 10.0))
+		ph.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		ph.offset_left = 50
+		ph.offset_right = -50
+		ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var pl := UiKit.label("BOTANAZ", 54, UiKit.YELLOW, 10)
+		pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		ph.add_child(pl)
+		_bag_icon.add_child(ph)
 
 	_hint = UiKit.label("TOCA PARA ABRIR", 30, Color.WHITE, 8)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -193,7 +206,7 @@ func _reward_row(icon: String, text: String) -> Control:
 	h.add_theme_constant_override("separation", 12)
 	var ic := TextureRect.new()
 	ic.texture = UiKit.icon(icon)
-	ic.custom_minimum_size = Vector2(64, 64)
+	ic.custom_minimum_size = Vector2(64, 64) if ic.texture else Vector2.ZERO
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	h.add_child(ic)

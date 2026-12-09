@@ -143,6 +143,22 @@ func generate_round_layout(randomize_layout: bool = true) -> Vector2:
 	return pit_center
 
 
+## Mesa de billar: sin pozo central, sin lodo ni obstáculos, con hoyos dibujados en el suelo.
+func setup_billiard_table(pockets: Array[Vector2], pocket_r: float) -> void:
+	_clear_obstacles()
+	pit_center = Vector2(999.0, 999.0)
+	mud_center = Vector2(999.0, 999.0)
+	_rebuild_floor_for_pit()
+	if _earth_mat:
+		_earth_mat.set_shader_parameter("raya_z", 999.0)
+		_earth_mat.set_shader_parameter("pocket_count", pockets.size())
+		var arr := PackedVector2Array(pockets)
+		while arr.size() < 6:
+			arr.append(Vector2(999.0, 999.0))
+		_earth_mat.set_shader_parameter("pockets", arr)
+		_earth_mat.set_shader_parameter("pocket_radius", pocket_r)
+
+
 func _pick_free_spot(placed: Array[Dictionary], min_clearance: float, z_min: float, z_max: float) -> Vector2:
 	var x_lim := half_width - 2.1
 	for _attempt in range(42):

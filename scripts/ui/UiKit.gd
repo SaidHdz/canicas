@@ -30,7 +30,16 @@ const INK := NAVY
 const BG := Color(0.17, 0.14, 0.20)
 
 
+## Íconos cartoon apagados a pedido del usuario (2026-12-09): se rediseñan después.
+## Con esto en false, icon() devuelve null y los botones quedan solo con texto.
+const ICONS_ENABLED := false
+## Flechas y palomita que sí hacen falta para entender un botón sin ícono.
+const ICON_TEXT := {"flecha_izq": "<", "flecha_der": ">", "check": "OK"}
+
+
 static func icon(name: String) -> Texture2D:
+	if not ICONS_ENABLED:
+		return null
 	var svg := ICON_DIR + name + ".svg"
 	if ResourceLoader.exists(svg):
 		return load(svg) as Texture2D
@@ -70,6 +79,8 @@ static func button(text: String, bg: Color, size: int = 24, min_h: float = MIN_T
 	b.add_theme_constant_override("icon_max_width", int(clampf(min_h - (40.0 if min_h >= 92.0 else 30.0), 24.0, 56.0)))
 	if icon_name != "":
 		b.icon = icon(icon_name)
+		if b.icon == null and text == "" and ICON_TEXT.has(icon_name):
+			b.text = String(ICON_TEXT[icon_name])
 	style_button(b, bg)
 	b.button_down.connect(func() -> void: press_pop(b))
 	return b
@@ -175,7 +186,29 @@ static func currency_pill(icon_name: String, text: String) -> Control:
 	ic.size = Vector2(58, 58)
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(ic)
+	if ic.texture == null:
+		# Sin ícono: una ficha geométrica simple del color de la moneda
+		var dot := CurrencyDot.new()
+		dot.col = YELLOW if icon_name.begins_with("moneda") else Color(0.55, 0.85, 1.0)
+		dot.position = Vector2(6, 6)
+		dot.size = Vector2(46, 46)
+		ic.add_child(dot)
 	return root
+
+
+class CurrencyDot extends Control:
+	var col: Color = Color.WHITE
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.5
+		draw_circle(c + Vector2(0, 3), r, UiBox.INK)
+		draw_circle(c, r, UiBox.INK)
+		draw_circle(c, r - 3.0, col)
+		draw_circle(c + Vector2(-r * 0.28, -r * 0.3), r * 0.22, Color(1, 1, 1, 0.55))
 
 
 ## Etiqueta chica de color (rareza, "LISTO", etc.)

@@ -189,7 +189,7 @@ func _build_ui() -> void:
 		_pager.add_child(s)
 		_screens.append(s)
 	var home := _screens[1] as HomeScreen
-	home.play_requested.connect(func() -> void: get_tree().change_scene_to_file(GAME_SCENE))
+	home.play_requested.connect(func() -> void: get_tree().change_scene_to_file(GameConfig.get_match_scene()))
 	home.config_changed.connect(func() -> void: (_screens[2] as DeckScreen).refresh())
 	var deck := _screens[2] as DeckScreen
 	deck.deck_changed.connect(_rebuild_deck_tazos)
