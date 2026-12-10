@@ -127,6 +127,11 @@ Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias
   - Si la conexión se cae (o el relay no contesta 11 s a los pings), los dos reintentan con `rejoin` y su ficha. El modal "AÚN TE ESPERA" guarda modo y código.
   - En línea el invitado dibuja 200 ms atrás (`Lan.render_delay()`), y el aviso de espera sale tras 2.2 s sin oír al otro (`Lan.stale_ms()`).
   - Si el amigo se va con el resultado en pantalla, el resultado se queda y el botón de revancha dice "X SE FUE".
+- **EN LÍNEA (buscar rival, fase 3):** botón verde junto a VS IA y VS AMIGO (solo en BILLAR 1V1). Abre `SearchPanel` (radar, tiempo, cuántos buscan, CANCELAR; a los 25 s ofrece "MEJOR VS IA").
+  - `Lan.search_online()` manda `{op:'queue'}` al relay. El relay junta a cualquier par de la misma versión en orden de llegada (sin nivel por ahora: hay pocos jugadores; `pointsWindow` en relay.js está listo para emparejar por nivel después).
+  - Al que esperó más le llega `room` (host) y al otro `joined`; luego es igual que una sala con código. El host arranca solo a los 1.8 s (`Lan._quick_start`) para que se vea la tarjeta "¡RIVAL ENCONTRADO!". `Lan.quick` = partida contra desconocido.
+  - Recompensa: igual que amistosa (solo canicas), con la fila "EN LÍNEA · PRONTO CONTARÁ PARA TU ARENA". Para que cuente en arena falta el anti-trampas (el host simula todo).
+  - Si el rival se va antes de empezar, vuelve a la fila solo.
 - **Para probar en la PC contra un relay local:**
   ```
   cd server/relay && npm install && node relay.js

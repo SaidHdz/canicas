@@ -201,7 +201,8 @@ var players: Array[Dictionary] = []
 var marbles_bank: int = 150
 var monedas: int = 60
 var collection: Dictionary = {}   # tazo_id -> {"material": String, "stats": Array}
-var bags: Array = []              # [{"kind": String, "ready_at": int}]  ready_at: 0 = sin abrir el candado
+var bags: Array = []              # [{"kind": String, "ready_at": int, "q": int}]  ready_at: 0 = aún no corre; q = hora en que entró a la fila
+var bag_chain_end := 0            # cuándo terminó (o termina) la última bolsa que corrió: la siguiente de la fila arranca ahí
 var owned_styles: Array = []
 
 ## Frases rancias (emotes). Las "free" vienen de inicio; las demás se compran o salen en bolsas.
@@ -241,6 +242,7 @@ func load_economy() -> void:
 	monedas = maxi(0, int(cfg.get_value("economy", "monedas", START_MONEDAS)))
 	collection = cfg.get_value("economy", "collection", {})
 	bags = cfg.get_value("economy", "bags", [{"kind": "chica", "ready_at": 1}])
+	bag_chain_end = int(cfg.get_value("economy", "bag_chain_end", 0))
 	owned_styles = cfg.get_value("economy", "owned_styles", STARTER_STYLES.duplicate())
 	owned_envases = cfg.get_value("economy", "owned_envases", ["refresco"])
 	envase = String(cfg.get_value("economy", "envase", "refresco"))
@@ -292,6 +294,7 @@ func save_economy() -> void:
 	cfg.set_value("economy", "monedas", monedas)
 	cfg.set_value("economy", "collection", collection)
 	cfg.set_value("economy", "bags", bags)
+	cfg.set_value("economy", "bag_chain_end", bag_chain_end)
 	cfg.set_value("economy", "owned_styles", owned_styles)
 	cfg.set_value("economy", "owned_envases", owned_envases)
 	cfg.set_value("economy", "envase", envase)
@@ -731,25 +734,59 @@ func add_monedas(amount: int) -> void:
 
 
 # --- Bolsas en las ranuras de Inicio (con temporizador, una a la vez)
+# Se abren SOLAS en fila: cuando termina una arranca la siguiente, aunque la app esté cerrada
+# (todo va con la hora del sistema; al volver se calcula cuáles ya terminaron).
 
 func add_bag(kind: String) -> bool:
 	if bags.size() >= MAX_BAGS or not BAG_KINDS.has(kind):
 		return false
-	bags.append({"kind": kind, "ready_at": 0})
+	bags.append({"kind": kind, "ready_at": 0, "q": now()})
+	_tick_bags()
 	save_economy()
 	bags_changed.emit()
 	return true
+
+
+## Arranca las que siguen en la fila. Si la anterior terminó mientras no estabas, la siguiente
+## empezó justo a esa hora (no cuando abres la app).
+func _tick_bags() -> bool:
+	var changed := false
+	var t := now()
+	while true:
+		var busy := false
+		var next := -1
+		for i in bags.size():
+			var at := int(bags[i].get("ready_at", 0))
+			if at > t:
+				busy = true
+				break
+			if at == 0 and next < 0:
+				next = i
+		if busy or next < 0:
+			break
+		var b: Dictionary = bags[next]
+		if int(b.get("q", 0)) <= 0:
+			b["q"] = t   # bolsas viejas sin fila: entran ya
+		var start := maxi(bag_chain_end, int(b["q"]))
+		b["ready_at"] = maxi(start + int(BAG_KINDS[b["kind"]]["secs"]), 2)
+		bag_chain_end = int(b["ready_at"])
+		changed = true
+	if changed:
+		save_economy()
+	return changed
 
 
 static func now() -> int:
 	return int(Time.get_unix_time_from_system())
 
 
-## "lista", "abriendo" (corre el tiempo) o "cerrada" (no ha empezado)
+## "lista", "abriendo" (corre el tiempo) o "en_fila" (arranca sola cuando termine la de antes)
 func bag_state(i: int) -> String:
+	if _tick_bags():
+		bags_changed.emit.call_deferred()
 	var at := int(bags[i].get("ready_at", 0))
 	if at == 0:
-		return "cerrada"
+		return "en_fila"   # espera su turno: arranca sola cuando acabe la que se está abriendo
 	return "lista" if now() >= at else "abriendo"
 
 
@@ -764,15 +801,6 @@ func is_any_bag_unlocking() -> bool:
 	return false
 
 
-func start_bag_timer(i: int) -> bool:
-	if i < 0 or i >= bags.size() or bag_state(i) != "cerrada" or is_any_bag_unlocking():
-		return false
-	bags[i]["ready_at"] = now() + int(BAG_KINDS[bags[i]["kind"]]["secs"])
-	save_economy()
-	bags_changed.emit()
-	return true
-
-
 ## Monedas para abrir ya: 1 por cada 10 minutos que falten (mínimo 1)
 func bag_speedup_cost(i: int) -> int:
 	var secs := bag_remaining(i) if bag_state(i) == "abriendo" else int(BAG_KINDS[bags[i]["kind"]]["secs"])
@@ -785,6 +813,8 @@ func speed_up_bag(i: int) -> bool:
 	if not spend("monedas", bag_speedup_cost(i)):
 		return false
 	bags[i]["ready_at"] = 1
+	bag_chain_end = now()   # la siguiente de la fila arranca ya
+	_tick_bags()
 	save_economy()
 	bags_changed.emit()
 	return true

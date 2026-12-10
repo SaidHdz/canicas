@@ -633,10 +633,14 @@ func _finish(winner: int) -> void:
 	var reward := GameConfig.match_canicas(place)
 	GameConfig.add_won_marbles(reward)
 	var rows: Array = [["canica", "+%d" % reward, "CANICAS · TIENES %d" % GameConfig.marbles_bank, UiKit.CREAM]]
-	rows.append(["trofeo", "AMISTOSA", "NO CUENTA PARA TU ARENA", UiKit.GREY])
+	if Lan.quick:
+		rows.append(["trofeo", "EN LÍNEA", "PRONTO CONTARÁ PARA TU ARENA", UiKit.GREY])
+	else:
+		rows.append(["trofeo", "AMISTOSA", "NO CUENTA PARA TU ARENA", UiKit.GREY])
 	winner_label.text = "¡GANASTE!" if winner == 0 else "¡PERDISTE!"
 	winner_label.add_theme_color_override("font_color", UiKit.YELLOW if winner == 0 else UiKit.CORAL)
 	economy_label.visible = false
+	_result_won = winner == 0
 	_build_result(rows)
 	_modals_on_top()
 	game_over_modal.visible = true

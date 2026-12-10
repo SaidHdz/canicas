@@ -436,6 +436,7 @@ func _end_drag(canceled: bool) -> void:
 				pull_vector = old
 			break
 	var dir := _pull_to_world_dir(pull_vector)
+	juice.haptic(14)   # golpecito en la mano al soltar: el tiro se siente al instante
 	_launch(dir * pull_vector.length() * force_multiplier * s.shot_power_mult)
 
 
@@ -697,7 +698,9 @@ func _launch(vel: Vector3) -> void:
 	var dir := vel.normalized() if vel.length_squared() > 0.001 else Vector3.FORWARD
 	var speed := vel.length()
 	var strength := clampf(speed / (max_pull * force_multiplier), 0.1, 1.0)
-	s.apply_central_impulse(dir * speed * s.mass)
+	# velocidad directa: el impulso tardaba 2 cuadros de física en aplicarse (se sentía lag al soltar)
+	s.sleeping = false
+	s.linear_velocity = dir * speed
 	s.play_launch_squash(dir, strength)
 	if strength >= 0.7:
 		s.play_elastic_squash(clampf((strength - 0.55) / 0.45, 0.4, 1.0))
@@ -1463,6 +1466,7 @@ func _finish(winner: int) -> void:
 	winner_label.text = ("¡GANASTE!" if won else "¡PERDISTE!") if vs_ai else "¡GANA %s!" % _name(winner)
 	winner_label.add_theme_color_override("font_color", UiKit.YELLOW if (won or not vs_ai) else UiKit.CORAL)
 	economy_label.visible = false
+	_result_won = won or not vs_ai
 	_build_result(rows)
 	_modals_on_top()
 	game_over_modal.visible = true
@@ -1471,6 +1475,22 @@ func _finish(winner: int) -> void:
 
 
 var _result_box: VBoxContainer = null
+var _result_won := true   # para el jugo de la pantalla final (ResultFx)
+
+
+## Frasecita debajo del resultado según cómo quedó.
+func _result_quip() -> String:
+	var me := scores[0]
+	var them := scores[1]
+	if not _result_won:
+		if them - me <= 1:
+			return "¡CASI! TE FALTÓ UNA"
+		return "LA REVANCHA ES TUYA"
+	if them == 0:
+		return "¡BLANQUEADA!"
+	if me - them <= 1:
+		return "¡DE PANZAZO!"
+	return "¡QUÉ PRO!"
 
 
 ## Modal de fin: jerarquía clara — resultado GRANDE, marcador, y recompensas en filas con ícono.
@@ -1489,6 +1509,10 @@ func _build_result(rows: Array) -> void:
 	_result_box.add_theme_constant_override("separation", 12)
 	vb.add_child(_result_box)
 	vb.move_child(_result_box, economy_label.get_index())
+	var quip := UiKit.tag(_result_quip(), UiKit.CORAL if not _result_won else UiKit.PURPLE, 22)
+	quip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	quip.rotation = deg_to_rad(-3.0 if _result_won else 2.0)
+	_result_box.add_child(quip)
 	# Marcador: TÚ 5 – 3 RIVAL
 	var sc := HBoxContainer.new()
 	sc.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1526,6 +1550,8 @@ func _build_result(rows: Array) -> void:
 			ic.custom_minimum_size = Vector2(48, 48)
 			row.add_child(ic)
 		var amt := UiKit.label(String(r[1]), 38, r[3], 8)
+		if String(r[1]).begins_with("+") and String(r[1]).substr(1).is_valid_int():
+			amt.set_meta("count", int(String(r[1]).substr(1)))
 		amt.custom_minimum_size.x = 100
 		amt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(amt)
@@ -1553,10 +1579,15 @@ func _pop_result() -> void:
 	panel.modulate.a = 0.0
 	panel.scale = Vector2.ONE * 0.4
 	var items: Array = [winner_label]
+	var counters: Array = []
 	if _result_box:
-		items.append(_result_box.get_child(0))
-		for r in _result_box.get_child(2).get_child(0).get_children():
+		items.append(_result_box.get_child(0))   # frasecita
+		items.append(_result_box.get_child(1))   # marcador
+		for r in _result_box.get_child(3).get_child(0).get_children():
 			items.append(r)
+			for c in r.get_children():
+				if c.has_meta("count"):
+					counters.append([c, d_for_rows(items.size())])
 	var d := 0.0
 	for it in items:
 		var c := it as Control
@@ -1572,11 +1603,33 @@ func _pop_result() -> void:
 	tp.tween_property(panel, "modulate:a", 1.0, 0.12)
 	tp.parallel().tween_property(panel, "scale", Vector2.ONE, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	juice.play_bounce_sfx(0.6, 1.2, -4.0)
-	winner_label.pivot_offset = winner_label.size * 0.5
-	winner_label.scale = Vector2.ONE * 1.6
-	var tl := winner_label.create_tween()
-	tl.tween_interval(0.45)
-	tl.tween_property(winner_label, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	ResultFx.play(game_over_modal, panel, winner_label, _result_won, juice, camera_rig)
+	# las recompensas cuentan hacia arriba
+	for cn in counters:
+		_count_up(cn[0] as Label, float(cn[1]))
+
+
+func d_for_rows(n: int) -> float:
+	# misma cuenta que el escalonado de _pop_result: título 0.25 y luego 0.12 por cosa
+	return 0.45 + 0.25 + 0.12 * float(n - 2) + 0.2
+
+
+func _count_up(l: Label, delay: float) -> void:
+	var target := int(l.get_meta("count"))
+	if target <= 0:
+		return
+	l.text = "+0"
+	l.pivot_offset = l.size * 0.5
+	var steps := mini(target, 14)
+	var tw := l.create_tween().set_ignore_time_scale(true)
+	tw.tween_interval(delay + 0.5)
+	var dur := clampf(0.04 * float(steps), 0.25, 0.7)
+	tw.tween_method(func(k: float) -> void:
+		var v := int(round(k * target))
+		if l.text != "+%d" % v:
+			l.text = "+%d" % v, 0.0, 1.0, dur)
+	tw.tween_property(l, "scale", Vector2.ONE * 1.3, 0.07)
+	tw.tween_property(l, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _update_hud() -> void:

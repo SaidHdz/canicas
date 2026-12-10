@@ -19,6 +19,7 @@ signal failed(reason: String)                 # no_conecta, version, llena, sali
 signal start_requested(setup: Dictionary)     # el host tocó EMPEZAR: los dos abren la partida en red
 signal net_message(msg: Dictionary)           # mensajes de la partida (ver NetBilliardMatch)
 signal link_changed(up: bool)                 # a media partida: se cayó / volvió la conexión
+signal search_changed(n: int)                 # buscando rival: n = cuántos buscan ahora
 
 const PROTO := 4   # 4: en línea por el relay
 const RELAY_URL := "wss://canicas.ravynstudio.mx/sala"   # pruebas: -- --relay=ws://127.0.0.1:8080
@@ -49,6 +50,8 @@ var room_code := ""               # en línea: el código de la sala (5 letras)
 var me: Dictionary = {}
 var friend: Dictionary = {}       # vacío mientras no haya nadie más en la sala
 var match_on := false             # hay una partida en red abierta (NetBilliard)
+var searching := false            # en la fila de BUSCAR RIVAL (todavía sin sala)
+var quick := false                # la partida es contra un desconocido (emparejada por el relay)
 var link_up := true               # se puede hablar con el amigo ahorita
 var resume := false               # invitado: entra a una partida que ya iba (pide cómo va)
 
@@ -242,6 +245,8 @@ func flush() -> void:
 func stop() -> void:
 	_ws_close(true)
 	room_code = ""
+	searching = false
+	quick = false
 	if multiplayer.multiplayer_peer and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
@@ -389,6 +394,8 @@ func _got_hello(who: int, profile: Dictionary, proto: int, tok: int) -> void:
 	_long_timeouts(who)
 	_send_welcome(who)
 	lobby_changed.emit()
+	if quick:
+		_quick_start()
 
 
 func _send_welcome(who: int) -> void:
@@ -742,6 +749,36 @@ func host_online() -> void:
 	_ws_connect({"op": "create", "v": PROTO, "tok": str(_tok)})
 
 
+## Buscar rival: entra a la fila del relay (por ahora junta a cualquiera, sin ver nivel). Cuando junta a dos, al que esperó más le llega "room"
+## (será host) y al otro "joined"; de ahí sigue igual que una sala con código y arranca sola.
+func search_online() -> void:
+	stop()
+	mode = Mode.ONLINE
+	searching = true
+	me = my_profile()
+	friend = {}
+	_tok = (randi() & 0x3fffffff) | 1
+	_ws_connect({"op": "queue", "v": PROTO, "tok": str(_tok), "pts": GameConfig.arena_points})
+
+
+func cancel_search() -> void:
+	if searching:
+		_ws_text({"op": "unqueue"})
+	stop()
+
+
+func _search_failed(reason: String) -> void:
+	stop()
+	failed.emit(reason)
+
+
+## Emparejados: el host deja ver la tarjeta del rival un momento y arranca la partida.
+func _quick_start() -> void:
+	await get_tree().create_timer(1.8).timeout
+	if quick and is_host() and not friend.is_empty() and not match_on:
+		request_start({})
+
+
 ## Entra a una sala en línea con su código de 5 letras.
 func join_online(code: String) -> bool:
 	var c := code.to_upper().replace("-", "").replace(" ", "")
@@ -841,6 +878,9 @@ func _poll_ws(delta: float) -> void:
 
 ## La conexión con el relay se cerró (o no se pudo abrir).
 func _ws_closed(_was_open: bool) -> void:
+	if searching:
+		_search_failed("no_conecta")
+		return
 	if role == Role.NONE:
 		return
 	if _rejoin_t > 0.0:
@@ -854,11 +894,23 @@ func _ws_closed(_was_open: bool) -> void:
 ## Mensajes de control del relay.
 func _relay_says(d: Dictionary) -> void:
 	match String(d.get("op", "")):
+		"queued":
+			search_changed.emit(int(d.get("n", 1)))
 		"room":
+			if searching:
+				searching = false
+				quick = true
+				role = Role.HOST
 			_join_t = -1.0
 			room_code = String(d.get("code", ""))
 			lobby_changed.emit()
 		"joined":
+			if searching:
+				searching = false
+				quick = true
+				role = Role.GUEST
+				room_code = String(d.get("code", ""))
+				_join_t = 12.0
 			_ws_data({"_k": "hello", "p": me, "v": PROTO, "tok": _tok})
 		"rejoined":
 			if role == Role.GUEST:
@@ -890,6 +942,9 @@ func _relay_says(d: Dictionary) -> void:
 			_fail("salio")
 		"error":
 			var e := String(d.get("e", ""))
+			if searching:
+				_search_failed(e if e in ONLINE_ERRORS else "no_conecta")
+				return
 			_rejoin_t = -1.0
 			if match_on and e == "no_existe":
 				e = "salio"   # la sala ya no existe: la partida se acabó

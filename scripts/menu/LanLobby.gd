@@ -95,12 +95,36 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	_keyboard_lift(delta)
 	_dots += delta
 	var n := int(_dots * 2.5) % 4
 	if _searching and is_instance_valid(_searching):
 		_searching.text = "BUSCANDO SALAS" + ".".repeat(n)
 	if _wait_l and is_instance_valid(_wait_l) and _wait_l.has_meta("base"):
 		_wait_l.text = String(_wait_l.get_meta("base")) + ".".repeat(n)
+
+
+var _lift := 0.0
+
+
+## En el teléfono el teclado tapaba el campo del código: el panel se sube lo justo para que
+## el campo quede arriba del teclado (y baja solo al cerrarlo).
+func _keyboard_lift(delta: float) -> void:
+	var want := 0.0
+	var kb := DisplayServer.virtual_keyboard_get_height()
+	if kb > 0 and _code_in and is_instance_valid(_code_in) and _code_in.is_visible_in_tree() and _code_in.has_focus():
+		var vh := get_viewport_rect().size.y
+		var wh := float(DisplayServer.window_get_size().y)
+		var kb_top := vh - float(kb) * vh / maxf(wh, 1.0)
+		var bottom := _code_in.get_global_rect().end.y + _lift + 28.0
+		want = maxf(0.0, bottom - kb_top)
+	if absf(want - _lift) < 0.5 and want == _lift:
+		return
+	_lift = lerpf(_lift, want, minf(1.0, delta * 14.0))
+	if absf(want - _lift) < 0.5:
+		_lift = want
+	_panel.offset_top = 70.0 - _lift
+	_panel.offset_bottom = -40.0 - _lift
 
 
 func _clear() -> void:

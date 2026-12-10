@@ -5,9 +5,15 @@
 // Texto (JSON) = control:
 //   cliente -> {op:'create', v, tok} | {op:'join', code, v, tok} | {op:'rejoin', code, tok}
 //              {op:'free'} (host: la sala vuelve a estar libre) | {op:'leave'} (me voy de verdad) | {op:'ping'}
+//              {op:'queue', v, tok, pts} (buscar rival) | {op:'unqueue'}
 //   relay   -> {op:'room', code} | {op:'joined', code} | {op:'rejoined', other}
 //              {op:'peer_in'} | {op:'peer_out'} (se cayó, puede volver) | {op:'peer_left'} (se fue)
 //              {op:'closed'} (se acabó la sala) | {op:'error', e} | {op:'pong'}
+//              {op:'queued', n} (sigues en la fila; n = cuántos buscan) y al encontrar rival:
+//              {op:'room', code, mm:true} al que esperó más (será host) y {op:'joined', code, mm:true} al otro
+//
+// Emparejamiento: por ahora se junta a cualquier par de la misma versión, en orden de llegada (hay
+// pocos jugadores; emparejar por nivel solo los hacía esperar). Los puntos se guardan para después.
 // Binario = mensajes del juego: se reenvían tal cual al otro de la sala.
 
 const http = require('http');
@@ -30,6 +36,7 @@ const rooms = new Map();          // code -> {code, v, slots:[ws, ws], toks:[str
 const ipConns = new Map();
 const ipCreates = new Map();
 const ipJoins = new Map();
+const waiting = new Set();        // conexiones buscando rival (ws.mm = {v, pts, since, tok})
 
 function log(...a) { console.log(new Date().toISOString(), ...a); }
 
@@ -144,6 +151,19 @@ function onText(ws, m) {
       room.gone[1] = 0;
       return;
     }
+    case 'queue': {
+      if (ws.room || ws.mm) return;
+      if (!allow(ipCreates, ws.ip, CREATES_PER_MIN)) return sendJ(ws, { op: 'error', e: 'espera' });
+      if (rooms.size >= MAX_ROOMS) return sendJ(ws, { op: 'error', e: 'ocupado' });
+      ws.mm = { v: Number(m.v) || 0, pts: Math.max(0, Math.min(100000, Number(m.pts) || 0)), since: Date.now(), tok: String(m.tok || '').slice(0, 40) };
+      waiting.add(ws);
+      sendJ(ws, { op: 'queued', n: waiting.size });
+      matchmake();
+      return;
+    }
+    case 'unqueue':
+      if (ws.mm) { waiting.delete(ws); ws.mm = null; }
+      return;
     case 'ping':
       sendJ(ws, { op: 'pong' });
       return;
@@ -151,6 +171,44 @@ function onText(ws, m) {
       onGone(ws, true);
       ws.close(1000);
       return;
+  }
+}
+
+// Cuántos puntos de diferencia se aceptan. Por ahora sin límite: cualquiera contra cualquiera.
+// (Para emparejar por nivel: devolver una ventana que crezca con la espera, p. ej. 150 + 60 * seg.)
+function pointsWindow(_waitMs) {
+  return Infinity;
+}
+
+function matchmake() {
+  const now = Date.now();
+  const list = [...waiting].filter((w) => w.readyState === 1).sort((a, b) => a.mm.since - b.mm.since);
+  const used = new Set();
+  for (let i = 0; i < list.length; i++) {
+    const a = list[i];
+    if (used.has(a)) continue;
+    let best = null;
+    let bestD = Infinity;
+    for (let j = i + 1; j < list.length; j++) {
+      const b = list[j];
+      if (used.has(b) || b.mm.v !== a.mm.v || (b.mm.tok && b.mm.tok === a.mm.tok)) continue;
+      const d = Math.abs(a.mm.pts - b.mm.pts);
+      const ok = pointsWindow(Math.max(now - a.mm.since, now - b.mm.since));
+      if (d <= ok && d < bestD) { best = b; bestD = d; }
+    }
+    if (!best) continue;
+    const code = newCode();
+    if (!code) return;
+    used.add(a); used.add(best);
+    waiting.delete(a); waiting.delete(best);
+    // el que esperó más es el host
+    const room = { code, v: a.mm.v, slots: [a, best], toks: [a.mm.tok, best.mm.tok], gone: [0, 0], born: now, mm: true };
+    rooms.set(code, room);
+    a.room = room; a.slot = 0; a.mm = null;
+    best.room = room; best.slot = 1; best.mm = null;
+    sendJ(a, { op: 'room', code, mm: true });
+    sendJ(best, { op: 'joined', code, mm: true });
+    log('pareja', code, 'dif', bestD);
   }
 }
 
@@ -179,7 +237,7 @@ function onMsg(ws, data, isBinary) {
 
 const server = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
-  res.end(`canicas relay ok · salas ${rooms.size}\n`);
+  res.end(`canicas relay ok · salas ${rooms.size} · buscando ${waiting.size}\n`);
 });
 const wss = new WebSocketServer({ server, maxPayload: 128 * 1024 });
 
@@ -188,13 +246,14 @@ wss.on('connection', (ws, req) => {
   const n = (ipConns.get(ip) || 0) + 1;
   if (n > MAX_PER_IP) { ws.close(1013, 'muchas'); return; }
   ipConns.set(ip, n);
-  Object.assign(ws, { ip, room: null, slot: -1, alive: true, tokens: MSG_BURST, last: Date.now(), over: 0 });
+  Object.assign(ws, { ip, room: null, slot: -1, alive: true, tokens: MSG_BURST, last: Date.now(), over: 0, mm: null });
   ws.on('pong', () => { ws.alive = true; });
   ws.on('message', (data, isBinary) => onMsg(ws, data, isBinary));
   ws.on('error', () => {});
   ws.on('close', () => {
     const left = (ipConns.get(ip) || 1) - 1;
     if (left <= 0) ipConns.delete(ip); else ipConns.set(ip, left);
+    if (ws.mm) { waiting.delete(ws); ws.mm = null; }
     onGone(ws, false);
   });
 });
@@ -224,5 +283,12 @@ setInterval(() => {
     for (const [ip, arr] of map) if (!arr.some((t) => now - t < 60_000)) map.delete(ip);
   }
 }, 5_000);
+
+// la fila: se reintenta emparejar (la ventana de puntos crece) y se avisa cuántos buscan
+setInterval(() => {
+  for (const w of [...waiting]) if (w.readyState !== 1) waiting.delete(w);
+  matchmake();
+  for (const w of waiting) sendJ(w, { op: 'queued', n: waiting.size });
+}, 1_000);
 
 server.listen(PORT, () => log(`relay en :${PORT}`));

@@ -24,6 +24,7 @@ var _slots: Array[Button] = []
 var _arena_label: Label
 var _mega_btn: Button
 var _friend_btn: Button
+var _online_btn: Button
 var _mega_bang: Control
 var _armed_speedup: int = -1
 var _armed_until: int = 0
@@ -118,6 +119,15 @@ func _ready() -> void:
 	_friend_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_friend_btn.pressed.connect(func() -> void: LanLobby.open(_overlay_parent()))
 	row.add_child(_friend_btn)
+	# Buscar rival por internet (emparejamiento en el relay; ver SearchPanel y Lan.search_online)
+	_online_btn = UiKit.button("EN LÍNEA", UiKit.GREEN, 24, 76)
+	_online_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_online_btn.pressed.connect(func() -> void:
+		SearchPanel.open(_overlay_parent(), func() -> void:
+			GameConfig.game_mode = GameConfig.GameMode.VS_AI
+			refresh()
+			play_requested.emit()))
+	row.add_child(_online_btn)
 	_count_btn = UiKit.button("", UiKit.PURPLE, 24, 76, "jugadores")
 	_count_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_count_btn.pressed.connect(_on_count)
@@ -157,6 +167,7 @@ func refresh() -> void:
 	_mode_btn.visible = not solo
 	_mode_btn.get_parent().visible = not solo
 	_friend_btn.visible = mt == "billar"
+	_online_btn.visible = mt == "billar"
 
 
 func _on_type() -> void:
@@ -213,7 +224,7 @@ func _refresh_bags() -> void:
 				_cap(b, _fmt_time(GameConfig.bag_remaining(i)))
 				UiKit.style_button(b, UiKit.BLUE)
 			_:
-				_cap(b, _fmt_time(int(GameConfig.BAG_KINDS[kind]["secs"])))
+				_cap(b, "EN FILA")
 				UiKit.style_button(b, UiKit.PURPLE)
 
 
@@ -235,10 +246,7 @@ func _on_bag_slot(i: int) -> void:
 					BagOpener.open(_overlay_parent(), res)
 				_refresh_bags())
 		_:
-			if GameConfig.start_bag_timer(i):
-				UiKit.toast(self, "¡SE ESTÁ ABRIENDO!")
-			else:
-				UiKit.toast(self, "YA SE ESTÁ ABRIENDO OTRA BOLSA")
+			UiKit.toast(self, "EN FILA: SE ABRE SOLA CUANDO ACABE LA OTRA")
 	_refresh_bags()
 
 
