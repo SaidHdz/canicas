@@ -100,9 +100,22 @@ func _ready() -> void:
 	_rebuild_floor_for_pit()
 
 
+## Mesa Chueca: normal del tapete cuando la mesa está inclinada de verdad (Vector3.UP = derecha).
+static var tilt_normal := Vector3.UP
+static var tilt_pivot := Vector2.ZERO   # punto de la orilla de abajo (no se mueve)
+
+
+## Altura del tapete inclinado en xz (0 si la mesa está derecha). Gira sobre la orilla de abajo: nunca se hunde.
+static func tilt_height(xz: Vector2) -> float:
+	if tilt_normal.y > 0.9999:
+		return 0.0
+	var d := xz - tilt_pivot
+	return -(tilt_normal.x * d.x + tilt_normal.z * d.y) / tilt_normal.y
+
+
 static func sample_ground_height(xz: Vector2, p_radius: float = 1.18, p_depth: float = 0.52, p_center: Vector2 = Vector2.ZERO) -> float:
 	var r := xz.distance_to(p_center)
-	var h := 0.0
+	var h := tilt_height(xz)
 	if r < p_radius:
 		var t := r / p_radius
 		h -= p_depth * 0.5 * (1.0 + cos(PI * t))
@@ -428,8 +441,8 @@ func set_rail_color(c: Color) -> void:
 		_earth_mat.set_shader_parameter("rail_color", c)
 
 
-func spawn_bumper(xz: Vector2) -> void:
-	_spawn_corcholata(xz)
+func spawn_bumper(xz: Vector2) -> StaticBody3D:
+	return _spawn_corcholata(xz)
 
 
 func clear_table_props() -> void:
@@ -578,7 +591,7 @@ func _make_solid_toon(col: Color, spec: float, out_mat: ShaderMaterial) -> Shade
 	return m
 
 
-func _spawn_corcholata(xz: Vector2) -> void:
+func _spawn_corcholata(xz: Vector2) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.position = Vector3(xz.x, 0.0, xz.y)
 	body.rotation.y = randf_range(0.0, TAU)
@@ -589,6 +602,7 @@ func _spawn_corcholata(xz: Vector2) -> void:
 		"type": "bumper",
 		"pos": xz,
 		"radius": 0.88 * cap_scale,
+		"node": body,
 	})
 
 	body.physics_material_override = _phys_bumper
@@ -631,6 +645,7 @@ func _spawn_corcholata(xz: Vector2) -> void:
 	visual_root.add_child(top_inst)
 
 	_obstacles_container.add_child(body)
+	return body
 
 
 func _spawn_rock(xz: Vector2) -> void:
@@ -1160,6 +1175,15 @@ func add_floor_zone(kind: int, center: Vector2, size: Vector2, angle: float) -> 
 	mi.rotation.y = -angle
 	_zones_root.add_child(mi)
 	return mi
+
+
+## Tapete Nuevo: esconde (o regresa) lodo, hielo y zonas del piso mientras dura el tiro.
+func set_surfaces_hidden(on: bool, ice_r: float) -> void:
+	if _zones_root and is_instance_valid(_zones_root):
+		_zones_root.visible = not on
+	if _earth_mat:
+		_earth_mat.set_shader_parameter("mud_radius", 0.0 if on else mud_radius)
+		_earth_mat.set_shader_parameter("ice_radius", 0.0 if on else ice_r)
 
 
 func clear_floor_zones() -> void:

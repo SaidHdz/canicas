@@ -42,6 +42,8 @@ const SEC_BAGS := Color(0.93, 0.36, 0.60)
 const SEC_SKINS := Color(0.27, 0.60, 1.0)
 const SEC_ENV := Color(0.62, 0.38, 0.95)
 const SEC_COINS := Color(0.20, 0.74, 0.64)
+const SEC_FX := Color(1.0, 0.55, 0.2)
+const SEC_FEST := Color(0.95, 0.30, 0.42)
 const WINDOW := Color(0.15, 0.10, 0.21)        # ventana del arte: morado oscuro del juego
 const TILE_H := 262.0
 const RARITY_ORDER := ["BASICO", "NORMAL", "RARO", "EPICO"]
@@ -71,35 +73,44 @@ func _rebuild() -> void:
 			func() -> void: _confirm_bag(k)))
 	_list.add_child(bags_row)
 
-	# Canicas (skins)
-	_list.add_child(_banner("CANICAS", "SKINS PARA TU CANICA", SEC_SKINS))
+	# Canicas (skins): solo 6 y cambian cada 3 días
+	var left := GameConfig.shop_rotation_left()
+	var when := ("%dD %dH" % [left / 86400, (left % 86400) / 3600]) if left >= 86400 else ("%dH %dM" % [left / 3600, (left % 3600) / 60])
+	_list.add_child(_banner("CANICAS", "CAMBIAN EN %s" % when, SEC_SKINS))
 	var st_row := _grid(3)
-	# las nuevas primero
-	var all_ids: Array = GameConfig.SHOP_NEW.filter(func(x) -> bool: return GameConfig.SHOP_STYLES.has(x))
-	for sid in GameConfig.SHOP_STYLES.keys():
-		if not sid in all_ids:
-			all_ids.append(sid)
-	var shown: Array = all_ids if _all_styles else all_ids.slice(0, 3)
-	for sid in shown:
+	for sid in GameConfig.shop_rotation():
 		var id := String(sid)
+		if not GameConfig.SHOP_STYLES.has(id):
+			continue
 		var offer: Dictionary = GameConfig.SHOP_STYLES[id]
 		var badge := "NUEVA" if id in GameConfig.SHOP_NEW and not GameConfig.owns_style(id) else ""
 		st_row.add_child(_tile(_style_name(id), Thumb3D.marble(id, UiKit.CORAL, 104), badge,
 			int(offer["price"]), String(offer["currency"]), GameConfig.owns_style(id), SEC_SKINS,
 			func() -> void: _confirm_style(id)))
 	_list.add_child(st_row)
-	var more := UiKit.button("VER MENOS" if _all_styles else "VER TODAS (%d)" % all_ids.size(), UiKit.BLUE, 22, 60)
-	more.mouse_filter = Control.MOUSE_FILTER_PASS
-	more.pressed.connect(func() -> void:
-		_all_styles = not _all_styles
-		var scr := _list.get_parent() as ScrollContainer
-		var keep := scr.scroll_vertical if scr else 0
-		_rebuild()
-		if scr:
-			await get_tree().process_frame
-			await get_tree().process_frame
-			scr.scroll_vertical = keep)
-	_list.add_child(more)
+
+	# Festejos (al meter canica): los sencillos son gratis
+	_list.add_child(_banner("FESTEJOS", "AL METER UNA CANICA", SEC_FEST))
+	var fe_row := _grid(2)
+	for fid in GameConfig.SHOP_FESTEJOS.keys():
+		var id := String(fid)
+		var offer: Dictionary = GameConfig.SHOP_FESTEJOS[id]
+		fe_row.add_child(_tile(String(GameConfig.FESTEJOS[id]), _clip_art(id, 146), "",
+			int(offer["price"]), String(offer["currency"]), GameConfig.owns_festejo(id), SEC_FEST,
+			func() -> void: _confirm_festejo(id)))
+	_list.add_child(fe_row)
+
+	# Efectos de disparo (estelas y demás)
+	_list.add_child(_banner("EFECTOS", "AL SOLTAR TU TIRO", SEC_FX))
+	var fx_row := _grid(3)
+	for fid in GameConfig.SHOP_FX.keys():
+		var id := String(fid)
+		var offer: Dictionary = GameConfig.SHOP_FX[id]
+		var owned := GameConfig.owned_shot_fx.has(id)
+		fx_row.add_child(_tile(String(GameConfig.SHOT_FX[id]["name"]), Thumb3D.fx(id, 104), "",
+			int(offer["price"]), String(offer["currency"]), owned, SEC_FX,
+			func() -> void: _confirm_fx(id)))
+	_list.add_child(fx_row)
 
 	# Envases (skins del recipiente): próximamente
 	_list.add_child(_banner("ENVASES", "PRÓXIMAMENTE", SEC_ENV))
@@ -365,7 +376,7 @@ func _tile(title: String, art: Control, badge: String, price: int, currency: Str
 		bd.offset_right = -14; bd.offset_bottom = -(TileFace.BOTTOM + 4)
 		b.add_child(bd)
 	var afford := currency == "" or GameConfig.get_currency(currency) >= price
-	var pill := _price_pill("TIENES" if owned else str(price), "" if owned else currency,
+	var pill := _price_pill("TIENES" if owned else ("GRATIS" if price == 0 else str(price)), "" if owned or price == 0 else currency,
 		UiKit.GREY if owned else (UiKit.GREEN if afford else UiKit.GREY))
 	pill.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	pill.offset_left = 12; pill.offset_right = -12; pill.offset_top = -(TileFace.BOTTOM - 4); pill.offset_bottom = -12
@@ -522,7 +533,7 @@ func _odds_row(weights: Array) -> Control:
 
 func _confirm_style(id: String) -> void:
 	var offer: Dictionary = GameConfig.SHOP_STYLES[id]
-	_open_buy(_style_name(id), Thumb3D.marble(id, UiKit.CORAL, 200), [_style_desc(id), "SE PONE EN MAZO › CANICA"], null,
+	_open_buy(_style_name(id), Thumb3D.marble_live(id, UiKit.CORAL, 200), [_style_desc(id), "SE PONE EN MAZO › CANICA"], null,
 		int(offer["price"]), String(offer["currency"]), SEC_SKINS, func() -> void: _buy_style(id), GameConfig.owns_style(id))
 
 
@@ -594,6 +605,86 @@ class EnvaseIcon extends Control:
 		draw_colored_polygon(pts, Color(tint, 0.9))
 		draw_rect(Rect2(cx - 20, h * 0.55, 40, h * 0.18), Color(1, 1, 1, 0.55))
 		draw_line(Vector2(cx - 12, h * 0.45), Vector2(cx - 12, h - 14), Color(1, 1, 1, 0.7), 4.0)
+
+
+## Video del festejo en ciclo (grabado de una partida).
+func _clip_art(fid: String, px: float) -> Control:
+	var vp := VideoStreamPlayer.new()
+	var path := "res://assets/festejo_clips/%s.ogv" % fid
+	if ResourceLoader.exists(path):
+		vp.stream = load(path)
+	vp.custom_minimum_size = Vector2(px * 1.5, px)
+	vp.expand = true
+	vp.loop = true
+	vp.autoplay = true
+	vp.volume_db = -80.0
+	vp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_clips.append(vp)
+	return vp
+
+
+## Los videos solo se decodifican mientras se ven (tienda abierta y en pantalla).
+var _clips: Array = []
+var _clip_check := 0.0
+
+
+func _process(delta: float) -> void:
+	_clip_check -= delta
+	if _clip_check > 0.0:
+		return
+	_clip_check = 0.25
+	var vr := get_viewport_rect()
+	for c in _clips.duplicate():
+		if not is_instance_valid(c):
+			_clips.erase(c)
+			continue
+		var v := c as VideoStreamPlayer
+		v.paused = not (v.is_visible_in_tree() and vr.intersects(v.get_global_rect()))
+
+
+func _confirm_festejo(id: String) -> void:
+	var offer: Dictionary = GameConfig.SHOP_FESTEJOS[id]
+	var free := int(offer["price"]) == 0
+	if free and not GameConfig.owns_festejo(id):
+		_buy_festejo(id)
+		return
+	_open_buy(String(GameConfig.FESTEJOS[id]), _clip_art(id, 220), ["SALE CUANDO METES UNA CANICA", "SE ESCOGE EN TU PERFIL"], null,
+		int(offer["price"]), String(offer["currency"]), SEC_FEST, func() -> void: _buy_festejo(id), GameConfig.owns_festejo(id))
+
+
+func _buy_festejo(id: String) -> void:
+	var offer: Dictionary = GameConfig.SHOP_FESTEJOS[id]
+	var cur := String(offer["currency"])
+	if GameConfig.buy_festejo(id):
+		UiKit.toast(_overlay_parent(), "¡FESTEJO NUEVO! YA LO TRAES PUESTO")
+	else:
+		UiKit.toast(_overlay_parent(), "FALTAN %d %s" % [int(offer["price"]) - GameConfig.get_currency(cur), cur.to_upper()])
+
+
+func _rebuild_keep_scroll() -> void:
+	var scr := _list.get_parent() as ScrollContainer
+	var keep := scr.scroll_vertical if scr else 0
+	_rebuild()
+	if scr:
+		await get_tree().process_frame
+		await get_tree().process_frame
+		scr.scroll_vertical = keep
+
+
+func _confirm_fx(id: String) -> void:
+	var offer: Dictionary = GameConfig.SHOP_FX[id]
+	_open_buy(String(GameConfig.SHOT_FX[id]["name"]), Thumb3D.fx(id, 200), [String(GameConfig.SHOT_FX[id]["desc"]), "SE PONE EN MAZO › CANICA"], null,
+		int(offer["price"]), String(offer["currency"]), SEC_FX, func() -> void: _buy_fx(id), GameConfig.owned_shot_fx.has(id))
+
+
+func _buy_fx(id: String) -> void:
+	var offer: Dictionary = GameConfig.SHOP_FX[id]
+	var cur := String(offer["currency"])
+	if GameConfig.buy_shot_fx(id):
+		GameConfig.set_shot_fx(id)
+		UiKit.toast(_overlay_parent(), "¡EFECTO NUEVO! YA LO TRAES PUESTO")
+	else:
+		UiKit.toast(_overlay_parent(), "FALTAN %d %s" % [int(offer["price"]) - GameConfig.get_currency(cur), cur.to_upper()])
 
 
 func _buy_style(sid: String) -> void:

@@ -7,6 +7,8 @@ render_mode unshaded, cull_back;
 // Canicas de verdad: 11 Agüita · 12 Perla · 13 Cebolla · 14 Mármol · 15 Lechosa · 16 Trebolito
 // Como los Tazos: 17 Holográfica (foil arcoíris de las cartas) · 18 Metal (cromo de caricatura) · 19 Peluche
 // De artista: 20 BABYXXITA MOR · 21 Omakase (logo adentro, siempre de frente)
+// Animadas (líquido de caricatura, 0.9.13): 23 Jarabe · 24 Fresas con crema · 25 Mango con chile
+// 26 Lumbre · 27 Pecera · 28 Fuego fatuo · 29 Ojotes · 30 Planeta ojo
 
 uniform int look = 0;
 uniform vec4 primary_color : source_color = vec4(0.90, 0.25, 0.25, 1.0);
@@ -44,6 +46,25 @@ vec3 shade(vec3 c, float lam, vec2 fc) {
 
 
 float fbm(vec3 p) { return vnoise(p) * 0.55 + vnoise(p * 2.07) * 0.30 + vnoise(p * 4.31) * 0.15; }
+
+float fbm2(vec3 p) { return vnoise(p) * 0.7 + vnoise(p * 2.03) * 0.3; }
+
+// Líquido que se revuelve solo (domain warp que avanza con el tiempo)
+vec3 flow3(vec3 p, float t) {
+	return p + vec3(fbm(p * 1.7 + vec3(0.0, t, 0.0)), fbm(p * 1.7 + vec3(5.2, 1.3 - t * 0.7, 2.1)),
+		fbm(p * 1.7 + vec3(2.7, 8.1, t * 0.5))) * 0.9 - 0.45;
+}
+
+// Pececito de caricatura en coordenadas (x a lo largo, y alto). 0 nada, 1 cuerpo, 2 ojo
+float fish(vec2 q, float sz) {
+	vec2 b = q / sz;
+	float body = length(b * vec2(1.0, 1.9));
+	vec2 tq = b - vec2(-1.05, 0.0);
+	float tail = step(0.0, -tq.x) * step(abs(tq.y), -tq.x * 0.9 + 0.05) * step(-0.55, tq.x);
+	float eye = step(length(b - vec2(0.45, 0.1)), 0.13);
+	if (eye > 0.5 && body < 1.0) return 2.0;
+	return max(step(body, 1.0), tail);
+}
 
 // Marco local alrededor de un eje (para dibujar "calcas" pegadas a la canica, que ruedan con ella)
 vec2 decal(vec3 o, vec3 axis) {
@@ -536,6 +557,218 @@ void fragment() {
 		albedo = mix(albedo, pastel * 0.55, groove);
 		float stitch = (1.0 - smoothstep(0.06, 0.09, abs(fract(phi * 7.0) - 0.5))) * (1.0 - smoothstep(0.08, 0.12, abs(seam)));
 		albedo = mix(albedo, mix(sec, vec3(1.0), 0.3), stitch);
+	} else if (look == 22) {
+		// Mosca: dálmata. Blanca con manchas negras chuecas de varios tamaños (no círculos perfectos)
+		albedo = mix(cream, vec3(1.0), 0.35);
+		for (int layer = 0; layer < 2; layer++) {
+			float sc = layer == 0 ? 2.2 : 4.6;
+			vec3 q = o * sc + float(layer) * 1.73;
+			vec3 cell = floor(q);
+			vec3 f = fract(q) - 0.5;
+			vec3 jit = vec3(hash3(cell + 1.3), hash3(cell + 2.9), hash3(cell + 4.1)) - 0.5;
+			float r = (layer == 0 ? 0.26 : 0.17) * (0.7 + 0.6 * hash3(cell + 7.7));
+			float d = length(f - jit * 0.35) + (vnoise(o * 11.0 + float(layer) * 3.0) - 0.5) * 0.16;
+			float on = step(layer == 0 ? 0.35 : 0.4, hash3(cell + float(layer) * 5.3));
+			albedo = mix(albedo, ink, (1.0 - smoothstep(r - 0.015, r + 0.015, d)) * on);
+		}
+	} else if (look == 23) {
+		// Jarabe: líquido espeso de 3 tonos que se revuelve, con burbujitas blancas
+		float tt = TIME * 0.22;
+		float v = fbm2(flow3(o * 0.9, tt) * 1.5 + vec3(0.0, tt * 0.6, 0.0));
+		vec3 dk = base * 0.38 + vec3(0.05, 0.0, 0.06);
+		vec3 lt = mix(base, vec3(1.0), 0.6);
+		albedo = v < 0.44 ? dk : (v < 0.57 ? base * 0.82 : lt);
+		albedo = mix(albedo, ink, (1.0 - smoothstep(0.006, 0.013, abs(v - 0.44))) * 0.6);
+		vec3 q = flow3(o * 1.2, tt * 0.5) * 6.0;
+		vec3 cell = floor(q);
+		vec3 f = fract(q) - 0.5;
+		float hb = hash3(cell);
+		float br = mix(0.08, 0.2, hash3(cell + 2.0));
+		float bub = (1.0 - smoothstep(br - 0.03, br, length(f))) * step(0.62, hb);
+		albedo = mix(albedo, vec3(1.0), bub * step(0.44, v));
+	} else if (look == 24) {
+		// Fresas con crema: crema blanca y manchas del color que se mueven como gotas, con huequitos
+		float tt = TIME * 0.35;
+		float v = fbm2(flow3(o * 1.0, tt) * 1.9);
+		albedo = v > 0.5 ? cream : base;
+		albedo = mix(albedo, base * 0.3 + ink * 0.4, step(v, 0.29));
+		albedo = mix(albedo, mix(base, vec3(1.0), 0.35), (1.0 - smoothstep(0.0, 0.025, abs(v - 0.5))) * 0.0);
+	} else if (look == 25) {
+		// Mango con chile: pinceladas que dan vueltas (durazno, color, color oscuro) con degradado
+		float ang = atan(o.z, o.x) / 6.2831;
+		float w = fbm(o * 2.6 + vec3(0.0, TIME * 0.15, 0.0));
+		float st = fract(ang * 2.0 + o.y * 0.8 + w * 0.4 - TIME * 0.25);
+		vec3 peach = mix(mix(sec, cream, 0.55), vec3(1.0, 0.82, 0.7), 0.35);
+		vec3 deep = base * 0.55 + vec3(0.05, 0.0, 0.05);
+		vec3 grad = mix(base, deep, smoothstep(-0.8, 0.9, o.y));
+		albedo = st < 0.42 ? peach : (st < 0.8 ? grad : deep);
+		// rayitas de pincel en la parte clara
+		float streak = step(0.93, vnoise(vec3(st * 40.0, o.y * 3.0, 1.0))) * step(st, 0.42);
+		albedo = mix(albedo, base, streak * 0.8);
+	} else if (look == 26) {
+		// Lumbre: fuego por dentro que siempre sube (usa "arriba" del mundo, no de la canica)
+		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		float v = fbm2(vec3(nw.x * 1.8, nw.y * 1.6 - TIME * 1.1, nw.z * 1.8) + fbm2(nw * 2.0 + TIME * 0.3) * 0.7);
+		v += (0.25 - nw.y * 0.3) * 0.6 + sp.y * 0.15;
+		// fuego del color del jugador: base -> secundario -> casi blanco
+		vec3 c0 = base * 0.55 + vec3(0.04, 0.0, 0.02);
+		vec3 c1 = base;
+		vec3 c2 = mix(base, sec, 0.75);
+		vec3 c3 = mix(sec, vec3(1.0, 0.98, 0.85), 0.65);
+		albedo = v < 0.52 ? c0 : (v < 0.64 ? c1 : (v < 0.76 ? c2 : c3));
+		rimlight = 1.0;
+	} else if (look == 27) {
+		// Pecera: agua que se queda a nivel aunque ruede, con olitas y pececitos nadando
+		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		float ph = atan(nw.z, nw.x);
+		float lvl = 0.62 + sin(ph * 3.0 + TIME * 2.0) * 0.07 + sin(ph * 5.0 - TIME * 1.3) * 0.03;
+		vec3 water = mix(vec3(0.62, 0.95, 0.86), base, 0.25);
+		vec3 surf = mix(vec3(0.16, 0.55, 0.64), base, 0.3);
+		if (nw.y > lvl) {
+			albedo = surf;
+			// pececitos vistos desde arriba, nadando en círculo bajo la superficie
+			for (int k = 0; k < 3; k++) {
+				float fk = float(k);
+				float sgn = k == 1 ? -1.0 : 1.0;
+				float fa = TIME * (0.6 + fk * 0.15) * sgn + fk * 2.1;
+				float fr = 0.18 + fk * 0.11;
+				vec2 c = vec2(cos(fa), sin(fa)) * fr;
+				vec2 tg = vec2(-sin(fa), cos(fa)) * sgn;
+				vec2 d = nw.xz - c;
+				vec2 fq = vec2(dot(d, tg), dot(d, vec2(-tg.y, tg.x)));
+				float fsh = fish(fq, 0.11);
+				vec3 fc = k == 1 ? mix(sec, vec3(1.0, 0.5, 0.3), 0.5) : vec3(1.0, 0.55, 0.35);
+				albedo = fsh > 1.5 ? ink : mix(albedo, mix(fc, surf, 0.25), step(0.5, fsh));
+			}
+			// reflejos de la superficie (manchitas crema que se mueven)
+			vec2 sq = nw.xz * 5.0 + vec2(TIME * 0.4, -TIME * 0.25);
+			float cau = vnoise(vec3(sq, TIME * 0.3));
+			albedo = mix(albedo, vec3(1.0, 0.95, 0.75), step(0.72, cau));
+		} else {
+			albedo = water;
+			for (int k = 0; k < 3; k++) {
+				float fk = float(k);
+				float sgn = k == 1 ? -1.0 : 1.0;
+				float fp = TIME * (0.5 + fk * 0.13) * sgn + fk * 2.1;
+				float fy = 0.05 + fk * 0.17 + sin(TIME * 0.9 + fk) * 0.05;
+				vec2 fq = vec2(mod(ph - fp + 3.14159, 6.2831) - 3.14159, nw.y - fy);
+				fq.x *= sgn;
+				float fsh = fish(fq, 0.24);
+				vec3 fc = k == 1 ? mix(sec, vec3(1.0, 0.5, 0.3), 0.5) : vec3(1.0, 0.55, 0.35);
+				albedo = fsh > 1.5 ? ink : mix(albedo, fc, step(0.5, fsh));
+			}
+			// burbujitas que suben
+			vec3 bq = vec3(ph * 2.0, nw.y * 4.0 - TIME * 0.8, 0.0);
+			vec3 bc = floor(bq);
+			float bb = (1.0 - smoothstep(0.12, 0.16, length(fract(bq.xy) - 0.5))) * step(0.82, hash3(bc));
+			albedo = mix(albedo, vec3(1.0), bb * 0.8);
+		}
+		albedo = mix(albedo, ink, 1.0 - smoothstep(0.008, 0.02, abs(nw.y - lvl)));
+		glass = true;
+	} else if (look == 28) {
+		// Fuego fatuo: bola de color con una flama que le da vueltas y un brillo en media luna
+		float r = length(sp);
+		float a = atan(sp.y, sp.x) / 6.2831;
+		float sw = fract(a - TIME * 0.45 + r * 0.35 + fbm(o * 2.0) * 0.12);
+		vec3 deep = mix(sec, ink, 0.3);
+		albedo = mix(base, vec3(1.0), 0.18);
+		// la flama: lengua gruesa en la orilla que se afila
+		float tongue = step(sw, 0.38) * step(0.42 + sw * 1.1, r);
+		albedo = mix(albedo, deep, tongue);
+		// orilla de tinta de la flama
+		float edge = (1.0 - smoothstep(0.0, 0.015, abs(sw - 0.38))) * step(0.42 + 0.38 * 1.1, r);
+		edge = max(edge, (1.0 - smoothstep(0.0, 0.02, abs(r - (0.42 + sw * 1.1)))) * step(sw, 0.38));
+		albedo = mix(albedo, ink, edge);
+		float tongue2 = step(abs(sw - 0.62), 0.07) * step(0.7, r);
+		albedo = mix(albedo, mix(sec, vec3(1.0), 0.3), tongue2);
+		// corazón claro (óvalo suave que late)
+		vec2 cc = (sp - vec2(-0.1, 0.12)) * vec2(1.0, 1.25);
+		float core = step(length(cc), 0.3 + sin(TIME * 3.0) * 0.02);
+		albedo = mix(albedo, mix(base, vec3(1.0), 0.7), core * (1.0 - tongue));
+		sparkle = 0.25;
+	} else if (look == 29) {
+		// Ojotes: nudo de listones azules con ojos pegados que miran para todos lados y parpadean.
+		// El iris es del color del jugador.
+		vec3 w = o * 1.9 + vec3(fbm2(o * 1.6), fbm2(o * 1.6 + 5.2), fbm2(o * 1.6 + 9.1)) * 1.7;
+		float b1 = fract(dot(w, vec3(0.80, 0.50, 0.30)) * 1.5);
+		float b2 = fract(dot(w, vec3(-0.30, 0.70, -0.60)) * 1.5 + 0.3);
+		vec3 sA = vec3(0.70, 0.80, 0.95);
+		vec3 sB = vec3(0.33, 0.45, 0.70);
+		albedo = vec3(0.09, 0.11, 0.24);
+		float inB = step(0.12, b2) * step(b2, 0.62);
+		albedo = mix(albedo, mix(sB, sB * 0.7, smoothstep(0.12, 0.62, b2)), inB);
+		albedo = mix(albedo, ink, (1.0 - smoothstep(0.0, 0.025, min(abs(b2 - 0.12), abs(b2 - 0.62)))) * 0.9);
+		float inA = step(0.20, b1) * step(b1, 0.64);
+		albedo = mix(albedo, mix(sA, sB, smoothstep(0.25, 0.64, b1) * 0.6), inA);
+		albedo = mix(albedo, vec3(1.0), (1.0 - smoothstep(0.0, 0.03, abs(b1 - 0.27))) * inA * 0.6);
+		albedo = mix(albedo, ink, 1.0 - smoothstep(0.0, 0.028, min(abs(b1 - 0.20), abs(b1 - 0.64))));
+		// el ojo más cercano (8 ojos, como las esquinas de un cubo)
+		vec3 eyes[8] = vec3[8](vec3(1, 1, 1), vec3(-1, 1, 1), vec3(1, -1, 1), vec3(-1, -1, 1),
+			vec3(1, 1, -1), vec3(-1, 1, -1), vec3(1, -1, -1), vec3(-1, -1, -1));
+		float best = -2.0;
+		int bi = 0;
+		for (int i = 0; i < 8; i++) {
+			float dd = dot(o, normalize(eyes[i]));
+			if (dd > best) { best = dd; bi = i; }
+		}
+		vec3 ax = normalize(eyes[bi]);
+		vec2 p = decal(o, ax);
+		float fi = float(bi);
+		float er = 0.34;
+		float de = length(p);
+		// párpado / cuenca: aro del listón claro con tinta
+		float lip = 1.0 - smoothstep(er + 0.07, er + 0.085, de);
+		albedo = mix(albedo, sA, lip);
+		albedo = mix(albedo, ink, ring(p, er + 0.08, 0.012));
+		float eye = 1.0 - smoothstep(er - 0.008, er + 0.008, de);
+		// mira a un lado y luego a otro (saltitos, cada ojo a su ritmo)
+		float ph = TIME * 0.55 + fi * 0.37;
+		float k0 = floor(ph);
+		vec2 g0 = vec2(hash(vec2(k0, fi)) - 0.5, hash(vec2(fi, k0 + 7.0)) - 0.5);
+		vec2 g1 = vec2(hash(vec2(k0 + 1.0, fi)) - 0.5, hash(vec2(fi, k0 + 8.0)) - 0.5);
+		vec2 look_at = mix(g0, g1, smoothstep(0.85, 1.0, fract(ph))) * 0.22;
+		vec3 scl = mix(vec3(1.0, 0.90, 0.82), vec3(0.88, 0.72, 0.68), smoothstep(-0.1, 0.34, -p.y));
+		vec3 ec = scl;
+		vec2 q = p - look_at;
+		float ir = 0.18;
+		float iris = 1.0 - smoothstep(ir - 0.008, ir + 0.008, length(q));
+		vec3 icol = mix(base * 0.65, mix(base, vec3(1.0, 0.85, 0.3), 0.25), smoothstep(ir, 0.0, length(q - vec2(0.03, 0.04))));
+		ec = mix(ec, icol, iris);
+		ec = mix(ec, ink, ring(q, ir, 0.01));
+		ec = mix(ec, ink, 1.0 - smoothstep(0.075, 0.085, length(q)));
+		ec = mix(ec, vec3(1.0, 0.85, 0.35), (1.0 - smoothstep(0.03, 0.04, length((q - vec2(0.1, 0.02)) * vec2(2.4, 1.0)))) * iris);
+		ec = mix(ec, vec3(1.0), 1.0 - smoothstep(0.03, 0.038, length(q - vec2(-0.05, 0.06))));
+		// parpadeo de vez en cuando
+		float bl = fract(TIME * 0.21 + hash(vec2(fi, 2.0)));
+		float shut = smoothstep(0.0, 0.025, bl) * (1.0 - smoothstep(0.035, 0.06, bl));
+		float lid = step(er - 2.0 * er * shut, p.y);
+		ec = mix(ec, sA * 0.92, lid);
+		ec = mix(ec, ink, (1.0 - smoothstep(0.0, 0.012, abs(p.y - (er - 2.0 * er * shut)))) * step(0.02, shut));
+		albedo = mix(albedo, ec, eye);
+		albedo = mix(albedo, ink, ring(p, er, 0.012));
+	} else if (look == 30) {
+		// Planeta ojo: continentes del color del jugador que ruedan con la canica y una pupila
+		// enorme que SIEMPRE te mira (marco de la cámara), con su brillo de puntitos.
+		float v = fbm(o * 2.2 + 1.7);
+		albedo = cream;
+		albedo = mix(albedo, base, step(0.5, v) * (1.0 - step(0.66, v)));
+		albedo = mix(albedo, mix(base, cream, 0.45), step(0.66, v));
+		albedo = mix(albedo, ink, 1.0 - smoothstep(0.006, 0.014, abs(v - 0.5)));
+		vec3 cd = normalize(-NODE_POSITION_VIEW);
+		vec3 cr = normalize(cross(vec3(0.0, 1.0, 0.0), cd));
+		vec3 cu = cross(cd, cr);
+		vec2 lp = vec2(dot(n, cr), dot(n, cu));
+		vec2 c = vec2(sin(TIME * 0.7), cos(TIME * 0.53)) * 0.06;
+		float pr = 0.40 + 0.035 * sin(TIME * 1.3);
+		float dd = length(lp - c);
+		float pup = 1.0 - smoothstep(pr - 0.008, pr + 0.008, dd);
+		vec3 navy = vec3(0.06, 0.12, 0.22);
+		albedo = mix(albedo, navy, pup);
+		float gd = length(lp - c - vec2(0.15, 0.15) * (pr / 0.4));
+		float dots = step(1.0 - (1.0 - smoothstep(0.0, 0.13, gd)) * 0.85, hash(floor(lp * 70.0)));
+		albedo = mix(albedo, cream, dots * pup);
+		logo = vec4(albedo, pup);
+		logo_shade = 0.25;
 	} else if (look == 20 || look == 21) {
 		// Skins de artista: vidrio con el fondo pegado a la pared de atrás (rueda con la canica)
 		// y el logo flotando en medio, siempre de frente a la cámara.
@@ -579,7 +812,7 @@ void fragment() {
 	if (look == 17) {
 		col = mix(col, albedo, 0.5);  // el foil se ve aunque esté en sombra
 	}
-	if (look == 8 || look == 12) {
+	if (look == 8 || look == 12 || look == 26 || look == 28) {
 		col = mix(col, albedo, 0.45);  // la nebulosa y el nácar no se apagan tanto
 	}
 	if (logo.a > 0.0) {

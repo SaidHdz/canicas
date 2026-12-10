@@ -24,6 +24,10 @@ var _mat: ShaderMaterial = null
 var _boost_time: float = 0.0
 var _hist: PackedVector3Array = PackedVector3Array()
 var _sample_accum: float = 0.0
+## Apagada por una estela de salida (ShotTrail): mientras dure `mute_time`, y con `mute_until_slow` hasta
+## que la canica frene (así no salen las dos estelas juntas en el mismo tiro).
+var mute_time: float = 0.0
+var mute_until_slow := false
 
 
 func _ready() -> void:
@@ -75,6 +79,15 @@ func _process(delta: float) -> void:
 	if target is RigidBody3D:
 		var lv := (target as RigidBody3D).linear_velocity
 		speed = Vector2(lv.x, lv.z).length()
+
+	if mute_time > 0.0 or mute_until_slow:
+		mute_time = maxf(0.0, mute_time - delta)
+		if mute_until_slow and mute_time <= 0.0 and speed < min_speed:
+			mute_until_slow = false
+		_boost_time = 0.0
+		if visible:
+			clear_trail()
+		return
 
 	var cur := Vector3(target.global_position.x, ground_y, target.global_position.z)
 	var emitting := speed >= min_speed or _boost_time > 0.0

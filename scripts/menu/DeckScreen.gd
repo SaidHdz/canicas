@@ -801,12 +801,21 @@ func _open_info(id: String) -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	p.add_child(v)
+	# arriba: el tazo y, si hay, el video del tazo en acción (grabado de una partida)
+	var top := HBoxContainer.new()
+	top.alignment = BoxContainer.ALIGNMENT_CENTER
+	top.add_theme_constant_override("separation", 12)
+	v.add_child(top)
+	var clip := _tazo_clip(id)
 	var art := TextureRect.new()
 	art.texture = TazoIcons.get_texture(id)
-	art.custom_minimum_size = Vector2(0, 240)
+	art.custom_minimum_size = Vector2(260 if clip else 0, 240)
+	art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	v.add_child(art)
+	top.add_child(art)
+	if clip:
+		top.add_child(clip)
 	var insp := UiKit.button("VER EN 3D", UiKit.BLUE, 18, 52)
 	insp.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	insp.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -889,6 +898,27 @@ func _open_info(id: String) -> void:
 	p.scale = Vector2(0.7, 0.7)
 	var tw := p.create_tween()
 	tw.tween_property(p, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+const TAZO_CLIPS := "res://assets/tazo_clips/%s.ogv"
+
+## Video corto del tazo en acción (se repite, sin sonido). null si ese tazo todavía no tiene video.
+func _tazo_clip(id: String) -> Control:
+	var path := TAZO_CLIPS % id
+	if not ResourceLoader.exists(path):
+		return null
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", UiKit.box(UiBox.INK, 12, 4))
+	var vp := VideoStreamPlayer.new()
+	vp.stream = load(path)
+	vp.custom_minimum_size = Vector2(240, 360)
+	vp.expand = true
+	vp.loop = true
+	vp.autoplay = true
+	vp.volume_db = -80.0
+	vp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(vp)
+	return frame
 
 
 func _overlay_parent() -> Control:

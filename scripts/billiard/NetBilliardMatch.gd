@@ -287,6 +287,7 @@ func _spawn_marble(xz: Vector2, col: Color, col2: Color, style: String) -> Marbl
 		_next_nid += 1
 	if not _host:
 		m.net_mirror = true
+		m.axis_lock_linear_y = false   # no simula; sin esto no puede subir con la Mesa Chueca
 		m.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 		m.freeze = true
 	return m
@@ -642,6 +643,14 @@ func _festejo_pref(o: int) -> String:
 	return String(prof.get("festejo", "aleatorio"))
 
 
+## AL AZAR de cada quien sale de sus propios festejos (versiones viejas no mandan la lista: todos).
+func _festejo_owned(o: int, k: String) -> bool:
+	var prof: Dictionary = Lan.me if o == 0 else Lan.friend
+	if not prof.has("festejos"):
+		return true
+	return k in (prof["festejos"] as Array)
+
+
 ## Después de Terremoto o Dados el turno sigue sin pasar por _begin_turn: hay que avisar.
 func _resolve_shot() -> void:
 	var quake := _quake_turn
@@ -948,6 +957,11 @@ func _on_msg(msg: Dictionary) -> void:
 
 func _host_msg(t: String, msg: Dictionary) -> void:
 	match t:
+		"curve":
+			# Chanfle del invitado: ya viene en el mundo (derecha de SU pantalla)
+			if state == State.MOVING and current == 1 and _chanfle_on:
+				var cv: Array = msg.get("v", [0, 0])
+				_curve_vec = Vector2(float(cv[0]), float(cv[1]))
 		"tazo":
 			_host_remote_tazo(msg)
 		"relevo":
@@ -1113,8 +1127,24 @@ func _apply_snap(da: PackedFloat32Array, db: PackedFloat32Array, k: float) -> vo
 				v = v.lerp(Vector2(db[j + 3], db[j + 4]), k)
 		if not m.freeze:
 			m.freeze = true
-		m.global_position = Vector3(p.x, m.global_position.y, p.y)
+		m.global_position = Vector3(p.x, _tilt_follow_y(m, p), p.y)
 		m.net_vel = Vector3(v.x, 0, v.y)
+
+
+## Mesa Chueca: el espejo no simula física, así que su altura sigue al tapete inclinado aquí.
+## Altura absoluta (con la mesa derecha da 0, como siempre en el invitado): sumar diferencias se
+## desfasaba porque la física del cuerpo congelado regresa la altura con un cuadro de retraso.
+func _tilt_follow_y(_m: Marble, xz: Vector2) -> float:
+	return Arena.tilt_height(xz)
+
+
+func _on_tilt_moved() -> void:
+	if _host:
+		return
+	for m in _table_marbles():
+		if is_instance_valid(m) and _on_table(m):
+			var xz := Vector2(m.global_position.x, m.global_position.z)
+			m.global_position.y = _tilt_follow_y(m, xz)
 
 
 func _on_table(m: Marble) -> bool:
@@ -1162,6 +1192,12 @@ func _apply(msg: Dictionary) -> void:
 				_hit_fx(h)
 		"status":
 			super._flash_status(String(msg.get("text", "")), Color.html(String(msg.get("col", "ffffff"))))
+		"stun":
+			_rayo_stun(1 - int(msg.get("q", 0)))
+		"rbolt":
+			var rb: Marble = _by_nid(int(msg.get("nid", -1)))
+			if rb and is_instance_valid(rb):
+				super._rayo_hit_fx(rb)
 		"respawn":
 			_respawn_shooter(1 - int(msg.get("slot", 0)), Vector2(float(msg.get("x", 0)), float(msg.get("z", 0))))
 		"gold":
@@ -1187,7 +1223,11 @@ func _apply(msg: Dictionary) -> void:
 				_brake_fx(shooters[current])
 		"onda":
 			var c: Array = msg.get("c", [0, 0, 0])
-			_trigger_onda(Vector3(float(c[0]), float(c[1]), float(c[2])), float(msg.get("r", 5.0)), String(msg.get("w", "¡ONDA!")))
+			var oc := Vector3(float(c[0]), float(c[1]), float(c[2]))
+			if bool(msg.get("k", false)):
+				_bomb_boom(oc, float(msg.get("r", 5.0)), String(msg.get("w", "¡BUM!")))   # Bomba de Tiempo
+			else:
+				_trigger_onda(oc, float(msg.get("r", 5.0)), String(msg.get("w", "¡ONDA!")))
 		"trueque":
 			var a: Marble = _by_nid(int(msg.get("a", -1)))
 			var b2: Marble = _by_nid(int(msg.get("b", -1)))
@@ -1199,6 +1239,35 @@ func _apply(msg: Dictionary) -> void:
 				_convert_ball(cb, 1 - int(msg.get("o", 0)))
 		"endfx":
 			_end_shot_effects(1 - int(msg.get("p", 0)))
+		"pockets":
+			var arr: Array[Vector2] = []
+			var pk: Array = msg.get("pk", [])
+			for i in range(0, pk.size() - 1, 2):
+				arr.append(Vector2(float(pk[i]), float(pk[i + 1])))
+			if not arr.is_empty():
+				_set_pockets_to(arr, true)
+		"glue":
+			var gb: Marble = _by_nid(int(msg.get("nid", -1)))
+			if gb and is_instance_valid(gb):
+				_apply_glue(gb)
+		"fly":
+			var fb: Marble = _by_nid(int(msg.get("nid", -1)))
+			if fb and is_instance_valid(fb):
+				_set_fly(fb)
+		"fly_off":
+			_shoo_fly()
+		"tremor":
+			_tremor_fx()
+		"wev":
+			_world_event(String(msg.get("id", "")), int(msg.get("s", 0)))
+		"diab":
+			_diablito_fx(float(msg.get("z", 0.0)), float(msg.get("d", 1.0)))
+		"meteor":
+			_meteor_fx(Vector2(float(msg.get("x", 0.0)), float(msg.get("z", 0.0))))
+		"slap":
+			_tentacle_slap_fx(int(msg.get("i", -1)), Vector2(float(msg.get("x", 0.0)), float(msg.get("z", 0.0))))
+		"ruleta":
+			_ruleta_fx(String(msg.get("k", "rojo")), Vector2(float(msg.get("x", 0.0)), float(msg.get("z", 0.0))))
 		"moving":
 			_dice_rolling = false
 			if state != State.MOVING:
@@ -1261,7 +1330,7 @@ func _apply_turn(msg: Dictionary) -> void:
 				m.visual.scale = Vector3.ONE * 0.4
 				m.create_tween().tween_property(m.visual, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			m.freeze = true
-			m.global_position = Vector3(pos[i + 1], m.global_position.y, pos[i + 2])
+			m.global_position = Vector3(pos[i + 1], _tilt_follow_y(m, Vector2(pos[i + 1], pos[i + 2])), pos[i + 2])
 			m.net_vel = Vector3.ZERO
 	_reconcile(msg.get("own", PackedInt32Array()), pos)
 	_next_nid = int(msg.get("nn", _next_nid))
@@ -1323,9 +1392,7 @@ func _hit_fx(h: Array) -> void:
 		var inten := clampf(speed / 20.0, 0.1, 1.0)
 		juice.play_combo_clack(inten, _shot_hits)
 		_shot_hits += 1
-		var col: Color = a.marble_color if a else Color.WHITE
-		juice.spawn_impact_vfx(pos, clampf(speed / 22.0, 0.1, 1.0), col)
-		_spawn_star(pos, inten, col.lerp(Color(1.0, 0.85, 0.3), 0.55))
+		_hit_dust(pos, clampf(speed / 22.0, 0.1, 1.0), a, b)
 		if speed > 9.0:
 			for m in [a, b]:
 				if m and is_instance_valid(m):
@@ -1454,7 +1521,7 @@ var _own_brake := false
 func _trigger_onda(center: Vector3, radius: float = 5.0, word: String = "¡ONDA!") -> void:
 	super._trigger_onda(center, radius, word)
 	if _host and not _mute_onda:   # la de la bomba ya va en su propio momento
-		Lan.send({"t": "onda", "ms": _now(), "c": [center.x, center.y, center.z], "r": radius, "w": word})
+		Lan.send({"t": "onda", "ms": _now(), "c": [center.x, center.y, center.z], "r": radius, "w": word, "k": _mute_onda_ring})
 
 
 func _do_trueque(a: Marble, b: Marble) -> void:
@@ -1949,3 +2016,108 @@ func _remote_emote(id: String) -> void:
 		return   # nada de llenar la pantalla de frases
 	_remote_emote_cd = Time.get_ticks_msec() + 1500
 	super._say(1, id)
+
+
+# ------------------------------------------------------------------ Novedades 0.9.13 en línea
+# Lo que sale al azar a media partida lo decide el host y se lo avisa al invitado.
+
+func _is_authority() -> bool:
+	return _host
+
+
+func _pockets_moved() -> void:
+	if _host:
+		var pk := PackedFloat32Array()
+		for p in pockets:
+			pk.append_array([p.x, p.y])
+		Lan.send({"t": "pockets", "ms": _now(), "pk": pk})
+
+
+func _apply_glue(b: Marble) -> void:
+	super._apply_glue(b)
+	if _host and is_instance_valid(b) and b.has_meta("nid"):
+		Lan.send({"t": "glue", "ms": _now(), "nid": int(b.get_meta("nid"))})
+
+
+func _set_fly(b: Marble) -> void:
+	super._set_fly(b)
+	if _host and is_instance_valid(b) and b.has_meta("nid"):
+		Lan.send({"t": "fly", "ms": _now(), "nid": int(b.get_meta("nid"))})
+
+
+func _shoo_fly() -> void:
+	super._shoo_fly()
+	if _host:
+		Lan.send({"t": "fly_off", "ms": _now()})
+
+
+func _tremor_fx() -> void:
+	super._tremor_fx()
+	if _host:
+		Lan.send({"t": "tremor", "ms": _now()})
+
+
+var _curve_sent := Vector2(99, 99)
+
+func _set_curve(v: float) -> void:
+	super._set_curve(v)
+	if not _host and (_curve_vec.distance_to(_curve_sent) > 0.08 or (v == 0.0 and _curve_sent != Vector2.ZERO)):
+		_curve_sent = _curve_vec
+		Lan.send({"t": "curve", "v": [_curve_vec.x, _curve_vec.y]})
+
+
+
+func _ruleta_fx(kind: String, at: Vector2) -> void:
+	super._ruleta_fx(kind, at)
+	if _host:
+		Lan.send({"t": "ruleta", "ms": _now(), "k": kind, "x": at.x, "z": at.y})
+
+
+## Eventos: los dos teléfonos sortean igual (semilla del volado) y el host avisa lo que pasa.
+func _ev_seed(n: int) -> void:
+	seed(_volado_seed + _ev_salt * 131 + n * 7919)
+
+
+func _ev_unseed() -> void:
+	randomize()
+
+
+func _diablito_fx(z: float, dir: float) -> void:
+	super._diablito_fx(z, dir)
+	if _host:
+		Lan.send({"t": "diab", "ms": _now(), "z": z, "d": dir})
+
+
+func _meteor_fx(c: Vector2) -> void:
+	super._meteor_fx(c)
+	if _host:
+		Lan.send({"t": "meteor", "ms": _now(), "x": c.x, "z": c.y})
+
+
+func _tentacle_slap_fx(i: int, at: Vector2) -> void:
+	super._tentacle_slap_fx(i, at)
+	if _host:
+		Lan.send({"t": "slap", "ms": _now(), "i": i, "x": at.x, "z": at.y})
+
+
+func _world_event(id: String, salt: int) -> void:
+	if _host:
+		Lan.send({"t": "wev", "ms": _now(), "id": id, "s": salt})
+	super._world_event(id, salt)
+
+
+func _shot_trail_fx() -> String:
+	return GameConfig.shot_fx if current == 0 else _rival_fx
+
+
+## Rayo: el host decide quién pierde el turno; el invitado ve el rayo y las estrellitas igual.
+func _rayo_stun(q: int) -> void:
+	super._rayo_stun(q)
+	if _host:
+		Lan.send({"t": "stun", "ms": _now(), "q": q})
+
+
+func _rayo_hit_fx(tgt: Marble) -> void:
+	super._rayo_hit_fx(tgt)
+	if _host:
+		Lan.send({"t": "rbolt", "ms": _now(), "nid": int(tgt.get_meta("nid", -1))})

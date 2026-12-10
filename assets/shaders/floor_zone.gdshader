@@ -65,7 +65,8 @@ void fragment() {
 		c = vec3(0.16, 0.10, 0.18);
 		a = 0.42 + dots * 0.12;
 		float sx = p.x - TIME * 2.4;
-		float chev = abs(fract((sx - abs(p.y) * 0.9) * 0.5) - 0.5);
+		// punta de la flecha hacia +x (hacia donde empuja y se mueve)
+		float chev = abs(fract((sx + abs(p.y) * 0.9) * 0.5) - 0.5);
 		float on = (1.0 - smoothstep(0.10 - aa, 0.10 + aa, chev - 0.10)) * step(abs(p.y), size.y * 0.5 - 0.45);
 		c = mix(c, vec3(0.94, 0.86, 0.74), on);
 		a = max(a, on * 0.8);

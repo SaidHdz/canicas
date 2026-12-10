@@ -1,15 +1,25 @@
 extends Node2D
 class_name Festejos
 ## Festejos meme al meter canica (todo 2D, barato):
-##   "ovni"   — llega un OVNI, abduce la canica y la mete en tu botella
+##   "ovni"   — llega el OVNI del gato alien (modelo 3D), abduce la canica y la mete en tu botella
 ##   "kaboom" — bola de fuego realista (shader) saliendo del hoyo, del tamaño del hoyo
 ##   "faahhh" — letrero gigante "FAAAHHH" con su sonido (assets/festejos/faahhh.*)
+##   "nuclear" — hongo nuclear visto desde arriba (como la cámara): destello, onda con polvo y sombrero que se enrolla
 
-const KINDS := ["kaboom", "faahhh"]   # "ovni" guardado por ahora
+const KINDS := ["kaboom", "faahhh", "nuclear", "ovni"]
+const UFO_MODEL := "res://assets/models/ovni_gato.glb"
+const UFO_BOX := Vector2(300, 560)   # recuadro del ovni 3D (alto: el rayo baja hasta la canica dentro de la misma vista)
+const UFO_REF_H := 240.0             # alto con el que se ajustó el tamaño del gato (la cámara abre más para no cambiarlo)
+const UFO_LIFT := 28.8               # el centro del ovni queda así de arriba del punto _ufo
+const BEAM_DEPTH := 3.0              # qué tan abajo del ovni (en su mundo 3D) queda el piso del rayo
+const BEAM_SH := preload("res://assets/shaders/vfx/ovni_rayo.gdshader")
+const SPOT_SH := preload("res://assets/shaders/vfx/ovni_piso.gdshader")
 const INK := Color(0.07, 0.04, 0.1)
 const DIR := "res://assets/festejos/"
 const FIRE := preload("res://assets/shaders/explosion_fire.gdshader")
 const BOOM_SFX := preload("res://assets/festejos/explosion.wav")
+const NUKE := preload("res://assets/shaders/nuclear_top.gdshader")
+
 
 var kind := ""
 var hole_px := 60.0     # diámetro del hoyo en pantalla
@@ -23,6 +33,15 @@ var _beam := 0.0
 var _dot := Vector2.ZERO
 var _dot_on := false
 var _seed := 0
+var _flash := 0.0          # nuclear: destello blanco
+var _ufo_view: SubViewportContainer = null
+var _ufo_model: Node3D = null
+var _ufo_prev := Vector2.ZERO
+var _ufo_cam: Camera3D = null
+var _beam3d: MeshInstance3D = null
+var _spot3d: MeshInstance3D = null
+var _manual := false       # ovni manejado desde fuera (Tazo Abducción): sin la animación del festejo
+var _dot_r := 12.0
 
 
 ## kind "ovni" llama on_done al dejar la canica en la botella (reemplaza el vuelo normal).
@@ -40,6 +59,20 @@ static func play(parent: Node, p_kind: String, at: Vector2, bottle: Vector2, col
 	return f
 
 
+## El mismo ovni del festejo, pero quieto: quien lo crea lo mueve (`_ufo`), prende el rayo (`_beam`, que
+## baja hasta `_a`) y la bolita (`_dot`, `_dot_on`, `_col`). Lo usa el Tazo Abducción (misma vista que el festejo).
+static func ufo_rig(parent: Node, p_hole_px: float = 60.0) -> Festejos:
+	var f := Festejos.new()
+	f.hole_px = p_hole_px
+	f.kind = "ovni"
+	f._manual = true
+	parent.add_child(f)
+	f._make_ufo_view()
+	f._ufo = Vector2(-260, -200)
+	f._ufo_prev = f._ufo
+	return f
+
+
 static func _find(base: String, exts: Array) -> String:
 	for e in exts:
 		if ResourceLoader.exists(DIR + base + "." + e):
@@ -50,6 +83,8 @@ static func _find(base: String, exts: Array) -> String:
 func _start() -> void:
 	match kind:
 		"ovni":
+			_dot_r = clampf(hole_px * 0.22, 9.0, 16.0)
+			_make_ufo_view()
 			_ufo = Vector2(_a.x + 260.0, -120.0)
 			_dot = _a
 			_dot_on = true
@@ -97,6 +132,12 @@ func _start() -> void:
 				if boom.playing:
 					await boom.finished
 				queue_free())
+		"nuclear":
+			_flash = 1.0
+			_sfx(BOOM_SFX, 0.55, 2.0)
+			_start_shader(NUKE, Vector2(8.5, 8.5), 0.62, 2.6, 0.27)   # más chico y más corto: que no tape la mesa
+			var tw := create_tween().set_ignore_time_scale(true)
+			tw.tween_property(self, "_flash", 0.0, 0.45)
 		"faahhh":
 			var snd := _find("faahhh", ["ogg", "wav", "mp3"])
 			var p := AudioStreamPlayer.new()
@@ -120,7 +161,80 @@ func _start() -> void:
 func _process(delta: float) -> void:
 	if kind == "ovni":
 		_t += delta
+		if _ufo_view:
+			var u := _ufo + Vector2(0, sin(_t * 9.0) * 4.0)
+			_ufo_view.position = u - Vector2(0, UFO_LIFT) - UFO_BOX * 0.5
+			if _ufo_model:
+				_ufo_model.rotation.y = sin(_t * 3.0) * 0.35   # se mece; el gato siempre ve a la cámara
+				# se ladea hacia donde va
+				_ufo_model.rotation.z = clampf((_ufo.x - _ufo_prev.x) * -0.012, -0.35, 0.35)
+			_ufo_prev = _ufo
+			_place_beam3d()
 	queue_redraw()
+
+
+## El rayo en 3D: del fondo del platillo hasta el punto del piso que en pantalla cae en _a.
+func _place_beam3d() -> void:
+	if not _beam3d or not _ufo_cam:
+		return
+	var on := _beam > 0.01
+	_beam3d.visible = on
+	_spot3d.visible = on
+	if not on:
+		return
+	(_beam3d.material_override as ShaderMaterial).set_shader_parameter("k", _beam)
+	(_spot3d.material_override as ShaderMaterial).set_shader_parameter("k", _beam)
+	var px := _a + Vector2(0, 6) - _ufo_view.position
+	var o := _ufo_cam.project_ray_origin(px)
+	var n := _ufo_cam.project_ray_normal(px)
+	if absf(n.y) < 0.001:
+		return
+	var ground := o + n * ((-BEAM_DEPTH - o.y) / n.y)
+	var top := Vector3(0, -0.2, 0)
+	var axis := top - ground
+	var x := axis.cross(Vector3.FORWARD)
+	if x.length_squared() < 0.0001:
+		x = axis.cross(Vector3.RIGHT)
+	x = x.normalized()
+	var z := x.cross(axis).normalized()
+	_beam3d.transform = Transform3D(Basis(x, axis, z), (top + ground) * 0.5)
+	_spot3d.position = ground + Vector3(0, 0.01, 0)
+
+
+func _sfx(stream: AudioStream, pitch: float, db: float) -> void:
+	var p := AudioStreamPlayer.new()
+	p.bus = "Master"
+	p.stream = stream
+	p.pitch_scale = pitch
+	p.volume_db = db
+	add_child(p)
+	p.play()
+
+
+## Un quad con shader parado sobre el hoyo (size en "hoyos"; bottom = dónde queda el hoyo en UV.y).
+func _start_shader(sh: Shader, size: Vector2, bottom: float, secs: float, keep_r := 0.0) -> ShaderMaterial:
+	var cr := ColorRect.new()
+	cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cr.size = size * hole_px
+	var at := _a
+	if keep_r > 0.0:
+		# que la nube (radio keep_r del cuadro) no se salga de la pantalla en los hoyos de las esquinas
+		var vr := get_viewport_rect().size
+		var r := keep_r * cr.size.x
+		at.x = clampf(at.x, r, vr.x - r)
+		at.y = clampf(at.y, r + cr.size.y * 0.17, vr.y)
+	cr.position = at - Vector2(cr.size.x * 0.5, cr.size.y * bottom)
+	var sm := ShaderMaterial.new()
+	sm.shader = sh
+	sm.set_shader_parameter("seed", randf() * 50.0)
+	cr.material = sm
+	add_child(cr)
+	var tw := create_tween().set_ignore_time_scale(true)
+	tw.tween_method(func(v: float) -> void:
+		sm.set_shader_parameter("progress", v)
+		_t = v, 0.0, 1.0, secs)
+	tw.tween_callback(queue_free)
+	return sm
 
 
 func _draw() -> void:
@@ -131,18 +245,24 @@ func _draw() -> void:
 			_draw_kaboom()
 		"faahhh":
 			_draw_faahhh()
+		"nuclear":
+			_draw_nuclear()
+
+
+func _draw_nuclear() -> void:
+	if _flash > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, get_viewport_rect().size), Color(1, 0.98, 0.9, _flash * 0.8))
 
 
 func _draw_ovni() -> void:
-	if _beam > 0.0:
-		var top := _ufo + Vector2(0, 18)
-		var poly := PackedVector2Array([top + Vector2(-26, 0), top + Vector2(26, 0), _a + Vector2(70, 10), _a + Vector2(-70, 10)])
-		draw_colored_polygon(poly, Color(0.55, 1.0, 0.6, 0.35 * _beam))
-		draw_colored_polygon(PackedVector2Array([top + Vector2(-12, 0), top + Vector2(12, 0), _a + Vector2(30, 10), _a + Vector2(-30, 10)]), Color(0.85, 1.0, 0.85, 0.35 * _beam))
+	if _beam > 0.01 and not _beam3d:
+		_draw_beam(_ufo + Vector2(0, 16), _a + Vector2(0, 6), _beam)   # sin modelo: rayo plano
 	if _dot_on:
-		draw_circle(_dot, 15.0, INK)
-		draw_circle(_dot, 12.0, _col)
-		draw_circle(_dot + Vector2(-4, -4), 4.0, Color(1, 1, 1, 0.7))
+		draw_circle(_dot, _dot_r + 3.0, INK)
+		draw_circle(_dot, _dot_r, _col)
+		draw_circle(_dot + Vector2(-0.33, -0.33) * _dot_r, _dot_r * 0.33, Color(1, 1, 1, 0.7))
+	if _ufo_view:
+		return
 	var u := _ufo + Vector2(0, sin(_t * 9.0) * 4.0)
 	# cúpula
 	draw_circle(u + Vector2(0, -10), 30.0, INK)
@@ -159,6 +279,108 @@ func _draw_ovni() -> void:
 	for i in range(5):
 		var on := int(_t * 10.0 + i) % 2 == 0
 		draw_circle(u + Vector2(-40 + i * 20, 8), 4.5, Color(1, 0.85, 0.2) if on else Color(1, 0.35, 0.4))
+
+
+## El ovni de verdad (modelo 3D del gato alien) en su propio mundo, dibujado en un recuadro transparente.
+func _make_ufo_view() -> void:
+	if not ResourceLoader.exists(UFO_MODEL):
+		return
+	var c := SubViewportContainer.new()
+	c.stretch = true
+	c.size = UFO_BOX
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# la luz semitransparente del rayo sale premultiplicada del fondo transparente: sin esto se ve gris
+	var cm := CanvasItemMaterial.new()
+	cm.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+	c.material = cm
+	var vp := SubViewport.new()
+	vp.transparent_bg = true
+	vp.own_world_3d = true
+	vp.size = Vector2i(UFO_BOX)
+	vp.msaa_3d = Viewport.MSAA_2X
+	c.add_child(vp)
+	var model: Node3D = (load(UFO_MODEL) as PackedScene).instantiate()
+	vp.add_child(model)
+	# el rayo lo dibuja el festejo en 2D (llega hasta la canica); el del modelo se queda escondido
+	var hz := model.find_child("ovni_haz", true, false)
+	if hz:
+		hz.visible = false
+	var cam := Camera3D.new()
+	# misma escala que antes (30° en 240 px de alto): el recuadro más alto solo deja ver más abajo
+	cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(15.0)) * UFO_BOX.y / UFO_REF_H))
+	# misma inclinación que la cámara del juego (~65°)
+	var eye := Vector3(0, 6.2, 2.9)
+	cam.transform = Transform3D(Basis.looking_at(-eye.normalized(), Vector3.UP), eye)
+	vp.add_child(cam)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-55, -30, 0)
+	sun.light_energy = 1.1
+	vp.add_child(sun)
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_CLEAR_COLOR
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(1, 1, 1)
+	e.ambient_light_energy = 0.7
+	env.environment = e
+	vp.add_child(env)
+	# rayo y mancha de luz en 3D (mismo ángulo que el gato)
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.42
+	cyl.bottom_radius = 1.05
+	cyl.height = 1.0
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	cyl.radial_segments = 32
+	_beam3d = MeshInstance3D.new()
+	_beam3d.mesh = cyl
+	var bm := ShaderMaterial.new()
+	bm.shader = BEAM_SH
+	_beam3d.material_override = bm
+	_beam3d.visible = false
+	vp.add_child(_beam3d)
+	var pl := PlaneMesh.new()
+	pl.size = Vector2(2.3, 2.3)
+	_spot3d = MeshInstance3D.new()
+	_spot3d.mesh = pl
+	var sm := ShaderMaterial.new()
+	sm.shader = SPOT_SH
+	_spot3d.material_override = sm
+	_spot3d.visible = false
+	vp.add_child(_spot3d)
+	add_child(c)
+	_ufo_view = c
+	_ufo_model = model
+	_ufo_cam = cam
+
+
+## Rayo del ovni: cono de luz que se desvanece hacia abajo (no termina en raya), mancha de luz en el
+## piso y aros que suben jalando la canica.
+func _draw_beam(top: Vector2, ground: Vector2, k: float) -> void:
+	var glow := Color(0.55, 1.0, 0.75)
+	var core := Color(0.9, 1.0, 0.9)
+	var wt := 24.0
+	var wb := 66.0
+	# halo ancho y suave
+	draw_polygon(PackedVector2Array([top + Vector2(-wt - 10, 0), top + Vector2(wt + 10, 0), ground + Vector2(wb + 16, 0), ground + Vector2(-wb - 16, 0)]),
+		PackedColorArray([Color(glow, 0.16 * k), Color(glow, 0.16 * k), Color(glow, 0.04 * k), Color(glow, 0.04 * k)]))
+	# cono principal
+	draw_polygon(PackedVector2Array([top + Vector2(-wt, 0), top + Vector2(wt, 0), ground + Vector2(wb, 0), ground + Vector2(-wb, 0)]),
+		PackedColorArray([Color(glow, 0.5 * k), Color(glow, 0.5 * k), Color(glow, 0.16 * k), Color(glow, 0.16 * k)]))
+	# centro brillante
+	draw_polygon(PackedVector2Array([top + Vector2(-wt * 0.45, 0), top + Vector2(wt * 0.45, 0), ground + Vector2(wb * 0.4, 0), ground + Vector2(-wb * 0.4, 0)]),
+		PackedColorArray([Color(core, 0.55 * k), Color(core, 0.55 * k), Color(core, 0.1 * k), Color(core, 0.1 * k)]))
+	# mancha de luz en el piso
+	_ellipse(ground, Vector2(wb + 6, (wb + 6) * 0.32), Color(glow, 0.28 * k))
+	_ellipse_line(ground, Vector2(wb + 6, (wb + 6) * 0.32), Color(core, 0.7 * k), 3.0)
+
+
+func _ellipse_line(c: Vector2, r: Vector2, col: Color, w: float) -> void:
+	var pts := PackedVector2Array()
+	for i in range(33):
+		var a := TAU * i / 32.0
+		pts.append(c + Vector2(cos(a) * r.x, sin(a) * r.y))
+	draw_polyline(pts, col, w, true)
 
 
 func _ellipse(c: Vector2, r: Vector2, col: Color) -> void:

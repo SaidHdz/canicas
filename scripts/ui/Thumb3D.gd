@@ -1,6 +1,7 @@
 extends TextureRect
 class_name Thumb3D
-## Miniatura 3D (bolsa o canica) dibujada una vez con el sombreador plano y guardada en caché.
+## Miniatura 3D con el sombreador plano. Bolsa: se dibuja una vez y se guarda en caché.
+## Canica: SIEMPRE en vivo, girando (y las animadas se mueven); solo se dibuja mientras se ve.
 
 static var _cache: Dictionary = {}
 
@@ -9,6 +10,11 @@ var _kind := ""            # "bag" o "marble"
 var _arg := ""             # tipo de bolsa o id de estilo
 var _color := Color.WHITE
 var _color2 := Color(0, 0, 0, 0)   # sin alfa: se usa el primario aclarado
+var _live := false         # en vivo (todas las canicas): gira y no se congela en foto
+var _px := 256.0
+var _ball: Node3D = null
+
+const ANIMATED_LOOKS := [23, 24, 25, 26, 27, 28]   # jarabe, fresas, mango, lumbre, pecera, fuego fatuo
 
 
 static func bag(kind: String, px: float) -> Thumb3D:
@@ -27,11 +33,30 @@ static func marble(style_id: String, col: Color, px: float, col2 := Color(0, 0, 
 	t._color = col
 	t._color2 = col2
 	t._key = "marble:%s:%s:%s" % [style_id, col.to_html(), col2.to_html()]
+	t._live = true
 	t._init_rect(px)
 	return t
 
 
+## Efecto de disparo (tienda): canica vista desde arriba con su estela / su efecto, en vivo.
+static func fx(fx_id: String, px: float) -> Thumb3D:
+	var t := Thumb3D.new()
+	t._kind = "fx"
+	t._arg = fx_id
+	t._color = Color(1.0, 0.45, 0.4)
+	t._key = "fx:" + fx_id
+	t._live = true
+	t._init_rect(px)
+	return t
+
+
+## Igual que marble() (ya todas van en vivo); se queda por los que la llaman.
+static func marble_live(style_id: String, col: Color, px: float) -> Thumb3D:
+	return marble(style_id, col, px)
+
+
 func _init_rect(px: float) -> void:
+	_px = px
 	custom_minimum_size = Vector2(px, px)
 	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -39,6 +64,9 @@ func _init_rect(px: float) -> void:
 
 
 func _ready() -> void:
+	if _live:
+		_render()
+		return
 	if _cache.has(_key):
 		texture = _cache[_key]
 		return
@@ -47,7 +75,9 @@ func _ready() -> void:
 
 func _render() -> void:
 	var vp := SubViewport.new()
-	vp.size = Vector2i(256, 256)
+	# en vivo: del tamaño en que se ve (las chiquitas cuestan poco)
+	var res := clampi(int(_px * 1.25), 96, 256) if _live else 256
+	vp.size = Vector2i(res, res)
 	vp.transparent_bg = true
 	vp.own_world_3d = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -60,6 +90,8 @@ func _render() -> void:
 		b.rotation_degrees = Vector3(0, -18, 6)
 		vp.add_child(b)
 		cam.position = Vector3(0, 0.05, 3.0)
+	elif _kind == "fx":
+		_build_fx(vp, cam)
 	else:
 		var mi := MeshInstance3D.new()
 		var sm := SphereMesh.new()
@@ -80,6 +112,16 @@ func _render() -> void:
 		mi.rotation_degrees = Vector3(20, -30, 0)
 		vp.add_child(mi)
 		cam.position = Vector3(0, 0, 4.6)
+		if _live:
+			if GameConfig.style_look(_arg) in ANIMATED_LOOKS:
+				# un poco desde arriba (se ve el agua de la Pecera y la lumbre subiendo)
+				cam.transform = Transform3D(Basis.looking_at(Vector3(0, -1.5, -4.2)), Vector3(0, 1.5, 4.2))
+			_ball = mi
+	if _live:
+		# solo se dibuja mientras la miniatura está visible
+		vp.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
+		texture = vp.get_texture()
+		return
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	if not is_instance_valid(vp):
@@ -89,3 +131,82 @@ func _render() -> void:
 	_cache[_key] = tex
 	texture = tex
 	vp.queue_free()
+
+
+func _build_fx(vp: SubViewport, cam: Camera3D) -> void:
+	# vista desde arriba; la canica va "hacia arriba" y la cola queda abajo (+Z)
+	cam.transform = Transform3D(Basis.looking_at(Vector3.DOWN, Vector3.FORWARD), Vector3(0, 9.0, 0.6))
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.85
+	sm.height = 1.7
+	mi.mesh = sm
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://assets/shaders/marble_flat.gdshader")
+	mat.set_shader_parameter("look", 0)
+	mat.set_shader_parameter("primary_color", _color)
+	mat.set_shader_parameter("secondary_color", _color.lightened(0.45))
+	var ol := ShaderMaterial.new()
+	ol.shader = preload("res://assets/shaders/toon_outline.gdshader")
+	ol.set_shader_parameter("outline_color", Color(0.05, 0.04, 0.10))
+	ol.set_shader_parameter("outline_width", 0.06)
+	mat.next_pass = ol
+	mi.material_override = mat
+	mi.position = Vector3(0, 0, -1.0)
+	vp.add_child(mi)
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-60, -30, 0)
+	vp.add_child(light)
+	if ShotTrail.is_trail(_arg):
+		var tr := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(2.9, 3.6)   # +Z local = hacia la cola (UV.y crece hacia atrás)
+		tr.mesh = pm
+		var tm := ShaderMaterial.new()
+		tm.shader = ShotTrail.SHADER
+		tm.set_shader_parameter("style", int(ShotTrail.STYLES[_arg]))
+		tm.set_shader_parameter("seed", 4.0)
+		tm.set_shader_parameter("tint", _color)
+		tm.set_shader_parameter("life", 1.0)
+		tr.material_override = tm
+		tr.position = Vector3(0, -0.4, -1.0 + 1.8 - 0.25)
+		vp.add_child(tr)
+		var hd := ShotTrail.make_head(_arg, _color, 0.85)
+		hd.position = mi.position
+		vp.add_child(hd)
+		(hd.material_override as ShaderMaterial).set_shader_parameter("life", 1.0)
+	else:
+		var lb := Label3D.new()
+		lb.text = {"carga": "¡ZAS!", "comic": "¡PAM!"}.get(_arg, "¡ZAS!")
+		lb.font = UiKit.FONT
+		lb.font_size = 150
+		lb.outline_size = 36
+		lb.modulate = Color(1.0, 0.86, 0.2)
+		lb.outline_modulate = Color(0.1, 0.05, 0.12)
+		lb.rotation_degrees = Vector3(-90, 0, 0)
+		lb.position = Vector3(0, 1.0, 1.3)
+		lb.pixel_size = 0.01
+		vp.add_child(lb)
+		var ring := MeshInstance3D.new()
+		var tor := TorusMesh.new()
+		tor.inner_radius = 1.15
+		tor.outer_radius = 1.32
+		ring.mesh = tor
+		var rm := StandardMaterial3D.new()
+		rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		rm.albedo_color = Color(0.45, 0.95, 1.0) if _arg == "carga" else Color(1.0, 0.86, 0.2)
+		ring.material_override = rm
+		ring.position = mi.position
+		vp.add_child(ring)
+		_ring = ring
+
+
+var _ring: Node3D = null
+
+
+func _process(delta: float) -> void:
+	if _ring:
+		var k := fposmod(Time.get_ticks_msec() / 700.0, 1.0)
+		_ring.scale = Vector3.ONE * lerpf(1.5, 0.75, k)
+	if _ball:
+		_ball.rotate_y(delta * 0.6)   # rueda despacito

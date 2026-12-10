@@ -16,14 +16,14 @@ const ADR_KO := 45
 
 const TAZOS := {
 	"bombocha": {
-		"name": "BOMBOCHA", "role": Role.OFENSIVO, "cost": 60,
+		"name": "BOMBOCHA", "role": Role.OFENSIVO, "cost": 50,
 		"color": Color(0.76, 0.26, 1.00),
 		"desc": "Tu tiradora crece 40% en tamaño y peso este tiro",
 	},
 	"rayo": {
 		"name": "RAYO", "role": Role.TACTICO, "cost": 50,
 		"color": Color(1.00, 0.86, 0.14),
-		"desc": "Si tu tiradora toca una canica rival, el rival pierde su turno",
+		"desc": "Si tu tiradora toca una canica rival, el rival pierde su turno. 2 veces por partida",
 	},
 	"freno": {
 		"name": "FRENO", "role": Role.DEFENSIVO, "cost": 30,
@@ -46,7 +46,7 @@ const TAZOS := {
 		"desc": "Explosión que empuja todo en tu primer choque fuerte",
 	},
 	"barricada": {
-		"name": "BARRICADA", "role": Role.DEFENSIVO, "cost": 35,
+		"name": "BARRICADA", "role": Role.DEFENSIVO, "cost": 40,
 		"color": Color(0.42, 0.46, 0.96),
 		"desc": "Tapa el hoyo que más le sirve al rival por 2 turnos",
 	},
@@ -56,7 +56,7 @@ const TAZOS := {
 		"desc": "Hasta tu turno, si el rival mete tus canicas, regresan",
 	},
 	"terremoto": {
-		"name": "TERREMOTO", "role": Role.TACTICO, "cost": 55,
+		"name": "TERREMOTO", "role": Role.TACTICO, "cost": 45,
 		"color": Color(0.62, 0.40, 0.22),
 		"desc": "Sacude la mesa y revuelve todas las canicas",
 	},
@@ -86,7 +86,7 @@ const TAZOS := {
 		"desc": "Tus canicas cambian de lugar con las del rival",
 	},
 	"abduccion": {
-		"name": "ABDUCCIÓN", "role": Role.TACTICO, "cost": 50,
+		"name": "ABDUCCIÓN", "role": Role.TACTICO, "cost": 60,
 		"color": Color(0.45, 1.00, 0.45),
 		"desc": "Un ovni se lleva 2 de tus canicas y las deja junto a los hoyos",
 	},
@@ -111,12 +111,12 @@ const TAZOS := {
 		"desc": "Tapa media mesa con humo en el turno del rival: apunta a ciegas",
 	},
 	"chiras_pelas": {
-		"name": "CHIRAS PELAS", "role": Role.TACTICO, "cost": 55,
+		"name": "CHIRAS PELAS", "role": Role.TACTICO, "cost": 45,
 		"color": Color(1.00, 0.60, 0.20),
 		"desc": "Teletransporta y revuelve al azar todas las canicas de la mesa",
 	},
 	"francotirador": {
-		"name": "FRANCOTIRADOR", "role": Role.OFENSIVO, "cost": 30,
+		"name": "FRANCOTIRADOR", "role": Role.OFENSIVO, "cost": 35,
 		"color": Color(0.95, 0.28, 0.32),
 		"desc": "Tu guía se vuelve larguísima y te enseña hasta 3 rebotes",
 	},
@@ -125,13 +125,55 @@ const TAZOS := {
 		"color": Color(0.32, 0.85, 0.55),
 		"desc": "Zape a la botella del rival: una de sus canicas regresa a la mesa. 1 vez por partida",
 	},
+	# ---- nuevos (2026-12-10)
+	"chanfle": {
+		"name": "CHANFLE", "role": Role.OFENSIVO, "cost": 40,
+		"color": Color(1.00, 0.55, 0.20),
+		"desc": "Mientras ruedas, desliza el dedo a un lado y tu tiradora hace curva",
+	},
+	"mira_chueca": {
+		"name": "MIRA CHUECA", "role": Role.TACTICO, "cost": 35,
+		"color": Color(0.85, 0.45, 1.00),
+		"desc": "En su próximo turno la mira del rival miente unos grados",
+	},
+	"hoyo_timido": {
+		"name": "HOYO TÍMIDO", "role": Role.DEFENSIVO, "cost": 35,
+		"color": Color(1.00, 0.62, 0.78),
+		"desc": "El hoyo que más le sirve al rival se encoge en su próximo turno",
+	},
+	"pegamento": {
+		"name": "PEGAMENTO", "role": Role.TACTICO, "cost": 40,
+		"color": Color(0.98, 0.92, 0.50),
+		"desc": "La primera canica rival que toques se queda pegada hasta que acabe el turno del rival",
+	},
 }
 
 ## Tazos que se quitaron del juego (2026-12-10): Dividido (igual que Hidra), Trueque, Pinball,
 ## Pintura y Petardo (casi igual que la Bomba). Ya no salen en bolsas ni se pueden usar; se
 ## guardan aquí solo por su nombre y color (el código que los hacía funcionar sigue, sin uso).
 ## GameConfig los saca de la colección y de los mazos al cargar.
+## 0.9.13: Mesa Chueca, Tapete Nuevo, Hoyos Locos y Tormenta pasaron a ser EVENTOS del volado.
 const RETIRED := {
+	"mesa_chueca": {
+		"name": "MESA CHUECA", "role": Role.TACTICO, "cost": 40,
+		"color": Color(0.40, 0.80, 0.95),
+		"desc": "La mesa se inclina hacia un lado durante tu tiro y todo rueda para allá",
+	},
+	"tapete_nuevo": {
+		"name": "TAPETE NUEVO", "role": Role.DEFENSIVO, "cost": 20,
+		"color": Color(0.45, 0.85, 0.50),
+		"desc": "Sin lodo, hielo, aceite ni bandas de flechas durante tu tiro",
+	},
+	"hoyos_locos": {
+		"name": "HOYOS LOCOS", "role": Role.TACTICO, "cost": 45,
+		"color": Color(0.95, 0.30, 0.55),
+		"desc": "Los hoyos cambian de lugar cada turno durante 4 turnos",
+	},
+	"tormenta": {
+		"name": "TORMENTA DE CORCHOLATAS", "role": Role.TACTICO, "cost": 35,
+		"color": Color(0.90, 0.78, 0.25),
+		"desc": "Caen 3 corcholatas-bumper en la mesa y se quedan 2 turnos",
+	},
 	"dividido": {
 		"name": "DIVIDIDO", "role": Role.OFENSIVO, "cost": 50,
 		"color": Color(0.35, 1.00, 0.55),
@@ -181,12 +223,14 @@ const _DEFAULT_MATERIAL := {
 	"relevo": "metal", "dados": "holografico", "petardo": "metal",
 	"hoyo_portatil": "metal", "humo": "plastico", "chiras_pelas": "holografico", "francotirador": "metal",
 	"botellazo": "peluche",
+	"chanfle": "holografico", "mira_chueca": "metal", "hoyo_timido": "plastico", "pegamento": "plastico",
 }
 
 ## Tazos que solo existen en el billar (en Caos se rechazan)
 const BILLIARD_ONLY := ["portalito", "traicionero", "pinball", "hidra", "bomba",
 	"cambiazo", "pintura", "abduccion", "relevo", "dados", "petardo",
-	"hoyo_portatil", "humo", "chiras_pelas", "francotirador", "botellazo"]
+	"hoyo_portatil", "humo", "chiras_pelas", "francotirador", "botellazo",
+	"chanfle", "mira_chueca", "hoyo_timido", "pegamento"]
 
 ## Subir de nivel: cuesta monedas y copias repetidas. Nivel máximo 10.
 const MAX_LEVEL := 10

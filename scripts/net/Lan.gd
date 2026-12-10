@@ -502,6 +502,7 @@ func my_profile() -> Dictionary:
 		"levels": levels,
 		"mods": GameConfig.get_deck_mods(deck),
 		"festejo": GameConfig.festejo,
+		"festejos": GameConfig.owned_festejos,
 		"arena": GameConfig.get_arena_name(),
 		"pts": GameConfig.arena_points,
 		"uid": Api.uid,

@@ -25,6 +25,16 @@ const MARBLE_STYLES := [
 	{"id": "holo", "name": "HOLOGRÁFICA", "desc": "Foil de figuritas que brillan de colores", "look": 17},
 	{"id": "metalica", "name": "METÁLICA", "desc": "Cromo con reflejo y destellos", "look": 18},
 	{"id": "peluche", "name": "PELUCHE", "desc": "Peludita con costura de pelota", "look": 19},
+	{"id": "mosca", "name": "MOSCA", "desc": "Dálmata: blanca con manchas negras", "look": 22},
+	# Animadas: líquido de caricatura que se mueve solo
+	{"id": "jarabe", "name": "JARABE", "desc": "Líquido espeso que se revuelve, con burbujas", "look": 23},
+	{"id": "fresas", "name": "FRESAS CON CREMA", "desc": "Crema y manchas de color que se mueven", "look": 24},
+	{"id": "mango", "name": "MANGO CON CHILE", "desc": "Pinceladas que dan vueltas", "look": 25},
+	{"id": "lumbre", "name": "LUMBRE", "desc": "Fuego por dentro que siempre sube", "look": 26},
+	{"id": "pecera", "name": "PECERA", "desc": "Agua a nivel con pececitos nadando", "look": 27},
+	{"id": "fatuo", "name": "FUEGO FATUO", "desc": "Una flama le da vueltas", "look": 28},
+	{"id": "ojotes", "name": "OJOTES", "desc": "Nudo de listones con ojos que miran para todos lados", "look": 29},
+	{"id": "planeta_ojo", "name": "PLANETA OJO", "desc": "Un planeta que te sigue con la mirada", "look": 30},
 	# De artista: el logo flota adentro del vidrio y siempre ve a la cámara
 	{"id": "babyxxita", "name": "BABYXXITA MOR", "desc": "La X de cromo verde flotando en vidrio negro", "look": 20},
 	{"id": "omakase", "name": "OMAKASE", "desc": "Tentáculos adentro y el símbolo chorreando", "look": 21},
@@ -103,25 +113,81 @@ const ENVASES := {
 	"oro": {"name": "ORO RANCIO", "tint": Color(1.0, 0.82, 0.28), "price": 120, "currency": "monedas"},
 }
 ## Festejo al meter canica (se elige en Perfil)
-const FESTEJOS := {"aleatorio": "AL AZAR", "kaboom": "EXPLOSIÓN", "faahhh": "FAAAHHH", "ninguno": "NINGUNO"}
+const FESTEJOS := {"aleatorio": "AL AZAR", "kaboom": "EXPLOSIÓN", "faahhh": "FAAAHHH", "nuclear": "HONGO NUCLEAR",
+	"ovni": "OVNI GATO", "ninguno": "NINGUNO"}
 var festejo := "aleatorio"
+## Festejos que tienes. No viene ninguno: se compran en la tienda (los sencillos son gratis) o salen en bolsas.
+var owned_festejos: Array = []
+const SHOP_FESTEJOS := {
+	"kaboom": {"price": 0, "currency": "canicas"},
+	"faahhh": {"price": 0, "currency": "canicas"},
+	"nuclear": {"price": 900, "currency": "canicas"},
+	"ovni": {"price": 120, "currency": "monedas"},
+}
+
+
+## AL AZAR y NINGUNO siempre se pueden escoger (AL AZAR usa solo los que tienes).
+func owns_festejo(id: String) -> bool:
+	return id == "aleatorio" or id == "ninguno" or owned_festejos.has(id)
 
 
 func set_festejo(id: String) -> void:
-	if FESTEJOS.has(id):
+	if FESTEJOS.has(id) and owns_festejo(id):
 		festejo = id
 		save_economy()
+
+
+func buy_festejo(id: String) -> bool:
+	if owns_festejo(id) or not SHOP_FESTEJOS.has(id):
+		return false
+	var offer: Dictionary = SHOP_FESTEJOS[id]
+	if int(offer["price"]) > 0 and not spend(String(offer["currency"]), int(offer["price"])):
+		return false
+	owned_festejos.append(id)
+	festejo = id
+	save_economy()
+	styles_changed.emit()
+	return true
 
 
 ## EFECTOS DE DISPARO: animación al soltar el tiro (se equipa junto a los colores de la canica).
 ## RESORTERA viene con todos; los demás salen en bolsas.
 const SHOT_FX := {
 	"resortera": {"name": "RESORTERA", "desc": "Toma vuelo como liga estirada"},
-	"carga": {"name": "CARGA DE ENERGÍA", "desc": "Un aro de energía se cierra y ¡zas!"},
-	"comic": {"name": "¡PAM!", "desc": "Golpe de cómic con todo y estrella"},
+	# con estela de salida (ShotTrail): también se ven contra la IA
+	"cometa": {"name": "COMETA", "desc": "Sale echando lumbre con chispitas"},
+	"plasma": {"name": "PLASMA", "desc": "Abanico de púas de energía verde"},
+	"chispa": {"name": "CHISPA", "desc": "Dos rayos del color de tu canica"},
+	"nube": {"name": "NUBE", "desc": "Bocanadas de caricatura detrás de la canica"},
+	"lava": {"name": "LAVA", "desc": "Sale forrada de magma y va goteando"},
+	"estrella": {"name": "ESTRELLA FUGAZ", "desc": "Se vuelve una luz con su raya dorada"},
+	"toxico": {"name": "TÓXICO", "desc": "Aro verde neón y humo oscuro"},
 }
 var owned_shot_fx: Array = ["resortera"]
 var shot_fx := "resortera"
+
+## Efectos de disparo a la venta en la tienda (sección EFECTOS). Las estelas valen monedas.
+const SHOP_FX := {
+	"nube": {"price": 90, "currency": "monedas"},
+	"cometa": {"price": 110, "currency": "monedas"},
+	"plasma": {"price": 110, "currency": "monedas"},
+	"chispa": {"price": 130, "currency": "monedas"},
+	"lava": {"price": 150, "currency": "monedas"},
+	"estrella": {"price": 140, "currency": "monedas"},
+	"toxico": {"price": 150, "currency": "monedas"},
+}
+
+
+func buy_shot_fx(id: String) -> bool:
+	if owned_shot_fx.has(id) or not SHOP_FX.has(id):
+		return false
+	var offer: Dictionary = SHOP_FX[id]
+	if not spend(String(offer["currency"]), int(offer["price"])):
+		return false
+	owned_shot_fx.append(id)
+	save_economy()
+	styles_changed.emit()
+	return true
 
 
 func set_shot_fx(id: String) -> void:
@@ -162,6 +228,7 @@ const SHOP_STYLES := {
 	"ambar": {"price": 350, "currency": "canicas"},
 	"rayada": {"price": 450, "currency": "canicas"},
 	"lunares": {"price": 600, "currency": "canicas"},
+	"mosca": {"price": 500, "currency": "canicas"},
 	"cuadros": {"price": 40, "currency": "monedas"},
 	"galaxia": {"price": 50, "currency": "monedas"},
 	"ocho": {"price": 70, "currency": "monedas"},
@@ -174,12 +241,64 @@ const SHOP_STYLES := {
 	"metalica": {"price": 100, "currency": "monedas"},
 	"holo": {"price": 150, "currency": "monedas"},
 	"peluche": {"price": 200, "currency": "monedas"},
+	"jarabe": {"price": 700, "currency": "canicas"},
+	"fresas": {"price": 700, "currency": "canicas"},
+	"mango": {"price": 90, "currency": "monedas"},
+	"fatuo": {"price": 110, "currency": "monedas"},
+	"lumbre": {"price": 130, "currency": "monedas"},
+	"pecera": {"price": 160, "currency": "monedas"},
 	"babyxxita": {"price": 250, "currency": "monedas"},
 	"omakase": {"price": 250, "currency": "monedas"},
+	"ojotes": {"price": 180, "currency": "monedas"},
+	"planeta_ojo": {"price": 150, "currency": "monedas"},
 }
 
 ## Skins recién llegadas: salen primero en la tienda con etiqueta NUEVA.
-const SHOP_NEW := ["babyxxita", "omakase"]
+const SHOP_NEW := ["ojotes", "planeta_ojo", "babyxxita", "omakase"]
+
+## La tienda enseña solo SHOP_ROT_COUNT skins y cambian cada SHOP_ROT_DAYS días. La selección se guarda al
+## empezar cada periodo (de las que no tienes, las nuevas primero) y no cambia aunque compres una.
+const SHOP_ROT_COUNT := 6
+const SHOP_ROT_DAYS := 3
+var shop_rot_period := -1
+var shop_rot_ids: Array = []
+
+
+func _shop_period() -> int:
+	return int(floor(Time.get_unix_time_from_system() / 86400.0 / SHOP_ROT_DAYS))
+
+
+## Segundos que faltan para que cambien las skins de la tienda.
+func shop_rotation_left() -> int:
+	var next := (_shop_period() + 1) * SHOP_ROT_DAYS * 86400
+	return maxi(0, int(next - Time.get_unix_time_from_system()))
+
+
+func shop_rotation() -> Array:
+	var per := _shop_period()
+	if per != shop_rot_period or shop_rot_ids.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash("tienda_%d" % per)
+		var fresh: Array = []
+		var rest: Array = []
+		for sid in SHOP_STYLES.keys():
+			if owns_style(String(sid)):
+				rest.append(sid)
+			else:
+				fresh.append(sid)
+		# barajado con la semilla del periodo (igual para todos los que abren ese día)
+		for arr in [fresh, rest]:
+			for i in range(arr.size() - 1, 0, -1):
+				var j := rng.randi_range(0, i)
+				var tmp = arr[i]
+				arr[i] = arr[j]
+				arr[j] = tmp
+		var news: Array = fresh.filter(func(x) -> bool: return x in SHOP_NEW)
+		var pick: Array = news + fresh.filter(func(x) -> bool: return not x in SHOP_NEW) + rest
+		shop_rot_ids = pick.slice(0, SHOP_ROT_COUNT)
+		shop_rot_period = per
+		save_economy()
+	return shop_rot_ids
 
 var game_mode: GameMode = GameMode.VS_AI
 var player_count: int = 4
@@ -271,8 +390,14 @@ func load_economy() -> void:
 	owned_envases = cfg.get_value("economy", "owned_envases", ["refresco"])
 	envase = String(cfg.get_value("economy", "envase", "refresco"))
 	festejo = String(cfg.get_value("economy", "festejo", "aleatorio"))
+	owned_festejos = (cfg.get_value("economy", "owned_festejos", []) as Array).filter(func(x) -> bool: return SHOP_FESTEJOS.has(x))
+	if not FESTEJOS.has(festejo) or not owns_festejo(festejo):   # uno que ya no existe o que no tienes
+		festejo = "aleatorio"
 	owned_emotes = cfg.get_value("economy", "owned_emotes", [])
+	shop_rot_period = int(cfg.get_value("economy", "shop_rot_period", -1))
+	shop_rot_ids = cfg.get_value("economy", "shop_rot_ids", [])
 	owned_shot_fx = cfg.get_value("economy", "owned_shot_fx", ["resortera"])
+	owned_shot_fx = owned_shot_fx.filter(func(x) -> bool: return SHOT_FX.has(x))   # ¡ZAS! y ¡PAM! ya no existen
 	if not owned_shot_fx.has("resortera"):
 		owned_shot_fx.insert(0, "resortera")
 	shot_fx = String(cfg.get_value("economy", "shot_fx", "resortera"))
@@ -344,8 +469,11 @@ func save_economy() -> void:
 	cfg.set_value("economy", "owned_envases", owned_envases)
 	cfg.set_value("economy", "envase", envase)
 	cfg.set_value("economy", "festejo", festejo)
+	cfg.set_value("economy", "owned_festejos", owned_festejos)
 	cfg.set_value("economy", "owned_emotes", owned_emotes)
 	cfg.set_value("economy", "owned_shot_fx", owned_shot_fx)
+	cfg.set_value("economy", "shop_rot_period", shop_rot_period)
+	cfg.set_value("economy", "shop_rot_ids", shop_rot_ids)
 	cfg.set_value("economy", "shot_fx", shot_fx)
 	cfg.set_value("economy", "equipped_emotes", equipped_emotes)
 	cfg.set_value("economy", "last_gift_day", last_gift_day)
@@ -699,6 +827,10 @@ func _new_profile() -> void:
 	owned_styles = STARTER_STYLES.duplicate()
 	owned_emotes = []
 	owned_shot_fx = ["resortera"]
+	shop_rot_ids = []
+	shop_rot_period = -1
+	owned_festejos = []
+	festejo = "aleatorio"
 	shot_fx = "resortera"
 	equipped_emotes = DEFAULT_EMOTES.duplicate()
 	_fix_emotes()
@@ -971,7 +1103,8 @@ func open_bag(kind: String) -> Dictionary:
 	result["canicas"] += randi_range(int(cr[0]), int(cr[1]))
 	result["monedas"] = randi_range(int(mr[0]), int(mr[1]))
 	# Chance de skin de canica que todavía no tienes
-	var skin_chance := {"chica": 0.10, "mediana": 0.25, "familiar": 0.5}
+	# skins, efectos y festejos salen poco en bolsas (lo normal es comprarlos en la tienda)
+	var skin_chance := {"chica": 0.03, "mediana": 0.06, "familiar": 0.12}
 	var missing: Array = []
 	for sid in SHOP_STYLES.keys():
 		if not owns_style(String(sid)):
@@ -990,11 +1123,20 @@ func open_bag(kind: String) -> Dictionary:
 	for fid in SHOT_FX:
 		if not owned_shot_fx.has(fid):
 			locked_fx.append(fid)
-	var fx_chance := {"chica": 0.08, "mediana": 0.2, "familiar": 0.4}
+	var fx_chance := {"chica": 0.03, "mediana": 0.06, "familiar": 0.12}
 	if not locked_fx.is_empty() and randf() < float(fx_chance.get(kind, 0.08)):
 		var fx := String(locked_fx.pick_random())
 		owned_shot_fx.append(fx)
 		result["shot_fx"] = fx
+	var locked_fe: Array = []
+	for fe in SHOP_FESTEJOS:
+		if not owned_festejos.has(fe):
+			locked_fe.append(fe)
+	var fe_chance := {"chica": 0.03, "mediana": 0.06, "familiar": 0.12}
+	if not locked_fe.is_empty() and randf() < float(fe_chance.get(kind, 0.03)):
+		var fe := String(locked_fe.pick_random())
+		owned_festejos.append(fe)
+		result["festejo"] = fe
 	if not missing.is_empty() and randf() < float(skin_chance.get(kind, 0.1)):
 		var sk := String(missing.pick_random())
 		owned_styles.append(sk)

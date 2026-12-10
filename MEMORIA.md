@@ -2,7 +2,7 @@
 
 Nombre oficial del juego: **Super Cursed Pool** (en tienda: "Super Cursed Pool: Billiards"). El repo, la carpeta, el servidor y el paquete Android (`com.canicas.juego`) siguen con "canicas"; la moneda común del juego sigue llamándose CANICAS.
 
-Estado al 10 de diciembre de 2026 (última versión publicada: **v0.9.12**, code 40, paquete `com.devdiavlo.supercursedpool`).
+Estado al 10 de diciembre de 2026 (última versión publicada: **v0.9.13**, code 41, paquete `com.devdiavlo.supercursedpool`).
 
 ## Qué es
 Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias", con estilo cel-shading (contornos de tinta, halftone).
@@ -175,6 +175,15 @@ Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias
 - Mide fuerza y precisión: más rápido que `POCKET_FAST` (17), la canica entra solo si su línea pasa cerca del centro del hoyo (`_spit_margin`: 0.45 del hoyo a 17, 0.2 a 40 o más). Si no, le da la vuelta al labio y sigue casi por donde iba, desviada 14-38° hacia afuera, al 70 % de velocidad (antes rebotaba como espejo y parecía al azar).
 - A toda velocidad se revisa el tramo completo del paso (avanza casi un hoyo por paso).
 
+## Novedades 0.9.13 (todo al final de `BilliardMatch.gd`, sección "Novedades 0.9.13")
+- **Rayo**: máximo `RAYO_MAX = 2` usos por partida y dura 1 turno (antes 2): ya no se puede encadenar.
+- **Tazos nuevos**: Chanfle (curva arrastrando el dedo mientras rueda; en línea el invitado manda `curve` ya en coordenadas del mundo), Mira Chueca (la guía del rival miente 7–11°, el tiro sale derecho), Hoyo Tímido (el hoyo que más le sirve al rival mide la mitad en su turno), Pegamento (la 1ª canica rival que tocas se congela hasta que acabe el tiro del rival), Mesa Chueca (empuje hacia un lado 3 s), Tapete Nuevo (sin lodo/hielo/zonas en tu tiro; `Marble.mud_off`), Hoyos Locos (los hoyos se cambian de lugar en la banda cada tiro durante 4 tiros y luego regresan), Tormenta (3 corcholatas-bumper por 2 tiros).
+- **Mesas nuevas**: `mesa_l` (le falta 1 esquina cualquiera, de tamaño variable; hoyo extra en la banda de enfrente), `mesa_t` (barra en una cabecera y tronco angosto, a veces de cabeza; anchos variables), `estrella` (6 picos a los lados y en diagonal, valles arriba/abajo donde salen las blancas), `ruleta` (disco RULETA_R=4 al centro; el acomodo va en anillo alrededor; arrastra en círculo los primeros 5 s del tiro y solo entonces gira; si al pararse todo queda una canica de jugador encima, `_ruleta_check` la gira antes de cerrar el tiro: verde 1/16 = una canica del tirador directo a su botella, roja 7/16 = +20 adrenalina, negra 8/16 = la escupe a otro lado; en línea decide el host y manda "ruleta" para el giro/letrero; `force_ruleta` para pruebas), `porteria` (la banda se abre en una portería de GOAL_HW×GOAL_D en cada cabecera con el modelo 3D `assets/models/porteria.glb` encima y 3 hoyos adentro; el modelo se genera con `blender -b -P assets/models/src/porteria_gen.py`). L/T usan `_cut_rect`. `doble_piso` está fuera de la rotación (no se entendía); su código sigue ahí.
+- **Añadido modular (todas las mesas)**: las de `STRETCH_SHAPES` salen más angostas (×0.8–1) o más cortas (×0.86–1); en las de `BLOCK_SHAPES` hay `BLOCK_CHANCE`=35% de 2 o 4 paredes cuadradas adentro (`_place_mod_blocks`, simétricas al girar 180°, lejos de hoyos/acomodo/obstáculos; `_spawn_block` las pinta como pedazo de banda y les pone 4 lados para la guía). Todo con la semilla de la mesa (igual en línea). Pruebas: `force_blocks` o `-- --bloques`.
+- **Volado**: Temblor (sacudida a media tirada en 3 tiros), Viento (empuje 4 s por tiro, 3 tiros de cada uno), Mosca (esa canica no entra hasta que una tiradora le pegue).
+- **En línea**: `_is_authority()` (host) decide lo que sale al azar a media partida y lo manda: `pockets`, `glue`, `fly`/`fly_off`, `tremor`. Lo que se activa con Tazo corre en los dos con la semilla compartida.
+- **Canica Mosca**: dálmata (`look 22` en `marble_flat.gdshader`), 500 canicas en tienda.
+
 ## Música (créditos obligatorios)
 - Menú: "December Festivity", de Alex McCulloch.
 - Partida: "Busy Day At The Market". Crédito: *"This project contains music created by David McKee (ViRiX) soundcloud.com/virix"*.
@@ -206,3 +215,110 @@ Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias
 - Pagos con dinero real.
 - Canicas reactivas: skins que cambian según si vas en racha o no.
 - Explosión con imagen propia (opcional): se puede poner `assets/festejos/explosion.png`.
+
+## Balance (0.9.13)
+- **Adrenalina por tiro**: `min(choques*2 + rebotes, ADR_BUMP_CAP=10) + metidas*ADR_POCKET(22) + ADR_MULTI(10) si metes 2+`. Antes era `min(choques*4+rebotes*2, 30) + metidas*12 (+15)`: con 51 tiros IA vs IA un tiro sin meter daba 15 y uno metiendo 22, y 8/51 llegaban al tope de 30 solo chocando. Ahora: sin meter ~6, metiendo una ~24, promedio ~12-13 por tiro.
+- **Costos de cartas ajustados**: abducción 50→60, francotirador 30→35, barricada 35→40, tapete nuevo 30→20, hoyos locos 55→45, terremoto 55→45, chiras pelas 55→45, tormenta 40→35, bombocha 60→50, mesa chueca 45→40.
+
+## Eventos de mundo (0.9.13)
+- Mesa Chueca, Tapete Nuevo, Hoyos Locos y Tormenta YA NO son Tazos (`TazoDB.RETIRED`). Junto con diablito y tentáculos son
+  **eventos de mundo**: NO salen en el volado, pasan de la nada a media partida (`WORLD_EVENTS`, al final de `BilliardMatch.gd`).
+  Son RAROS (pedido del usuario): `WORLD_CHANCE` = 5 % POR PARTIDA, y esa partida tiene UNO solo, en un turno al azar entre
+  `WORLD_TURN_MIN` 3 y `WORLD_TURN_MAX` 10 (`_world_at`, se tira en `_reset_events` con su propio RandomNumberGenerator).
+  `_world_busy` y `_volado_event_ok` filtran (tapete solo con lodo/hielo/zonas, hoyos locos no en islas/portería). El diablito
+  no se anuncia; los demás sacan letrero (`WORLD_NAMES`).
+- METEORITOS: el usuario NO lo aprobó. Fuera de `WORLD_EVENTS`; el código sigue (se prueba con `--evento_mundo=meteoritos`).
+- En línea: el host decide y manda `wev` (id + `salt`); `_ev_seed` usa semilla del volado + salt. Lo físico (diablito, meteoros,
+  manotazos) lo sigue decidiendo el host y manda `diab`, `meteor`, `slap`. Pruebas: `-- --evento_mundo=id` (lo fuerza en el 2º turno).
+- El volado se quedó con sus eventos de antes y `VOLADO_EVENT_CHANCE` = 0.20.
+- Diablito: el diablero de la Central cruza a media jugada, se lleva canicas en las rejas y las avienta al otro lado. Meteoritos:
+  3 piedras en un tiro con onda leve. Tentáculos: 3 tiros, manotean a la primera canica que va al hoyo.
+- Modelos Blender en `assets/models/` (`diablero`, `meteoro`, `tentaculo` + generadores en `src/`).
+- Festejos: confeti y humo se quitaron (no le gustaron al usuario). `nuclear` usa `nuclear_top.gdshader`: hongo visto DESDE
+  ARRIBA como la cámara (onda con falda de polvo, sombrero que se enrolla, anillo de condensación). Si el cfg guarda un festejo
+  que ya no existe, `GameConfig` lo regresa a "aleatorio".
+## Shaders VFX de prueba (sin conectar al juego)
+- `assets/shaders/vfx/`: `vfx_neon_burst` (golpe neón), `vfx_rayo_neon`, `vfx_bola_pixel` (proyectil), `vfx_portal_pixel` (salida),
+  `vfx_explosion_pixel`, `vfx_formas_impacto` (cuadros/burbujas/rombos/triángulos). Comparten `vfx_common.gdshaderinc`.
+  Todos con `progress` 0..1 + colores por uniform. GIFs de muestra en `vfx_gifs/` (tiene .gdignore).
+
+## Golpe entre canicas nuevo (0.9.13)
+- Ya no hay aro ni resplandor redondo en choques canica-canica: `_hit_dust(pos, power, a, b)` -> `ImpactFX.dust_hit`.
+  Cuñas blancas con contorno que salen CONTRARIO a la canica golpeada (la que sale más rápido) + corona de polvo
+  (estilo salpicadura de agua pero de tierra) que se deshace en bolitas. Shader `vfx/vfx_golpe_polvo_3d.gdshader`
+  (billboard 3D con profundidad: las canicas quedan delante); lógica compartida en `vfx_golpe_polvo.gdshaderinc`.
+- Debajo de power 0.12 no sale nada; abajo de 0.22 solo cuñas; en montón (saque) solo UNA corona por zona cada 220 ms.
+- En línea el invitado lo hace en `_hit_fx` con `vis_vel()`. Otros usos de `spawn_impact_vfx` (Tazos, eventos) siguen con el aro.
+- Grabador de partidas a GIF: scratchpad `rec.gd` (`--fixed-fps 30`, args `fest=`/`ev=`/`from=`/`len=`/`step=`/`full`).
+
+- v2: todo se mide en radios de canica (`ball_r`, el cuadro mide `DUST_SPAN`=16 radios). `pierce`: media luna de choque y
+  cuñas que salen POR EL OTRO LADO de la canica golpeada (el golpe la traspasa). La tierra es direccional: la corona es más alta
+  y se corre hacia donde sale la golpeada, con borde en bolas (no picos), bocanadas que suben y tierra que sale hacia adelante.
+
+## Canicas animadas, KABOOM, ovni gato y estelas (0.9.13)
+- Golpe (v3, la que le gustó al usuario): la pared de tierra sale de la canica GOLPEADA y se levanta DETRÁS de ella (`kick`,
+  como polvo al agarrar vuelo); adelante, por donde sale disparada, queda libre. `_hit_dust` decide cuál es la golpeada por la
+  línea de centros (la que se aleja más), no por la más rápida (en el saque la que pega rebota). El usuario NO quiso la versión de
+  bocanadas redondas: dejar la forma de pared.
+- Skins animadas en `marble_flat.gdshader` (looks 23–28): JARABE, FRESAS CON CREMA, MANGO CON CHILE, LUMBRE (fuego que sube en
+  coordenadas del mundo, colores base→secundario), PECERA (agua a nivel del mundo, peces vistos desde arriba), FUEGO FATUO.
+  Usan el color del jugador para que se distingan los equipos. Precios en `SHOP_STYLES`.
+- KABOOM de caricatura (`vfx/vfx_kaboom*.gdshader*`): chispazo → nube de bolas con rayitas y contorno ciruela → naranja → aro de
+  humo; la nube son POCAS BOLAS GRANDES fundidas, sin contorno por dentro (`variant = 2`, la que eligió el usuario; no quiso gajos ni burbujas encimadas). La explosión del festejo al meter bola NO se toca. `ImpactFX.kaboom(pos, radio)`. `_bomb_boom()` = KABOOM +
+  onda sin aro: lo usan el Tazo Bomba de Tiempo y la bola bomba (en red el "onda" lleva `k` para que el invitado vea el KABOOM).
+  También el evento "Nadie rompe, lo hago yo". El tiro espera a que explote la Bomba de Tiempo (`moving` incluye `_bomb_timer`;
+  antes, si todo se paraba antes de 2.5 s, no explotaba).
+- Tazo Abducción usa el mismo modelo `ovni_gato.glb` (`_make_ufo`, escala 1.6, se mece).
+- Festejo "ovni" activado: modelo 3D `assets/models/ovni_gato.glb` (gato alien verde estilo caricatura, materiales unlit con sombra pintada, sale de una escotilla; generador
+  `src/ovni_gato_gen.py`, nodos `ovni_luces_a/b`, `ovni_rayo`, `ovni_haz` (escondido: el rayo lo dibuja el festejo), `ovni_gato`, `ovni_casco`, `ovni_contorno`; se mece, no gira) en un SubViewport
+  transparente dentro de `Festejos`. Si no está el glb, cae al dibujo 2D viejo.
+- Estelas de salida: `ShotTrail.gd` + `vfx/vfx_estela.gdshader` (tira plana detrás de la tiradora, 1.1 s). Efectos de disparo
+  nuevos en `GameConfig.SHOT_FX`: cometa, plasma, chispa (color del jugador), nube. Salen en bolsas como los demás. A diferencia
+  de los otros efectos de disparo, la estela también sale contra la IA (`_shot_trail_fx()`; en red: el mío o `_rival_fx`).
+
+- Estelas (ShotTrail) = CINTA por el camino real de la canica (ImmediateMesh, `_path`, top_level): al rebotar dobla en la
+  esquina, no gira toda de golpe (el usuario lo pidió). Cola máx. `MAX_LEN` 5.5 (`speed*0.28`). UV.x de lado a lado, UV.y 0 en la canica.
+- Hongo nuclear del festejo: 8.5 hoyos de ancho y 2.6 s (antes 13 y 3.2: tapaba demasiado la mesa).
+- Ovni gato (festejo y Tazo Abducción, MISMA vista): el Tazo usa `Festejos.ufo_rig(hud)` (ovni del festejo manejado desde
+  fuera: `_ufo`, `_beam`, `_a`, `_dot`); la canica se esconde y viaja como bolita 2D, igual que en el festejo. El rayo es 3D DENTRO
+  de la vista del gato (`ovni_rayo.gdshader` cono que se desvanece + `ovni_piso.gdshader` mancha de luz), así tiene su mismo ángulo;
+  `_place_beam3d` lanza el rayo de cámara al punto `_a`. Recuadro alto (`UFO_BOX` 300x560, fov ajustado para no cambiar el tamaño)
+  y el contenedor con mezcla premultiplicada (sin ella la luz se ve gris). El usuario no quiso aros ni chispitas en el rayo.
+- Estela normal (RibbonTrail) se apaga si sale una estela de salida (`mute_time` / `mute_until_slow`): nunca las dos juntas.
+- Tazo Rayo: al activarlo cae un RAYO sobre tu tiradora (`RayoFX.strike`, `vfx_rayo_cae.gdshader`: cinta curva blanca con brillo
+  cian y orillas amarillo/azul, estilo la referencia del usuario). Cuando el rival pierde el turno (`_rayo_stun(q)`) le cae otro
+  rayo y queda MAREADO: estrellitas de caricatura girando encima (`RayoFX.Dizzy`) hasta que le vuelve a tocar (`_stunned`, se
+  limpia en `_begin_turn`). En red el host manda `stun`.
+- Rayo v2: al activarlo cae el rayo a TU tiradora y queda con AURA ELÉCTRICA (`vfx_aura_electrica.gdshader` en
+  `Marble._lightning_ring`, mientras `has_lightning`). Al golpear una canica rival le cae el rayo a ESA canica (`_rayo_hit_fx`,
+  red: `rbolt`). El rival que pierde el turno solo queda con estrellitas (sin otro rayo). Rayo rápido: 0.32 s. Sin sonido
+  (el usuario busca el sfx).
+- Meter tu propia tiradora al hoyo: sin chispas (`_pocket_fx`), solo el letrero.
+- Miniaturas de canicas (Thumb3D.marble): TODAS en vivo girando (`UPDATE_WHEN_PARENT_VISIBLE`, resolución según tamaño).
+- Tarjeta de info de cada Tazo: video en ciclo del tazo en acción (`assets/tazo_clips/<id>.ogv`, Theora 240x360, grabado de una
+  partida IA vs IA con `rec.gd ev=tazo_<id>`; `DeckScreen._tazo_clip`). Si no hay video, solo el dibujo.
+- Tienda: CANICAS muestra solo 6 skins y cambian cada 3 días (`GameConfig.shop_rotation()`, guardado en economy
+  `shop_rot_period/ids`; primero las que no tienes, NUEVAS primero). Sección FESTEJOS (`SHOP_FESTEJOS`: kaboom y faahhh GRATIS,
+  nuclear 900 canicas, ovni 120 monedas; video en ciclo `assets/festejo_clips/<id>.ogv`, se pausan fuera de pantalla) y sección
+  EFECTOS (`SHOP_FX`, miniatura `Thumb3D.fx`). ¡ZAS! (carga) y ¡PAM! (comic) QUITADOS por el usuario. Festejos MIEL/LODO (salpicón)
+  se probaron y el usuario los CANCELÓ: no volver a meterlos sin que lo pida.
+- Festejos: ya no vienen por defecto (`owned_festejos`). AL AZAR elige solo entre los tuyos; sin ninguno, no hay festejo. En línea el
+  perfil manda `festejos`. Bolsas: skins/efectos/festejos con probabilidad baja (3% / 6% / 12% chica/mediana/familiar).
+- Skins nuevas (dic 2026): OJOTES (look 29, nudo de listones azules con 8 ojos que miran y parpadean, iris del color del
+  jugador) y PLANETA OJO (look 30, continentes que ruedan y pupila que siempre ve a la cámara). En tienda como NUEVAS.
+- Estelas nuevas: LAVA (4), ESTRELLA FUGAZ (5), TÓXICO (6). Todas las estelas ahora tienen CABEZA que envuelve la canica
+  (`vfx_estela_cabeza.gdshader`, `ShotTrail.make_head`, cuadro acostado encima de la canica sin prueba de profundidad).
+- Mesa Chueca (evento): la mesa se inclina DE VERDAD 8° (gira el nodo Arena sobre la orilla de abajo, con rebote al
+  chuecearse y regresa al acabar el tiro). Las canicas siguen la altura del tapete con `Arena.tilt_height` (estático
+  `tilt_normal`/`tilt_pivot`, dentro de `sample_ground_height`); se limpia en `_exit_tree`. El empuje hacia abajo sigue
+  siendo `TILT_ACCEL` (física 2D de siempre).
+- Estelas de salida: la cola SOLO cubre el camino que la canica ya recorrió (nace en el punto de tiro y crece con la
+  velocidad; ya no aparece completa de golpe). La cabeza entra en 0.12 s. Largo máx 9, dura hasta 2.6 s.
+- Bandas de flechas (ZONE_BELT): el dibujo apuntaba al revés ("<") del empuje; corregido en `floor_zone.gdshader` (">" hacia
+  +x local = dirección del empuje). La Mesa Chueca ya NO pone banda.
+- Estelas: el camino guarda un punto FIJO cada STEP (antes el punto 0 se arrastraba con la canica y la cola quedaba recta
+  cuando iba lenta). La cola dobla en rebotes y curvas igual que el camino real.
+- En línea (v0.9.13): las canicas del invitado ya no traen `axis_lock_linear_y` (no simulan; con el candado su altura se
+  quedaba en 0 y la Mesa Chueca las tapaba). Su altura = `Arena.tilt_height(xz)` absoluta, en cada foto y en cada paso de
+  la inclinación (`_on_tilt_moved`). La piñata guarda su tamaño en `_size_mult` = 1.55 (antes el invitado la regresaba a 1
+  al refrescar la canica) y en el host ahora va apoyada en el tapete (y = 1.55 R).

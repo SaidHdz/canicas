@@ -6,7 +6,12 @@ class_name ImpactFX
 ## Todo en un pool: sin crear nodos por choque.
 
 const GLOW_SHADER := preload("res://assets/shaders/impact_glow.gdshader")
+const DUST_SHADER := preload("res://assets/shaders/vfx/vfx_golpe_polvo_3d.gdshader")
+const KABOOM_SHADER := preload("res://assets/shaders/vfx/vfx_kaboom_3d.gdshader")
 const POOL := 4
+const DUST_POOL := 8
+const DUST_SECS := 0.6
+const DUST_SPAN := 16.0   # el cuadro mide 16 radios de canica (el shader mide todo en radios)
 
 var _slots: Array = []   # {sparks, glow, flash, tw}
 var _i := 0
@@ -49,6 +54,96 @@ static func _cross_mesh(w: float, h: float) -> ArrayMesh:
 func _ready() -> void:
 	for k in range(POOL):
 		_slots.append(_make_slot())
+	for k in range(DUST_POOL):
+		var mi := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(1, 1)
+		mi.mesh = q
+		var sm := ShaderMaterial.new()
+		sm.shader = DUST_SHADER
+		mi.material_override = sm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.extra_cull_margin = 4.0     # el billboard se sale de la caja del quad
+		mi.visible = false
+		add_child(mi)
+		_dust.append({"mi": mi, "tw": null})
+
+
+var _dust: Array = []
+var _di := 0
+var _recent: Array = []   # [pos, ms] de las últimas coronas
+
+
+## Golpe entre canicas: cuñas blancas que salen hacia `spray` (contrario al golpe) y una corona de
+## polvo que sube alrededor y se deshace en bolitas. Se dibuja detrás de las canicas.
+func dust_hit(pos: Vector3, power: float, spray: Vector3) -> void:
+	if _dust.is_empty():
+		return
+	var d: Dictionary = _dust[_di]
+	_di = (_di + 1) % DUST_POOL
+	power = clampf(power, 0.0, 1.0)
+	var mi: MeshInstance3D = d["mi"]
+	var sm: ShaderMaterial = mi.material_override
+	var R := Marble.MARBLE_RADIUS
+	mi.global_position = Vector3(pos.x, R * 1.1, pos.z)
+	mi.scale = Vector3.ONE * R * DUST_SPAN
+	# en un montón de choques juntos (el saque) solo sale UNA corona; las demás, nada más cuñas
+	var now := Time.get_ticks_msec()
+	var crowd := false
+	for c in _recent:
+		if now - int(c[1]) < 220 and (c[0] as Vector3).distance_to(pos) < R * 5.0:
+			crowd = true
+			break
+	var sdir := Vector2(-1, 0)
+	var cam := get_viewport().get_camera_3d()
+	if cam and spray.length() > 0.01:
+		var a := cam.unproject_position(pos)
+		var b := cam.unproject_position(pos + spray.normalized())
+		if a.distance_to(b) > 0.5:
+			sdir = (b - a).normalized()
+	sm.set_shader_parameter("dir", sdir)
+	sm.set_shader_parameter("power", power)
+	sm.set_shader_parameter("ball_r", 2.0 / DUST_SPAN)
+	sm.set_shader_parameter("seed", randf() * 40.0)
+	sm.set_shader_parameter("shards", 3.0 if power < 0.4 else (4.0 if power < 0.8 else 6.0))
+	var crown := power >= 0.22 and not crowd
+	sm.set_shader_parameter("crown", 1.0 if crown else 0.0)
+	if crown:
+		_recent.append([pos, now])
+		if _recent.size() > 8:
+			_recent.pop_front()
+	sm.set_shader_parameter("progress", 0.0)
+	mi.visible = true
+	var old: Tween = d["tw"]
+	if old and old.is_valid():
+		old.kill()
+	var tw := create_tween().set_ignore_time_scale(true)
+	tw.tween_method(func(v: float) -> void: sm.set_shader_parameter("progress", v), 0.0, 1.0, DUST_SECS * lerpf(0.75, 1.0, power))
+	tw.tween_callback(func() -> void: mi.visible = false)
+	d["tw"] = tw
+
+
+## KABOOM de caricatura (Bomba de Tiempo, la moneda que revienta el triángulo): chispazo, nube de
+## bolas con contorno, se calienta y queda un aro de humo. `radius` = radio de la nube en la mesa.
+func kaboom(pos: Vector3, radius: float, secs := 0.95) -> void:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(2.0, 2.0)
+	mi.mesh = q
+	var sm := ShaderMaterial.new()
+	sm.shader = KABOOM_SHADER
+	sm.set_shader_parameter("seed", randf() * 40.0)
+	sm.set_shader_parameter("progress", 0.0)
+	mi.material_override = sm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 8.0
+	add_child(mi)
+	# el cuadro mide 2 y la nube llega a ~0.75 de la mitad: escala para que la nube mida `radius`
+	mi.global_position = Vector3(pos.x, Marble.MARBLE_RADIUS * 2.0, pos.z)
+	mi.scale = Vector3.ONE * radius / 0.75
+	var tw := create_tween().set_ignore_time_scale(true)
+	tw.tween_method(func(v: float) -> void: sm.set_shader_parameter("progress", v), 0.0, 1.0, secs)
+	tw.tween_callback(mi.queue_free)
 
 
 func _make_slot() -> Dictionary:
@@ -120,6 +215,7 @@ func _make_slot() -> Dictionary:
 ## Dispara una vez fuera de cámara para compilar shaders al empezar (sin tirón en el 1er choque).
 func prewarm() -> void:
 	burst(Vector3(0, -50, 0), 0.3, Color.WHITE)
+	dust_hit(Vector3(0, -50, 0), 0.5, Vector3.RIGHT)
 
 
 func burst(pos: Vector3, power: float, col: Color) -> void:

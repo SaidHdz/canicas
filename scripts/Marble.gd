@@ -199,20 +199,18 @@ func _build_status_visuals() -> void:
 	sh_mat.albedo_color = Color(0.08, 0.06, 0.09, 0.40)
 	_shadow_disc.material_override = sh_mat
 	visual.add_child(_shadow_disc)
-	# Electric yellow crackling ring for Rayo
+	# Aura eléctrica del Rayo: chispazos que truenan alrededor (shader en un plano acostado)
 	_lightning_ring = MeshInstance3D.new()
 	_lightning_ring.name = "LightningRing"
-	var l_torus := TorusMesh.new()
-	l_torus.inner_radius = 0.78
-	l_torus.outer_radius = 0.90
-	l_torus.rings = 24
-	l_torus.ring_segments = 6
-	_lightning_ring.mesh = l_torus
+	var l_plane := PlaneMesh.new()
+	l_plane.size = Vector2(3.6, 3.6)
+	_lightning_ring.mesh = l_plane
 	_lightning_ring.position.y = -0.30
 	_lightning_ring.visible = false
-	var l_mat := StandardMaterial3D.new()
-	l_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	l_mat.albedo_color = Color(1.0, 0.92, 0.14)
+	_lightning_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var l_mat := ShaderMaterial.new()
+	l_mat.shader = preload("res://assets/shaders/vfx/vfx_aura_electrica.gdshader")
+	l_mat.set_shader_parameter("seed", randf() * 20.0)
 	_lightning_ring.material_override = l_mat
 	visual.add_child(_lightning_ring)
 
@@ -269,6 +267,8 @@ var net_mirror: bool = false
 var net_vel := Vector3.ZERO
 ## Tiro del invitado en línea mientras llega al host: la canica se echa para atrás (resortera).
 var windup_offset := Vector3.ZERO
+## Tazo Tapete Nuevo: sin lodo durante el tiro.
+static var mud_off := false
 
 
 ## Velocidad para lo visual (rodar, flamas): la real, o la que manda el host en modo espejo.
@@ -359,7 +359,8 @@ func is_tazo_usable(tazo_id: String) -> bool:
 			return not puas_active and not is_matona
 		"trueque":
 			return not trueque_armed
-		"barricada", "terremoto", "portalito", "traicionero", "pinball", "hidra", "bomba", "cambiazo", "pintura", "abduccion", "relevo", "dados", "petardo", "hoyo_portatil", "humo", "chiras_pelas", "francotirador", "botellazo":
+		"barricada", "terremoto", "portalito", "traicionero", "pinball", "hidra", "bomba", "cambiazo", "pintura", "abduccion", "relevo", "dados", "petardo", "hoyo_portatil", "humo", "chiras_pelas", "francotirador", "botellazo", \
+				"chanfle", "mira_chueca", "hoyo_timido", "pegamento":
 			return true
 	return false
 
@@ -433,7 +434,7 @@ func grant_bombocha() -> void:
 
 func grant_lightning() -> void:
 	has_lightning = true
-	lightning_turns_left = 2
+	lightning_turns_left = 1   # un solo tiro (antes 2: un Rayo le quitaba 2 turnos al rival)
 	if is_inside_tree():
 		_update_visual_state(false)
 
@@ -787,7 +788,7 @@ func _physics_process(delta: float) -> void:
 
 		# Extra heavy braking when rolling through the Mud patch!
 		var decel := ROLLING_DECEL
-		if xz.distance_to(mud_center) < mud_radius:
+		if xz.distance_to(mud_center) < mud_radius and not mud_off:
 			decel += MUD_EXTRA_DECEL
 
 		var speed := linear_velocity.length()
