@@ -1,6 +1,8 @@
-# Canicas — memoria del proyecto
+# Super Cursed Pool (antes "Canicas") — memoria del proyecto
 
-Estado al 9 de diciembre de 2026 (última versión publicada: **v0.9.6**, code 34).
+Nombre oficial del juego: **Super Cursed Pool** (en tienda: "Super Cursed Pool: Billiards"). El repo, la carpeta, el servidor y el paquete Android (`com.canicas.juego`) siguen con "canicas"; la moneda común del juego sigue llamándose CANICAS.
+
+Estado al 9 de diciembre de 2026 (última versión publicada: **v0.9.10**, code 38, paquete `com.devdiavlo.supercursedpool`).
 
 ## Qué es
 Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias", con estilo cel-shading (contornos de tinta, halftone).
@@ -94,6 +96,21 @@ Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias
   - una idea por semana (festejo, sonido, skin o evento; 120 letras; nombre para créditos);
   - las ideas llegan al panel `https://canicas.ravynstudio.mx/panel/`, donde se publican al tablero de la semana o se descartan;
   - un voto por semana en el tablero; votar da 50 canicas + 1 moneda (`Api.VOTE_*`).
+- **Cambios al esquema:** van en `server/migraciones/NN_*.psql` (se pueden repetir). `instalar.sh` las aplica en orden en cada actualización y `00_init.sh` en una base nueva.
+- **Nombre único:** el nombre del perfil se registra en el servidor (`api.nombre`, sin importar mayúsculas). El perfil dice si quedó registrado o si ya lo tiene otro. `Api.sync_name()` al abrir el menú y al cambiarlo.
+- **Regalos:** en el panel, pestaña 🎁 Regalos: buscas al jugador por nombre y le mandas monedas/canicas con un mensaje. El juego los cobra al abrir el menú (`Api.check_gifts()`), sale "¡TE LLEGÓ UN REGALO!" y recuerda los ids cobrados (`GameConfig.gifts_claimed`) para no cobrar dos veces.
+
+## Anuncios (`scripts/ads/`, autoload `Ads`) — APAGADOS hasta pegar los IDs
+- Para activarlos: pasos al inicio de `scripts/ads/AdIds.gd` (IDs de AdMob, `[admob]` en project.godot, activar plugins AdMob y GodotGooglePlayBilling, producto `sin_anuncios` en Play Console, exportar con el preset "Google Play").
+- Intersticial cada 4-5 partidas, solo al volver al menú u OTRA PARTIDA vs IA; nunca antes de una revancha en línea; las primeras 3 del día limpias; primera semana: uno por sesión.
+- Recompensados: x2 canicas al terminar, -30 min a la bolsa (3 por bolsa), +1 moneda en la tienda (2 al día). Ver uno por gusto "mueve" el intersticial.
+- Sin anuncios (compra): quita el intersticial y los premios salen sin ver nada. Se ofrece una vez al día a quien ya vio 3 intersticiales.
+- En PC: `-- --anuncios` simula los anuncios con una pantalla de prueba.
+
+## Teléfono: regresar y rendimiento
+- `BackNav` (autoload): el botón/gesto de regresar ya no cierra el juego (`quit_on_go_back=false`). Cierra la ventana de arriba (grupo `menu_modal`; meta `on_back` o `_close()`), en partida abre/cierra la pausa, en Tienda/Mazo regresa a Inicio y en Inicio manda el juego al fondo. Esc hace lo mismo en PC.
+- 60 FPS fijos (`run/max_fps=60`) para no gastar batería en teléfonos de 90/120 Hz.
+- `EffectWarmup`: al empezar la partida dibuja todos los efectos una vez en una pantallita escondida, para que el teléfono compile sus shaders antes del primer choque (antes daba tirón).
 
 ## Jugar en red local (`scripts/net/Lan.gd`, `scripts/menu/LanLobby.gd`)
 - Botón **VS AMIGO** en Inicio (solo con BILLAR 1V1). El modo de un solo teléfono ahora se llama "MISMO CEL".

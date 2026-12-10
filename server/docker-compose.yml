@@ -56,6 +56,7 @@ services:
       - n8n_default
 
   # panel del megáfono en /panel (pide la clave del panel; las funciones la revisan en la base)
+  # y el aviso de privacidad público en /privacidad (lo pide Google Play)
   web:
     image: nginx:1.27-alpine
     container_name: canicas_web
@@ -65,7 +66,7 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=n8n_default
-      - traefik.http.routers.canicas-web.rule=Host(`${API_HOST}`) && PathPrefix(`/panel`)
+      - traefik.http.routers.canicas-web.rule=Host(`${API_HOST}`) && (PathPrefix(`/panel`) || PathPrefix(`/privacidad`))
       - traefik.http.routers.canicas-web.tls=true
       - traefik.http.routers.canicas-web.entrypoints=web,websecure
       - traefik.http.routers.canicas-web.tls.certresolver=mytlschallenge

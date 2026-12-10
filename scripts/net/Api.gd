@@ -14,8 +14,18 @@ const VOTE_CANICAS := 50
 const VOTE_MONEDAS := 1
 const CATEGORIES := ["festejo", "sonido", "skin", "evento"]
 
+signal name_status_changed(status: String)
+signal gifts_arrived(gifts: Array)
+
 var uid := ""
 var _token := ""
+# Nombre único: el que el servidor ya confirmó para este teléfono y cómo va el último intento
+# ("ok", "ocupado", "invalido", "sin_conexion" o "" si no hay nombre)
+var _synced_name := ""
+var name_status := ""
+var _syncing_name := false
+var _gifts_t := -1000.0
+var _checking_gifts := false
 # llamadas esperando a que termine el registro
 var _waiting: Array[Callable] = []
 var _registering := false
@@ -27,10 +37,68 @@ func _ready() -> void:
 	if cfg.load(SAVE) == OK:
 		uid = String(cfg.get_value("sesion", "uid", ""))
 		_token = String(cfg.get_value("sesion", "token", ""))
+		_synced_name = String(cfg.get_value("sesion", "nombre", ""))
 
 
 func has_session() -> bool:
 	return uid != "" and _token != ""
+
+
+# --- Nombre único (así te encuentran para mandarte regalos)
+
+## Registra en el servidor el nombre que tienes en el juego si todavía no está confirmado.
+func sync_name(cb := Callable()) -> void:
+	var n := GameConfig.user_name.strip_edges()
+	if n == "":
+		_set_name_status("", cb)
+		return
+	if n == _synced_name and has_session():
+		_set_name_status("ok", cb)
+		return
+	if _syncing_name:
+		return
+	_syncing_name = true
+	_authed("nombre", {"nombre": n}, func(d: Dictionary) -> void:
+		_syncing_name = false
+		if bool(d.get("ok", false)):
+			_synced_name = String(d.get("nombre", n))
+			_save_session()
+			# si mientras tanto lo cambió, toca otra vuelta
+			if GameConfig.user_name.strip_edges() != _synced_name:
+				sync_name(cb)
+				return
+			_set_name_status("ok", cb)
+		else:
+			_set_name_status(String(d.get("error", "sin_conexion")), cb))
+
+
+func _set_name_status(st: String, cb: Callable) -> void:
+	name_status = st
+	name_status_changed.emit(st)
+	if cb.is_valid():
+		cb.call(st)
+
+
+# --- Regalos (los manda el admin desde el panel; llegan al abrir el juego)
+
+func check_gifts() -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if _checking_gifts or now - _gifts_t < 20.0:
+		return
+	_gifts_t = now
+	_checking_gifts = true
+	_authed("regalos", {}, func(d: Dictionary) -> void:
+		_checking_gifts = false
+		var list: Array = d.get("regalos", []) if d.get("regalos") is Array else []
+		if list.is_empty():
+			return
+		var fresh := GameConfig.claim_gifts(list)   # suma y guarda; ignora los que ya cobró
+		var ids: Array = []
+		for g in list:
+			ids.append(int(g.get("id", 0)))
+		_authed("regalos_ok", {"ids": ids}, func(_r: Dictionary) -> void: pass)
+		if not fresh.is_empty():
+			gifts_arrived.emit(fresh))
 
 
 # --- Megáfono
@@ -80,20 +148,26 @@ func _with_session(cb: Callable) -> void:
 	if _registering:
 		return
 	_registering = true
-	_post("registrar", {"nombre": GameConfig.display_name()}, func(d: Dictionary) -> void:
+	_post("registrar", {}, func(d: Dictionary) -> void:
 		_registering = false
 		var ok := d.has("uid") and d.has("token")
 		if ok:
 			uid = String(d["uid"])
 			_token = String(d["token"])
-			var cfg := ConfigFile.new()
-			cfg.set_value("sesion", "uid", uid)
-			cfg.set_value("sesion", "token", _token)
-			cfg.save(SAVE)
+			_synced_name = ""   # cuenta nueva: el nombre se vuelve a pedir
+			_save_session()
 		var w := _waiting.duplicate()
 		_waiting.clear()
 		for c: Callable in w:
 			c.call(ok))
+
+
+func _save_session() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("sesion", "uid", uid)
+	cfg.set_value("sesion", "token", _token)
+	cfg.set_value("sesion", "nombre", _synced_name)
+	cfg.save(SAVE)
 
 
 func _post(fn: String, body: Dictionary, cb: Callable) -> void:

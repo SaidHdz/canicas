@@ -53,6 +53,36 @@ func _ready() -> void:
 	_announce_unlocks.call_deferred()
 	# saliste de una partida en red y tu amigo aún te espera: NO / ENTRAR
 	(func() -> void: ReturnPrompt.open_if_needed(_ui)).call_deferred()
+	# nombre único y regalos del servidor (si no hay internet no pasa nada)
+	Api.gifts_arrived.connect(_show_gifts)
+	Api.sync_name()
+	Api.check_gifts()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		if is_inside_tree():
+			Api.check_gifts()
+
+
+## Llegó un regalo del servidor (ya se sumó y guardó): se avisa con el panel de novedades.
+func _show_gifts(gifts: Array) -> void:
+	var mon := 0
+	var can := 0
+	var msg := ""
+	for g in gifts:
+		mon += int(g.get("monedas", 0))
+		can += int(g.get("canicas", 0))
+		var m := String(g.get("mensaje", "")).strip_edges()
+		if m != "":
+			msg = m
+	var items: Array = []
+	if mon > 0:
+		items.append(["+%d MONEDAS" % mon, msg if msg != "" else "Ya están en tu cartera.", UiKit.YELLOW, UiKit.icon("monedas_pila")])
+	if can > 0:
+		items.append(["+%d CANICAS" % can, msg if msg != "" and mon == 0 else "Ya están en tu bolsa.", UiKit.CREAM, UiKit.icon("canica")])
+	if not items.is_empty() and _ui and _ui.is_inside_tree():
+		await NewsPanel.show_items(_ui, "¡TE LLEGÓ UN REGALO!", items)
 
 
 ## Si ganaste fotos de perfil jugando, te avisa con el panel de novedades.

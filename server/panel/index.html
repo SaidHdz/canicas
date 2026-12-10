@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Megáfono · Canicas</title>
+<title>Panel · Super Cursed Pool</title>
 <style>
 	:root { --bg: #1d1428; --card: #2a1f3a; --line: #44365a; --txt: #f4eefc; --dim: #b4a7c8;
 		--ok: #3fcf8e; --mal: #ef5a6f; --acento: #ffc93c; }
 	* { box-sizing: border-box; }
+	[hidden] { display: none !important; }
 	body { margin: 0; font: 16px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--txt); }
 	header { position: sticky; top: 0; background: var(--bg); padding: 14px 16px 10px; border-bottom: 1px solid var(--line); z-index: 2; }
 	h1 { margin: 0 0 4px; font-size: 20px; }
@@ -34,19 +35,32 @@
 	.votos small { display: block; font-size: 11px; color: var(--dim); font-weight: 600; }
 	.barra { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 10px 16px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 	.vacio { text-align: center; color: var(--dim); margin: 40px 0; }
+	.buscar { display: flex; gap: 8px; margin: 12px 0; }
+	.buscar input, .regalo input { flex: 1; min-width: 0; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--txt); font-size: 16px; }
+	.jug { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 10px 0; }
+	.jug .fila { display: flex; gap: 10px; align-items: center; }
+	.jug b { font-size: 18px; }
+	.jug .sinnombre { color: var(--dim); font-style: italic; }
+	.regalo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+	.regalo label { font-size: 13px; color: var(--dim); display: flex; flex-direction: column; gap: 4px; }
+	.regalo .todo { grid-column: 1 / -1; }
+	h2 { font-size: 16px; margin: 24px 0 6px; color: var(--acento); }
+	.hist { font-size: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); display: flex; gap: 8px; }
+	.hist .estado { margin-left: auto; font-weight: 700; flex: none; }
 	#aviso { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); background: var(--acento); color: #2a1d00; padding: 10px 16px; border-radius: 10px; font-weight: 700; display: none; z-index: 5; }
 </style>
 </head>
 <body>
 <div id="aviso"></div>
 <header>
-	<h1>📣 Megáfono</h1>
+	<h1>📣 Panel · Super Cursed Pool</h1>
 	<div class="dim" id="resumen">Ideas que mandan los jugadores de Canicas</div>
 	<div class="tabs" id="tabs" hidden>
 		<button data-f="nueva" class="on">Nuevas</button>
 		<button data-f="publicada">En tablero</button>
 		<button data-f="descartada">Descartadas</button>
 		<button data-f="todas">Todas</button>
+		<button data-f="regalos">🎁 Regalos</button>
 	</div>
 </header>
 <main id="main">
@@ -84,7 +98,8 @@ async function cargar() {
 }
 
 function pintar() {
-	$("#tabs").hidden = false; $("#barra").hidden = false;
+	$("#tabs").hidden = false; $("#barra").hidden = filtro === "regalos";
+	if (filtro === "regalos") return pintarRegalos();
 	const n = (e) => datos.ideas.filter((i) => i.estado === e).length;
 	$("#resumen").textContent = `${datos.jugadores} jugadores · ${n("nueva")} nuevas · tablero actual: ${datos.tablero_semana || "ninguno"} · semana ${datos.semana}`;
 	const lista = datos.ideas.filter((i) => filtro === "todas" || i.estado === filtro);
@@ -117,6 +132,68 @@ document.querySelectorAll(".barra button").forEach((b) => b.addEventListener("cl
 	const r = await rpc("panel_marcar", { clave, ids: [...sel], estado });
 	if (r.ok) { aviso(`Listo: ${r.cambiadas} idea(s)`); cargar(); } else aviso("Error: " + r.error);
 }));
+// ---------- regalos: busca al jugador por su nombre del juego y mándale monedas o canicas
+let buscado = "";
+async function pintarRegalos() {
+	$("#main").innerHTML = `
+		<form class="buscar" id="fbuscar">
+			<input id="qbuscar" placeholder="Nombre en el juego (vacío = los últimos que entraron)" value="${esc(buscado)}" autocapitalize="characters">
+			<button class="pub">Buscar</button>
+		</form>
+		<div id="jugadores"><p class="vacio">Buscando…</p></div>
+		<h2>Últimos regalos</h2>
+		<div id="historial"></div>`;
+	$("#fbuscar").addEventListener("submit", (e) => { e.preventDefault(); buscado = $("#qbuscar").value.trim(); buscarJugadores(); });
+	buscarJugadores(); historial();
+}
+async function buscarJugadores() {
+	try {
+		const d = await rpc("panel_jugadores", { clave, buscar: buscado });
+		if (d.error) return aviso("Clave incorrecta");
+		if (!d.jugadores.length) { $("#jugadores").innerHTML = '<p class="vacio">Nadie con ese nombre.</p>'; return; }
+		$("#jugadores").innerHTML = d.jugadores.map((j) => `
+			<div class="jug" data-uid="${j.uid}">
+				<div class="fila">
+					<div>${j.nombre ? `<b>${esc(j.nombre)}</b>` : '<span class="sinnombre">sin nombre</span>'}
+						<div class="dim">entró ${new Date(j.visto).toLocaleString("es-MX")} · id ${j.uid.slice(0, 8)}${j.pendientes ? ` · ${j.pendientes} regalo(s) sin abrir` : ""}</div></div>
+				</div>
+				<form class="regalo">
+					<label>Monedas<input type="number" name="monedas" min="0" max="100000" value="0" inputmode="numeric"></label>
+					<label>Canicas<input type="number" name="canicas" min="0" max="1000000" value="0" inputmode="numeric"></label>
+					<label class="todo">Mensaje (lo ve en el juego, opcional)<input name="mensaje" maxlength="80" placeholder="¡Gracias por jugar!"></label>
+					<button class="pub todo">🎁 Mandar regalo</button>
+				</form>
+			</div>`).join("");
+		document.querySelectorAll(".jug form").forEach((f) => f.addEventListener("submit", async (e) => {
+			e.preventDefault();
+			const uid = f.closest(".jug").dataset.uid;
+			const nombre = f.closest(".jug").querySelector("b")?.textContent || "este jugador";
+			const monedas = Math.max(0, parseInt(f.monedas.value) || 0), canicas = Math.max(0, parseInt(f.canicas.value) || 0);
+			if (!monedas && !canicas) return aviso("Pon monedas o canicas");
+			if (!confirm(`¿Mandar ${monedas} monedas y ${canicas} canicas a ${nombre}?`)) return;
+			const btn = f.querySelector("button"); btn.disabled = true;
+			try {
+				const r = await rpc("panel_regalar", { clave, uid, monedas, canicas, mensaje: f.mensaje.value.trim() });
+				if (r.ok) { aviso("¡Regalo enviado! Le llega al abrir el juego"); buscarJugadores(); historial(); }
+				else aviso("Error: " + r.error);
+			} catch (err) { aviso("No se pudo conectar"); }
+			btn.disabled = false;
+		}));
+	} catch (e) { aviso("No se pudo conectar"); }
+}
+async function historial() {
+	try {
+		const d = await rpc("panel_regalos", { clave });
+		if (d.error) return;
+		$("#historial").innerHTML = d.regalos.length ? d.regalos.map((r) => `
+			<div class="hist">
+				<div><b>${esc(r.nombre || "sin nombre")}</b> · ${r.monedas} monedas · ${r.canicas} canicas${r.mensaje ? ` · “${esc(r.mensaje)}”` : ""}
+					<div class="dim">${new Date(r.creado).toLocaleString("es-MX")}</div></div>
+				<span class="estado" style="color:${r.cobrado ? "var(--ok)" : "var(--acento)"}">${r.cobrado ? "Cobrado" : "Pendiente"}</span>
+			</div>`).join("") : '<p class="dim">Todavía no mandas regalos.</p>';
+	} catch (e) {}
+}
+
 if (clave) cargar();
 </script>
 </body>

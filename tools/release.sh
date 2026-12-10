@@ -22,9 +22,9 @@ sed -i "s/^version\/name=.*/version\/name=\"$name\"/" "$CFG"
 
 rm -rf _tmp_test
 mkdir -p build
-godot.cmd --headless --path . --export-debug "Android" build/canicas.apk >/dev/null 2>&1 || true
-[ -s build/canicas.apk ] || { echo "No se generó la APK"; exit 1; }
-cp build/canicas.apk "build/canicas-v$name.apk"
+godot.cmd --headless --path . --export-debug "Android" build/super_cursed_pool.apk >/dev/null 2>&1 || true
+[ -s build/super_cursed_pool.apk ] || { echo "No se generó la APK"; exit 1; }
+cp build/super_cursed_pool.apk "build/super_cursed_pool-v$name.apk"
 
 git add -A
 git commit -q -m "Versión $name
@@ -33,5 +33,5 @@ $NOTES
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" || true
 git push -q origin main
-gh release create "v$name" "build/canicas-v$name.apk" --title "Canicas $name" --notes "$NOTES" --latest
+gh release create "v$name" "build/super_cursed_pool-v$name.apk" --title "Super Cursed Pool $name" --notes "$NOTES" --latest
 echo "Publicado v$name (code $code)"

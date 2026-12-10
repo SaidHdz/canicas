@@ -5,8 +5,9 @@ class_name NetBilliardMatch
 ## El HOST manda en todo: arma la mesa, simula la física y decide reglas y azar. El INVITADO ve un
 ## espejo: sus canicas no simulan física (Marble.net_mirror); el host le manda fotos de dónde va
 ## cada una 30 veces por segundo y los momentos clave (tiro, hoyo, turno, fin), con su hora. El
-## invitado va un poco atrás del host (Lan.render_delay(): 110 ms en Wi-Fi, 200 en línea) para que
-## se vea fluido, y aplica cada momento cuando su reloj llega a esa hora.
+## invitado va un poco atrás del host para que se vea fluido (_render_delay: arranca en
+## Lan.render_delay() y se ajusta solo a lo que tiembla la conexión), y aplica cada momento cuando su
+## reloj llega a esa hora.
 ##
 ## En los dos teléfonos el lugar 0 es "yo" y el 1 es el amigo. Los mensajes del host traen los
 ## lugares con su numeración y el invitado los voltea (1 - p). El invitado gira la cámara 180°
@@ -25,7 +26,9 @@ class_name NetBilliardMatch
 ## mesa; lo que cambia cada turno (manecilla, hornillas) va en el paquete del turno, y lo que pasa a
 ## media tirada (piedras que se rompen, canicas en llamas, especiales) como momentos.
 
-const SNAP_EVERY := 2              # cuadros de física entre fotos (60 / 2 = 30 por segundo)
+const SNAP_EVERY := 2              # cuadros de física entre fotos quietas (60 / 2 = 30 por segundo)
+# mientras ruedan las canicas va una foto por cuadro (60 por segundo): el invitado puede dibujar
+# más al día y su tiro se ve salir antes
 const AIM_EVERY := 0.07
 const READY_EVERY := 1.0
 const HOST_GRACE := 0.6            # el host le da tiempo extra al reloj del amigo (más lo que tarda la red)
@@ -41,6 +44,10 @@ var _next_nid := 2
 var _snaps: Array = []         # invitado: [[ms, PackedFloat32Array], ...]
 var _events: Array = []        # invitado: momentos por aplicar, en orden de hora
 var _offset := -INF            # invitado: hora del host menos hora local (la más alta vista)
+var _render_delay := -1.0      # invitado: cuánto va atrás lo que dibuja (ms); se ajusta solo
+var _jit := 25.0               # invitado: cuánto llegan tarde las fotos (ms, sube rápido y baja lento)
+const DELAY_MIN := 38.0        # una foto cada 17 ms (rodando) + margen
+const DELAY_MAX := 220.0
 var _snap_frame := 0
 var _hits: Array = []          # host: choques desde la última foto
 var _applying := false         # invitado: aplicando algo que mandó el host
@@ -71,7 +78,7 @@ func _ready() -> void:
 	if not _host:
 		camera_rig.yaw_degrees = 180.0
 		camera_rig.reset_hybrid_state()
-	modal_restart_button.pressed.disconnect(start_round)
+	modal_restart_button.pressed.disconnect(_on_play_again)   # en línea es revancha (sin anuncio)
 	modal_restart_button.pressed.connect(_on_rematch)
 	pause_restart_button.visible = false
 
@@ -352,8 +359,7 @@ func _physics_process(delta: float) -> void:
 		if not _sent_moving:
 			_sent_moving = true
 			Lan.send({"t": "moving", "ms": _now()})
-		if _snap_frame % SNAP_EVERY == 0:
-			_send_snap()
+		_send_snap()
 	else:
 		_sent_moving = false
 	if not _dice_nodes.is_empty() and _snap_frame % SNAP_EVERY == 0:
@@ -376,6 +382,7 @@ func _process(delta: float) -> void:
 		_place_emote_btn.call_deferred()   # la tarjeta de perfil ya existe
 	if not _host:
 		_guest_tick()
+		_apply_creep()   # después de las fotos: lo que vaya más adelante
 		_follow_specials()   # las etiquetas de las especiales siguen a su canica
 	_tick_aim_send(delta)
 
@@ -482,8 +489,74 @@ func _launch(vel: Vector3) -> void:
 		return   # el host lo rechazaría y me quedaría esperando
 	# tiro mío: lo veo salir ya y le pido al host que lo haga de verdad
 	_own_shot = true
+	_start_creep(vel)
 	super._launch(vel)
 	Lan.send({"t": "shot", "v": [vel.x, vel.z]})
+
+
+# ---------------------------------------------------------------- arranque inmediato del invitado
+# Mientras el tiro va al host y regresa (~150 ms por internet), la tiradora del invitado avanza un
+# poquito en la dirección del tiro; cuando llegan las fotos del host se usa lo que vaya más adelante,
+# así no hay brinco hacia atrás y el tiro se siente al instante.
+
+const CREEP_MAX := 0.45
+const CREEP_TIME := 0.14
+const CREEP_LIFE := 0.8
+var _creep := {}
+var _snap_rx := 0   # fotos recibidas (para saber si el host sí hizo mi tiro)
+
+
+func _start_creep(vel: Vector3) -> void:
+	_creep = {}
+	if Lan.is_host() or vel.length_squared() < 0.01:
+		return
+	var s := shooters[current]
+	var dir := Vector3(vel.x, 0.0, vel.z).normalized()
+	var p0 := s.global_position
+	# no avanzar hasta encimarse en otra canica
+	var free := CREEP_MAX * clampf(vel.length() / (max_pull * force_multiplier), 0.45, 1.0)
+	var two_r := Marble.MARBLE_RADIUS * 2.0
+	for m in _table_marbles():
+		if m == s:
+			continue
+		var rel := m.global_position - p0
+		rel.y = 0.0
+		var along := rel.dot(dir)
+		if along <= 0.0:
+			continue
+		var perp2 := rel.length_squared() - along * along
+		if perp2 < two_r * two_r:
+			free = minf(free, along - sqrt(two_r * two_r - perp2) - 0.04)
+	if free <= 0.02:
+		return
+	_creep = {"m": s, "dir": dir, "p0": p0, "d": free, "t": Time.get_ticks_msec(), "n": _snap_rx}
+
+
+func _apply_creep() -> void:
+	if _creep.is_empty():
+		return
+	var s: Marble = _creep["m"]
+	var age := float(Time.get_ticks_msec() - int(_creep["t"])) / 1000.0
+	if not is_instance_valid(s) or age > CREEP_LIFE:
+		# el host no hizo el tiro (no llegó ninguna foto): la regreso a donde estaba
+		if is_instance_valid(s) and _snap_rx == int(_creep["n"]):
+			var back: Vector3 = _creep["p0"]
+			s.global_position = Vector3(back.x, s.global_position.y, back.z)
+		_creep = {}
+		return
+	var dir: Vector3 = _creep["dir"]
+	var p0: Vector3 = _creep["p0"]
+	var rel := s.global_position - p0
+	rel.y = 0.0
+	var along := rel.dot(dir)
+	# si la de verdad ya se desvió (chocó) o ya pasó el avance, manda la del host
+	if (rel - dir * along).length() > 0.08 or along >= float(_creep["d"]):
+		_creep = {}
+		return
+	var k := clampf(age / CREEP_TIME, 0.0, 1.0)
+	var want := float(_creep["d"]) * (1.0 - (1.0 - k) * (1.0 - k))
+	if want > along:
+		s.global_position = Vector3(p0.x + dir.x * want, s.global_position.y, p0.z + dir.z * want)
 
 
 func _pocket(m: Marble, pk: Vector2) -> void:
@@ -633,6 +706,8 @@ func _finish(winner: int) -> void:
 	var reward := GameConfig.match_canicas(place)
 	GameConfig.add_won_marbles(reward)
 	var rows: Array = [["canica", "+%d" % reward, "CANICAS · TIENES %d" % GameConfig.marbles_bank, UiKit.CREAM]]
+	_double_amt = reward
+	Ads.match_ended()
 	if Lan.quick:
 		rows.append(["trofeo", "EN LÍNEA", "PRONTO CONTARÁ PARA TU ARENA", UiKit.GREY])
 	else:
@@ -835,6 +910,8 @@ func _guest_msg(t: String, msg: Dictionary) -> void:
 		"dice":
 			_dice_frames.append([float(msg.get("ms", 0)), msg.get("d", PackedFloat32Array())])
 		"snap":
+			_track_jitter(float(msg.get("ms", 0)))
+			_snap_rx += 1
 			_snaps.append([float(msg.get("ms", 0)), msg.get("d", PackedFloat32Array()), msg.get("ck", null)])
 			var h: Array = msg.get("h", [])
 			if not h.is_empty():
@@ -861,7 +938,13 @@ func _guest_tick() -> void:
 			m.freeze = true
 	if _offset == -INF:
 		return
-	var rt := _now() + _offset - Lan.render_delay()
+	if _render_delay < 0.0:
+		_render_delay = Lan.render_delay()
+	# el atraso se acerca a lo que pide la conexión sin brincos (máx. 40 ms por segundo)
+	var want := clampf(28.0 + _jit * 1.4, DELAY_MIN, DELAY_MAX)
+	var dt := get_process_delta_time() * 1000.0
+	_render_delay = move_toward(_render_delay, want, dt * 0.04)
+	var rt := _now() + _offset - _render_delay
 	_tick_dice_frames(rt)
 	while not _events.is_empty() and float(_events[0].get("ms", 0)) <= rt:
 		_apply(_events.pop_front())
@@ -878,6 +961,16 @@ func _guest_tick() -> void:
 			_clock_hand.rotation.y = lerp_angle(float(a[2]), float(b[2]), k)
 	elif float(a[0]) <= rt:
 		_apply_snap(a[1], a[1], 0.0)
+
+
+## Qué tan tarde llegó esta foto comparada con la que llegó más rápido: si la red tiembla se dibuja
+## más atrás (para no trabarse), y si está estable se dibuja casi al día (el tiro del invitado
+## se ve salir antes).
+func _track_jitter(ms: float) -> void:
+	if _offset == -INF:
+		return
+	var late := maxf(0.0, _now() + _offset - ms)
+	_jit = lerpf(_jit, late, 0.5 if late > _jit else 0.012)
 
 
 func _apply_snap(da: PackedFloat32Array, db: PackedFloat32Array, k: float) -> void:

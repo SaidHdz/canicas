@@ -664,6 +664,7 @@ func _open_full() -> void:
 	_close_popup()
 	var root := Control.new()
 	root.add_to_group("menu_modal")
+	root.set_meta("on_back", _close_full)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	var bg := ColorRect.new()
@@ -742,6 +743,7 @@ func _show_popup(card: Button, opts: Array) -> void:
 	_close_popup()
 	var catcher := Control.new()
 	catcher.add_to_group("menu_modal")
+	catcher.set_meta("on_back", _close_popup)
 	catcher.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	catcher.mouse_filter = Control.MOUSE_FILTER_STOP
 	catcher.gui_input.connect(func(e: InputEvent) -> void:

@@ -57,6 +57,7 @@ var _was_paused := false
 
 
 func _ready() -> void:
+	add_to_group("menu_modal")   # el botón de regresar del teléfono = ¡VA!
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP

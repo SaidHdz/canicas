@@ -1,0 +1,154 @@
+-- Nombre único por jugador y buzón de regalos (monedas/canicas que manda el admin desde el panel).
+-- Se puede correr las veces que sea: instalar.sh la aplica en cada actualización.
+
+-- ---------- nombre único ----------
+-- Sin nombre = null (los que se registraron como "Jugador"/"TÚ"). Se compara sin importar mayúsculas.
+alter table canicas.jugadores alter column nombre drop not null;
+alter table canicas.jugadores alter column nombre drop default;
+update canicas.jugadores set nombre = null
+where nombre is not null and upper(btrim(nombre)) in ('', 'JUGADOR', 'TÚ', 'TU');
+-- si ya había repetidos, nadie se queda con el nombre: el primero que lo vuelva a pedir lo gana
+update canicas.jugadores j set nombre = null
+where nombre is not null and (select count(*) from canicas.jugadores k
+	where upper(btrim(k.nombre)) = upper(btrim(j.nombre))) > 1;
+create unique index if not exists jugadores_nombre_unico on canicas.jugadores (upper(btrim(nombre)))
+	where nombre is not null;
+
+-- el registro ya no pone nombre: el juego lo pide después con api.nombre
+create or replace function api.registrar(nombre text default null) returns json
+language plpgsql security definer set search_path = canicas, public as $$
+declare
+	v_token text := encode(gen_random_bytes(24), 'hex');
+	v_uid uuid;
+begin
+	insert into canicas.jugadores (token_hash, nombre)
+	values (encode(digest(v_token, 'sha256'), 'hex'), null)
+	returning uid into v_uid;
+	return json_build_object('uid', v_uid, 'token', v_token);
+end $$;
+
+-- Pide un nombre: {ok, nombre} · {ok:false, error: sesion | invalido | ocupado}
+create or replace function api.nombre(uid uuid, token text, nombre text) returns json
+language plpgsql security definer set search_path = canicas, public as $$
+declare
+	v_uid uuid := uid;
+	v_n text := upper(btrim(coalesce(nombre, '')));
+begin
+	if not canicas.revisar(v_uid, token) then
+		return json_build_object('ok', false, 'error', 'sesion');
+	end if;
+	if char_length(v_n) < 2 or char_length(v_n) > 12 or v_n in ('JUGADOR', 'TÚ', 'TU', 'LA IA') then
+		return json_build_object('ok', false, 'error', 'invalido');
+	end if;
+	if exists (select 1 from canicas.jugadores j where upper(btrim(j.nombre)) = v_n and j.uid <> v_uid) then
+		return json_build_object('ok', false, 'error', 'ocupado');
+	end if;
+	begin
+		update canicas.jugadores j set nombre = v_n where j.uid = v_uid;
+	exception when unique_violation then
+		return json_build_object('ok', false, 'error', 'ocupado');
+	end;
+	return json_build_object('ok', true, 'nombre', v_n);
+end $$;
+
+-- ---------- regalos ----------
+create table if not exists canicas.regalos (
+	id bigint generated always as identity primary key,
+	uid uuid not null references canicas.jugadores (uid) on delete cascade,
+	monedas int not null default 0 check (monedas between 0 and 100000),
+	canicas int not null default 0 check (canicas between 0 and 1000000),
+	mensaje text not null default '' check (char_length(mensaje) <= 80),
+	creado timestamptz not null default now(),
+	cobrado timestamptz
+);
+create index if not exists regalos_pendientes on canicas.regalos (uid) where cobrado is null;
+
+-- Regalos que el jugador aún no cobra
+create or replace function api.regalos(uid uuid, token text) returns json
+language plpgsql security definer set search_path = canicas, public as $$
+declare v_uid uuid := uid;
+begin
+	if not canicas.revisar(v_uid, token) then
+		return json_build_object('error', 'sesion');
+	end if;
+	return json_build_object('regalos', coalesce((
+		select json_agg(json_build_object('id', r.id, 'monedas', r.monedas, 'canicas', r.canicas,
+			'mensaje', r.mensaje) order by r.id)
+		from canicas.regalos r where r.uid = v_uid and r.cobrado is null), '[]'::json));
+end $$;
+
+-- El juego ya los sumó y guardó: se marcan como cobrados (el juego también recuerda los ids,
+-- así que si esta llamada se pierde no se cobran dos veces)
+create or replace function api.regalos_ok(uid uuid, token text, ids bigint[]) returns json
+language plpgsql security definer set search_path = canicas, public as $$
+declare v_uid uuid := uid; n int;
+begin
+	if not canicas.revisar(v_uid, token) then
+		return json_build_object('ok', false, 'error', 'sesion');
+	end if;
+	update canicas.regalos r set cobrado = now()
+	where r.uid = v_uid and r.id = any(ids) and r.cobrado is null;
+	get diagnostics n = row_count;
+	return json_build_object('ok', true, 'cobrados', n);
+end $$;
+
+-- ---------- panel ----------
+-- Busca jugadores por nombre (vacío = los últimos que entraron)
+create or replace function api.panel_jugadores(clave text, buscar text default '') returns json
+language plpgsql security definer set search_path = canicas, public as $$
+declare v_b text := upper(btrim(coalesce(buscar, '')));
+begin
+	if not canicas.es_admin(clave) then
+		return json_build_object('error', 'clave');
+	end if;
+	return json_build_object('jugadores', coalesce((
+		select json_agg(t) from (
+			select j.uid, j.nombre, j.creado, j.visto,
+				(select count(*) from canicas.regalos r where r.uid = j.uid and r.cobrado is null)::int as pendientes
+			from canicas.jugadores j
+			where v_b = '' or upper(j.nombre) like '%' || v_b || '%'
+			order by (upper(j.nombre) = v_b) desc nulls last, j.visto desc
+			limit 30) t), '[]'::json));
+end $$;
+
+create or replace function api.panel_regalar(clave text, uid uuid, monedas int default 0,
+	canicas int default 0, mensaje text default '') returns json
+language plpgsql security definer set search_path = canicas, public as $$
+declare v_id bigint;
+begin
+	if not canicas.es_admin(clave) then
+		return json_build_object('ok', false, 'error', 'clave');
+	end if;
+	if coalesce(monedas, 0) < 0 or coalesce(canicas, 0) < 0 or coalesce(monedas, 0) + coalesce(canicas, 0) = 0
+		or monedas > 100000 or canicas > 1000000 then
+		return json_build_object('ok', false, 'error', 'cantidad');
+	end if;
+	if not exists (select 1 from canicas.jugadores j where j.uid = panel_regalar.uid) then
+		return json_build_object('ok', false, 'error', 'jugador');
+	end if;
+	insert into canicas.regalos (uid, monedas, canicas, mensaje)
+	values (panel_regalar.uid, coalesce(monedas, 0), coalesce(canicas, 0), left(btrim(coalesce(mensaje, '')), 80))
+	returning id into v_id;
+	return json_build_object('ok', true, 'id', v_id);
+end $$;
+
+-- Los últimos regalos mandados y si ya se cobraron
+create or replace function api.panel_regalos(clave text) returns json
+language plpgsql security definer set search_path = canicas, public as $$
+begin
+	if not canicas.es_admin(clave) then
+		return json_build_object('error', 'clave');
+	end if;
+	return json_build_object('regalos', coalesce((
+		select json_agg(t) from (
+			select r.id, r.monedas, r.canicas, r.mensaje, r.creado, r.cobrado, j.nombre
+			from canicas.regalos r join canicas.jugadores j on j.uid = r.uid
+			order by r.id desc limit 50) t), '[]'::json));
+end $$;
+
+-- Solo las funciones de api se pueden llamar desde afuera
+revoke all on all functions in schema canicas from public;
+revoke all on all functions in schema api from public;
+grant execute on all functions in schema api to anon;
+
+notify pgrst, 'reload schema';

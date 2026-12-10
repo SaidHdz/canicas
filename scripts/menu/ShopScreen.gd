@@ -28,6 +28,8 @@ func _ready() -> void:
 	GameConfig.styles_changed.connect(_rebuild)
 	GameConfig.marbles_bank_changed.connect(_on_money_changed)
 	GameConfig.monedas_changed.connect(_on_money_changed)
+	Ads.no_ads_changed.connect(_rebuild)
+	Ads.price_changed.connect(func(_p: String) -> void: _rebuild())
 	_rebuild()
 
 
@@ -52,6 +54,11 @@ func _rebuild() -> void:
 	# Regalo diario: carta destacada
 	_list.add_child(_banner("REGALO DEL DÍA", "UNO CADA DÍA", SEC_GIFT))
 	_list.add_child(_featured_gift())
+	# Anuncios (solo con anuncios activos): monedas por anuncio y Sin anuncios
+	if Ads.rewarded_on():
+		_list.add_child(_ad_coins_card())
+	if Ads.can_buy_no_ads() or GameConfig.no_ads:
+		_list.add_child(_no_ads_card())
 
 	# Bolsas de Botana
 	_list.add_child(_banner("BOLSAS DE BOTANA", "SE ABREN AL COMPRARLAS", SEC_BAGS))
@@ -213,6 +220,82 @@ func _featured_gift() -> Control:
 			UiKit.toast(_overlay_parent(), "+%d CANICAS  +%d MONEDAS" % [GameConfig.DAILY_GIFT, GameConfig.DAILY_GIFT_MONEDAS])
 		else:
 			UiKit.toast(_overlay_parent(), "VUELVE MAÑANA POR OTRO REGALO"))
+	return b
+
+
+## Monedas por ver un anuncio: COIN_ADS_PER_DAY al día.
+func _ad_coins_card() -> Control:
+	var left := Ads.coin_ads_left()
+	var b := _bare_button(Vector2(0, 130))
+	var face := TileFace.new()
+	face.col = SEC_COINS if left > 0 else UiKit.PANEL_SOLID
+	face.window_top = 12.0
+	face.window_bottom = 12.0
+	face.glow_center = Vector2(0.13, 0.5)
+	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.add_child(face)
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 26; h.offset_right = -26; h.offset_top = 14; h.offset_bottom = -18
+	h.add_theme_constant_override("separation", 16)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	h.add_child(_icon("moneda", 90))
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	v.add_child(UiKit.label("+%d MONEDA" % Ads.COINS_PER_AD, 26, Color.WHITE, 8))
+	v.add_child(UiKit.label(("TE QUEDAN %d HOY" % left) if left > 0 else "VUELVE MAÑANA", 18, UiKit.CREAM, 5))
+	var pill := _price_pill(("GRATIS" if GameConfig.no_ads else "VER ANUNCIO") if left > 0 else "MAÑANA", "", UiKit.PURPLE if left > 0 else UiKit.GREY)
+	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pill.custom_minimum_size = Vector2(170, 58)
+	h.add_child(pill)
+	b.pressed.connect(func() -> void:
+		if Ads.coin_ads_left() <= 0:
+			UiKit.toast(_overlay_parent(), "VUELVE MAÑANA POR MÁS")
+			return
+		Ads.watch_for_coins(func() -> void:
+			UiKit.toast(_overlay_parent(), "+%d MONEDA" % Ads.COINS_PER_AD)
+			_rebuild(),
+			func() -> void: UiKit.toast(_overlay_parent(), "NO HAY ANUNCIO AHORITA, INTENTA EN UN RATO")))
+	return b
+
+
+## Compra Sin anuncios (Google Play). Si ya la tiene, solo lo dice.
+func _no_ads_card() -> Control:
+	var have := GameConfig.no_ads
+	var b := _bare_button(Vector2(0, 130))
+	var face := TileFace.new()
+	face.col = UiKit.GREEN if not have else UiKit.PANEL_SOLID
+	face.window_top = 12.0
+	face.window_bottom = 12.0
+	face.glow_center = Vector2(0.13, 0.5)
+	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.add_child(face)
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 26; h.offset_right = -26; h.offset_top = 14; h.offset_bottom = -18
+	h.add_theme_constant_override("separation", 16)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	v.add_child(UiKit.label("SIN ANUNCIOS", 28, Color.WHITE, 8))
+	var sub := UiKit.label("YA NO VES ANUNCIOS. ¡GRACIAS!" if have else "Y LOS PREMIOS DE ANUNCIO TE SALEN GRATIS", 17, UiKit.CREAM, 5)
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(sub)
+	var pill := _price_pill("TIENES" if have else Ads.price_text(), "", UiKit.GREY if have else UiKit.GREEN)
+	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pill.custom_minimum_size = Vector2(150, 58)
+	h.add_child(pill)
+	b.pressed.connect(func() -> void:
+		if not GameConfig.no_ads:
+			Ads.buy_no_ads())
 	return b
 
 

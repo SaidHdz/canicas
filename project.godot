@@ -8,11 +8,19 @@
 
 config_version=5
 
+[admob]
+
+general/android/enabled=false
+
 [application]
 
-config/name="canicas"
+config/name="Super Cursed Pool"
 run/main_scene="res://scenes/menu/Splash.tscn"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/canicas"
+config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "GL Compatibility")
+run/max_fps=60
 boot_splash/bg_color=Color(0.1, 0.07, 0.09, 1)
 boot_splash/image="res://assets/ui/splash/boot_splash.png"
 config/icon="res://assets/ui/icons/app_icon.png"
@@ -23,6 +31,8 @@ GameConfig="*res://scripts/GameConfig.gd"
 MusicPlayer="*res://scripts/MusicPlayer.gd"
 Api="*res://scripts/net/Api.gd"
 Lan="*res://scripts/net/Lan.gd"
+Ads="*res://scripts/ads/Ads.gd"
+BackNav="*res://scripts/BackNav.gd"
 
 [display]
 
@@ -36,8 +46,8 @@ window/handheld/orientation=1
 
 [input_devices]
 
-pointing/emulate_touch_from_mouse=true
 buffering/agile_event_flushing=true
+pointing/emulate_touch_from_mouse=true
 buffering/android/use_accumulated_input=false
 
 [physics]

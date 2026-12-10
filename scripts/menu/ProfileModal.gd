@@ -8,6 +8,7 @@ var _slots: Array[Button] = []
 var _grid: GridContainer
 var _pics := {}
 var _name_edit: LineEdit
+var _name_note: Label
 
 
 static func open(parent: Control) -> ProfileModal:
@@ -17,6 +18,7 @@ static func open(parent: Control) -> ProfileModal:
 
 
 func _ready() -> void:
+	add_to_group("menu_modal")   # el botón de regresar del teléfono lo cierra
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
@@ -65,6 +67,13 @@ func _ready() -> void:
 		_name_edit.release_focus()
 		UiKit.toast(self, "¡NOMBRE GUARDADO!"))
 	name_row.add_child(ok)
+	# nombre único en el servidor: así te encuentran (y te pueden mandar regalos)
+	_name_note = UiKit.label("", 18, UiKit.CREAM, 5)
+	_name_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_name_note)
+	_show_name_status(Api.name_status)
+	Api.name_status_changed.connect(_show_name_status)
+	Api.sync_name()
 	v.add_child(UiKit.label("%d PTS  ·  %d GANADAS  ·  %d JUGADAS" % [GameConfig.arena_points, int(GameConfig.stats.get("wins", 0)), int(GameConfig.stats.get("games", 0))], 20, Color.WHITE, 6))
 
 	v.add_child(UiKit.label("TU FOTO", 28, UiKit.YELLOW, 8))
@@ -163,6 +172,34 @@ func _refresh_pics() -> void:
 func _save_name() -> void:
 	if _name_edit and _name_edit.text.strip_edges().to_upper() != GameConfig.user_name:
 		GameConfig.set_user_name(_name_edit.text)
+		_show_name_status("revisando")
+	Api.sync_name()
+
+
+func _show_name_status(st: String) -> void:
+	if not is_instance_valid(_name_note):
+		return
+	var txt := ""
+	var col := UiKit.CREAM
+	if GameConfig.user_name.strip_edges() == "":
+		txt = "PONTE UN NOMBRE: ASÍ TE ENCUENTRAN TUS AMIGOS"
+	else:
+		match st:
+			"ok":
+				txt = "NOMBRE REGISTRADO: NADIE MÁS PUEDE USARLO"
+				col = UiKit.GREEN.lightened(0.4)
+			"ocupado":
+				txt = "ESE NOMBRE YA LO TIENE OTRO JUGADOR: ELIGE OTRO"
+				col = UiKit.CORAL.lightened(0.25)
+			"invalido":
+				txt = "EL NOMBRE NECESITA AL MENOS 2 LETRAS"
+				col = UiKit.CORAL.lightened(0.25)
+			"sin_conexion":
+				txt = "SIN INTERNET: TU NOMBRE SE REGISTRA AL CONECTARTE"
+			_:
+				txt = "REVISANDO TU NOMBRE..."
+	_name_note.text = txt
+	_name_note.add_theme_color_override("font_color", col)
 
 
 func _refresh_festejos(row: Container) -> void:

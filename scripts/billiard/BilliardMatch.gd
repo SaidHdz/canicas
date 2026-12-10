@@ -103,7 +103,7 @@ func _ready() -> void:
 	game_over_modal.visibility_changed.connect(func() -> void:
 		if game_over_modal.visible:
 			_modals_on_top())
-	modal_restart_button.pressed.connect(start_round)
+	modal_restart_button.pressed.connect(_on_play_again)
 	modal_menu_button.pressed.connect(_on_menu_pressed)
 	resume_button.pressed.connect(_on_resume_pressed)
 	pause_restart_button.pressed.connect(start_round)
@@ -124,6 +124,10 @@ func _ready() -> void:
 	_clock_label.size = Vector2(120, 60)
 	_clock_label.visible = false
 	hud.add_child(_clock_label)
+	# efectos listos desde antes del primer tiro (en el teléfono, lo primero que se dibuja compila
+	# su shader y da un tirón): los choques se arman ya y todo se dibuja una vez escondido
+	_ensure_impact_fx()
+	EffectWarmup.run(self)
 	start_round()
 
 
@@ -1446,6 +1450,8 @@ func _finish(winner: int) -> void:
 	var reward := GameConfig.match_canicas(place)
 	GameConfig.add_won_marbles(reward)
 	rows.append(["canica", "+%d" % reward, "CANICAS · TIENES %d" % GameConfig.marbles_bank, UiKit.CREAM])
+	_double_amt = reward
+	Ads.match_ended()
 	var human := shooters[0]
 	var coins := int(round(float(GameConfig.MATCH_MONEDAS_WIN if place == 1 else GameConfig.MATCH_MONEDAS_LOSS) * human.coin_luck_mult))
 	GameConfig.add_monedas(coins)
@@ -1476,6 +1482,9 @@ func _finish(winner: int) -> void:
 
 var _result_box: VBoxContainer = null
 var _result_won := true   # para el jugo de la pantalla final (ResultFx)
+var _double_amt := 0      # canicas que se pueden duplicar viendo un anuncio (0 = ya no)
+var _canica_amt: Label = null
+var _canica_det: Label = null
 
 
 ## Frasecita debajo del resultado según cómo quedó.
@@ -1497,6 +1506,8 @@ func _result_quip() -> String:
 func _build_result(rows: Array) -> void:
 	if _result_box and is_instance_valid(_result_box):
 		_result_box.free()
+	_canica_amt = null
+	_canica_det = null
 	var vb := winner_label.get_parent() as VBoxContainer
 	vb.add_theme_constant_override("separation", 14)
 	var title := vb.get_node_or_null("TitleLabel") as Label
@@ -1550,6 +1561,8 @@ func _build_result(rows: Array) -> void:
 			ic.custom_minimum_size = Vector2(48, 48)
 			row.add_child(ic)
 		var amt := UiKit.label(String(r[1]), 38, r[3], 8)
+		if String(r[0]) == "canica" and _canica_amt == null:
+			_canica_amt = amt
 		if String(r[1]).begins_with("+") and String(r[1]).substr(1).is_valid_int():
 			amt.set_meta("count", int(String(r[1]).substr(1)))
 		amt.custom_minimum_size.x = 100
@@ -1560,7 +1573,56 @@ func _build_result(rows: Array) -> void:
 		det.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		det.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(det)
+		if amt == _canica_amt:
+			_canica_det = det
 		list.add_child(row)
+	_add_ad_buttons()
+
+
+## Debajo de las recompensas: x2 canicas viendo un anuncio y, una vez al día a quien ya vio varios,
+## la oferta de Sin anuncios. Sin anuncios activos (AdIds.ACTIVOS) no sale nada.
+func _add_ad_buttons() -> void:
+	if _double_amt > 0 and _canica_amt and Ads.rewarded_on():
+		var label := "x2 CANICAS (GRATIS)" if GameConfig.no_ads else "VER ANUNCIO: x2 CANICAS"
+		var x2 := UiKit.button(label, UiKit.PURPLE, 26, 76)
+		x2.name = "X2"
+		x2.pressed.connect(func() -> void:
+			UiKit.press_pop(x2)
+			Ads.show_rewarded("x2_canicas", func() -> void: _apply_double(x2), func() -> void:
+				UiKit.toast(game_over_modal, "NO HAY ANUNCIO AHORITA, INTENTA EN UN RATO")))
+		_result_box.add_child(x2)
+	if Ads.should_nudge():
+		Ads.mark_nudged()
+		var na := UiKit.button("QUITAR ANUNCIOS  %s" % Ads.price_text(), UiKit.GREEN, 22, 64)
+		na.name = "SinAnuncios"
+		na.pressed.connect(func() -> void:
+			Ads.buy_no_ads()
+			if GameConfig.no_ads:
+				na.text = "¡LISTO! YA NO VERÁS ANUNCIOS"
+				na.disabled = true)
+		_result_box.add_child(na)
+
+
+func _apply_double(btn: Button) -> void:
+	if _double_amt <= 0:
+		return
+	var extra := _double_amt
+	_double_amt = 0
+	GameConfig.add_won_marbles(extra)
+	if is_instance_valid(_canica_amt):
+		_canica_amt.set_meta("count", extra * 2)
+		_canica_amt.text = "+%d" % (extra * 2)
+		_canica_amt.pivot_offset = _canica_amt.size * 0.5
+		var tw := _canica_amt.create_tween()
+		tw.tween_property(_canica_amt, "scale", Vector2.ONE * 1.5, 0.12)
+		tw.tween_property(_canica_amt, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+	if is_instance_valid(_canica_det):
+		_canica_det.text = "CANICAS x2 · TIENES %d" % GameConfig.marbles_bank
+	if is_instance_valid(btn):
+		btn.text = "¡DUPLICADAS!"
+		btn.disabled = true
+		UiKit.style_button(btn, UiKit.GREY)
+	juice.haptic(20)
 
 
 ## Entrada escalonada: resultado, marcador y cada recompensa aparecen uno tras otro.
@@ -1588,6 +1650,8 @@ func _pop_result() -> void:
 			for c in r.get_children():
 				if c.has_meta("count"):
 					counters.append([c, d_for_rows(items.size())])
+		for extra in _result_box.get_children().slice(4):
+			items.append(extra)   # botones de anuncio
 	var d := 0.0
 	for it in items:
 		var c := it as Control
@@ -1625,7 +1689,7 @@ func _count_up(l: Label, delay: float) -> void:
 	tw.tween_interval(delay + 0.5)
 	var dur := clampf(0.04 * float(steps), 0.25, 0.7)
 	tw.tween_method(func(k: float) -> void:
-		var v := int(round(k * target))
+		var v := int(round(k * int(l.get_meta("count", target))))   # si se duplica a medio conteo, sigue al nuevo
 		if l.text != "+%d" % v:
 			l.text = "+%d" % v, 0.0, 1.0, dur)
 	tw.tween_property(l, "scale", Vector2.ONE * 1.3, 0.07)
@@ -1706,7 +1770,20 @@ func _on_resume_pressed() -> void:
 	get_tree().paused = false
 
 
+## OTRA PARTIDA (contra la IA): si toca anuncio, sale antes de la siguiente.
+func _on_play_again() -> void:
+	Ads.before_leave(start_round)
+
+
 func _on_menu_pressed() -> void:
+	# el anuncio que sale solo, nunca a media partida: solo si ya terminó
+	if state == State.GAME_OVER:
+		Ads.before_leave(_go_menu)
+	else:
+		_go_menu()
+
+
+func _go_menu() -> void:
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	juice.reset_state()

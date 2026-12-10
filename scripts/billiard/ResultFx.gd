@@ -70,7 +70,7 @@ func _win(modal: Control, panel: Control, title: Label, juice: Node, cam: Node) 
 	title.pivot_offset = title.size * 0.5
 	title.scale = Vector2.ONE * 3.2
 	title.rotation = deg_to_rad(-14.0)
-	var tt := title.create_tween().set_ignore_time_scale(true)
+	var tt := create_tween().set_ignore_time_scale(true)
 	tt.tween_interval(0.42)
 	tt.tween_property(title, "scale", Vector2.ONE * 0.92, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tt.parallel().tween_property(title, "rotation", deg_to_rad(-4.0), 0.16)
@@ -84,7 +84,7 @@ func _win(modal: Control, panel: Control, title: Label, juice: Node, cam: Node) 
 	tt.tween_property(title, "scale", Vector2.ONE * 1.08, 0.1)
 	tt.tween_property(title, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	# después sigue latiendo suavecito
-	var beat := title.create_tween().set_loops().set_ignore_time_scale(true)
+	var beat := create_tween().set_loops().set_ignore_time_scale(true)
 	beat.tween_interval(1.4)
 	beat.tween_property(title, "scale", Vector2.ONE * 1.07, 0.12).set_trans(Tween.TRANS_SINE)
 	beat.tween_property(title, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_SINE)
@@ -131,7 +131,7 @@ func _lose(modal: Control, panel: Control, title: Label, juice: Node, cam: Node)
 	var base_y := title.position.y
 	title.position.y = base_y - 420.0
 	title.rotation = deg_to_rad(0.0)
-	var tt := title.create_tween().set_ignore_time_scale(true)
+	var tt := create_tween().set_ignore_time_scale(true)
 	tt.tween_interval(0.4)
 	tt.tween_property(title, "position:y", base_y, 0.55).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	tt.tween_callback(func() -> void:
@@ -142,7 +142,7 @@ func _lose(modal: Control, panel: Control, title: Label, juice: Node, cam: Node)
 	tt.tween_method(func(k: float) -> void:
 		title.rotation = deg_to_rad(6.0 + 10.0 * sin(k * 9.0) * exp(-k * 2.2)), 0.0, 2.2, 2.2)
 	# el panel también "se desinfla" un poquito
-	var tp := panel.create_tween().set_ignore_time_scale(true)
+	var tp := create_tween().set_ignore_time_scale(true)
 	tp.tween_interval(1.0)
 	tp.tween_property(panel, "scale", Vector2(1.0, 0.97), 0.25).set_trans(Tween.TRANS_SINE)
 	tp.tween_property(panel, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_SINE)
@@ -152,7 +152,7 @@ func _lose(modal: Control, panel: Control, title: Label, juice: Node, cam: Node)
 
 func _shake(c: Control, amount: float) -> void:
 	var base := c.position
-	var tw := c.create_tween().set_ignore_time_scale(true)
+	var tw := create_tween().set_ignore_time_scale(true)
 	for i in 7:
 		var k := 1.0 - float(i) / 7.0
 		tw.tween_property(c, "position", base + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * amount * k, 0.035)

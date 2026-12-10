@@ -33,6 +33,7 @@ static func open(parent: Control) -> SettingsModal:
 
 
 func _ready() -> void:
+	add_to_group("menu_modal")   # el botón de regresar del teléfono lo cierra
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
@@ -103,6 +104,11 @@ func _ready() -> void:
 	var cred := UiKit.button("CRÉDITOS", UiKit.PURPLE, 26, 72)
 	cred.pressed.connect(func() -> void: _show_credits())
 	v.add_child(cred)
+	# Google pide que el jugador pueda cambiar su permiso de anuncios cuando quiera
+	if Ads.privacy_on():
+		var priv := UiKit.button("PRIVACIDAD DE ANUNCIOS", UiKit.BLUE, 22, 68)
+		priv.pressed.connect(Ads.show_privacy_options)
+		v.add_child(priv)
 	var quit := UiKit.button("SALIR", UiKit.CORAL, 30, 80)
 	quit.pressed.connect(func() -> void:
 		queue_free()

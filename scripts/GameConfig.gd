@@ -200,6 +200,9 @@ var open_casual_map: bool = false
 var players: Array[Dictionary] = []
 var marbles_bank: int = 150
 var monedas: int = 60
+var gifts_claimed: Array = []   # ids de regalos del servidor ya sumados
+var no_ads := false             # compró Sin anuncios (ver scripts/ads/Ads.gd)
+var ads: Dictionary = {}        # contadores de anuncios del día (los maneja Ads)
 var collection: Dictionary = {}   # tazo_id -> {"material": String, "stats": Array}
 var bags: Array = []              # [{"kind": String, "ready_at": int, "q": int}]  ready_at: 0 = aún no corre; q = hora en que entró a la fila
 var bag_chain_end := 0            # cuándo terminó (o termina) la última bolsa que corrió: la siguiente de la fila arranca ahí
@@ -252,6 +255,9 @@ func load_economy() -> void:
 	_fix_emotes()
 	last_gift_day = String(cfg.get_value("economy", "last_gift_day", ""))
 	arena_points = maxi(0, int(cfg.get_value("economy", "arena_points", 0)))
+	gifts_claimed = cfg.get_value("economy", "gifts_claimed", [])
+	no_ads = bool(cfg.get_value("economy", "no_ads", false))
+	ads = cfg.get_value("economy", "ads", {})
 	if collection.is_empty():
 		_grant_starters()
 
@@ -303,6 +309,9 @@ func save_economy() -> void:
 	cfg.set_value("economy", "equipped_emotes", equipped_emotes)
 	cfg.set_value("economy", "last_gift_day", last_gift_day)
 	cfg.set_value("economy", "arena_points", arena_points)
+	cfg.set_value("economy", "gifts_claimed", gifts_claimed)
+	cfg.set_value("economy", "no_ads", no_ads)
+	cfg.set_value("economy", "ads", ads)
 	cfg.set_value("settings", "game_mode", int(game_mode))
 	cfg.set_value("settings", "player_count", player_count)
 	cfg.set_value("settings", "match_type", match_type)
@@ -725,6 +734,29 @@ func spend(currency: String, amount: int) -> bool:
 	return true
 
 
+## Regalos del servidor: suma los que aún no cobró este teléfono y los recuerda (si se pierde la
+## confirmación con el servidor no se cobran dos veces). Regresa los que sí eran nuevos.
+func claim_gifts(list: Array) -> Array:
+	var fresh: Array = []
+	for g in list:
+		if not g is Dictionary:
+			continue
+		var id := int(g.get("id", 0))
+		if id <= 0 or gifts_claimed.has(id):
+			continue
+		gifts_claimed.append(id)
+		fresh.append(g)
+		monedas = maxi(0, monedas + clampi(int(g.get("monedas", 0)), 0, 100000))
+		marbles_bank = maxi(0, marbles_bank + clampi(int(g.get("canicas", 0)), 0, 1000000))
+	while gifts_claimed.size() > 200:
+		gifts_claimed.pop_front()
+	if not fresh.is_empty():
+		save_economy()
+		monedas_changed.emit(monedas)
+		marbles_bank_changed.emit(marbles_bank)
+	return fresh
+
+
 func add_monedas(amount: int) -> void:
 	if amount == 0:
 		return
@@ -805,6 +837,31 @@ func is_any_bag_unlocking() -> bool:
 func bag_speedup_cost(i: int) -> int:
 	var secs := bag_remaining(i) if bag_state(i) == "abriendo" else int(BAG_KINDS[bags[i]["kind"]]["secs"])
 	return maxi(1, int(ceil(float(secs) / 600.0)))
+
+
+## Anuncios que le quedan a esta bolsa para quitarle tiempo (Ads.BAG_ADS_PER_BAG por bolsa).
+func bag_ads_left(i: int) -> int:
+	if i < 0 or i >= bags.size():
+		return 0
+	return maxi(0, 3 - int(bags[i].get("ads", 0)))
+
+
+## Le quita `secs` a la bolsa que se está abriendo (premio de un anuncio). La fila de atrás se recorre.
+func bag_skip(i: int, secs: int) -> void:
+	if bag_state(i) != "abriendo":
+		return
+	var t := now()
+	var at := int(bags[i]["ready_at"])
+	bags[i]["ads"] = int(bags[i].get("ads", 0)) + 1
+	if at - secs <= t:
+		bags[i]["ready_at"] = 1
+		bag_chain_end = t
+	else:
+		bags[i]["ready_at"] = at - secs
+		bag_chain_end = maxi(t, bag_chain_end - secs)
+	_tick_bags()
+	save_economy()
+	bags_changed.emit()
 
 
 func speed_up_bag(i: int) -> bool:

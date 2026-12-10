@@ -8,6 +8,7 @@ signal open_now
 var slot := 0
 var _time_l: Label
 var _buy: Button
+var _ad: Button
 var _note: Label
 var _panel: PanelContainer
 var _tick := 0.0
@@ -71,6 +72,11 @@ func _ready() -> void:
 	_buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_buy.pressed.connect(_on_buy)
 	row.add_child(_buy)
+	# ver anuncio: le quita 30 min (hasta 3 por bolsa); solo con anuncios activos
+	if Ads.rewarded_on():
+		_ad = UiKit.button("", UiKit.PURPLE, 24, 76)
+		_ad.pressed.connect(_on_ad)
+		v.add_child(_ad)
 	_note = UiKit.label("", 20, UiKit.CORAL, 6)
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(_note)
@@ -95,6 +101,13 @@ func _refresh() -> void:
 	if slot >= GameConfig.bags.size():
 		_close()
 		return
+	if _ad:
+		var left := GameConfig.bag_ads_left(slot)
+		var opening := GameConfig.bag_state(slot) == "abriendo"
+		_ad.visible = opening
+		_ad.disabled = left <= 0
+		_ad.text = ("-30 MIN GRATIS (%d)" if GameConfig.no_ads else "VER ANUNCIO: -30 MIN (%d)") % left if left > 0 else "YA NO HAY MÁS ANUNCIOS PARA ESTA"
+		UiKit.style_button(_ad, UiKit.PURPLE if left > 0 else UiKit.GREY)
 	if GameConfig.bag_state(slot) == "lista":
 		_time_l.text = "¡LISTA!"
 		_buy.text = "¡ABRIR!"
@@ -116,6 +129,20 @@ func _on_buy() -> void:
 		queue_free()
 		return
 	UiKit.toast(self, "TE FALTAN %d MONEDAS" % (GameConfig.bag_speedup_cost(slot) - GameConfig.monedas))
+
+
+func _on_ad() -> void:
+	if GameConfig.bag_ads_left(slot) <= 0:
+		return
+	var i := slot
+	Ads.show_rewarded("bolsa", func() -> void:
+		GameConfig.bag_skip(i, Ads.BAG_AD_SECS)
+		if is_instance_valid(self):
+			UiKit.toast(self, "¡-30 MINUTOS!")
+			_refresh(),
+		func() -> void:
+			if is_instance_valid(self):
+				UiKit.toast(self, "NO HAY ANUNCIO AHORITA, INTENTA EN UN RATO"))
 
 
 func _close() -> void:
