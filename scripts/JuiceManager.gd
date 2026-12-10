@@ -589,6 +589,10 @@ func spawn_dust_puff(pos: Vector3, kick_dir: Vector3 = Vector3.ZERO, strength: f
 	d.initial_velocity_min = 2.2 * s
 	d.initial_velocity_max = 4.6 * s
 	d.amount = 3 if s < 0.6 else 4
+	# bolitas de polvo más grandes cuanto más fuerte el golpe
+	var k := lerpf(0.6, 1.35, (s - 0.3) / 0.7)
+	d.scale_amount_min = 0.75 * k
+	d.scale_amount_max = 1.35 * k
 	d.restart()
 
 

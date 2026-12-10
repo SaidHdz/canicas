@@ -2,7 +2,7 @@
 
 Nombre oficial del juego: **Super Cursed Pool** (en tienda: "Super Cursed Pool: Billiards"). El repo, la carpeta, el servidor y el paquete Android (`com.canicas.juego`) siguen con "canicas"; la moneda común del juego sigue llamándose CANICAS.
 
-Estado al 10 de diciembre de 2026 (última versión publicada: **v0.9.13**, code 41, paquete `com.devdiavlo.supercursedpool`).
+Estado al 10 de diciembre de 2026 (última versión publicada: **v0.9.14**, code 42, paquete `com.devdiavlo.supercursedpool`).
 
 ## Qué es
 Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias", con estilo cel-shading (contornos de tinta, halftone).
@@ -322,3 +322,26 @@ Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias
   quedaba en 0 y la Mesa Chueca las tapaba). Su altura = `Arena.tilt_height(xz)` absoluta, en cada foto y en cada paso de
   la inclinación (`_on_tilt_moved`). La piñata guarda su tamaño en `_size_mult` = 1.55 (antes el invitado la regresaba a 1
   al refrescar la canica) y en el host ahora va apoyada en el tapete (y = 1.55 R).
+
+## Ideas de mesas (pendientes; los modelos 3D los hace un amigo del usuario)
+- **Sartén:** el mapa es una sartén.
+  - Un hoyo que cambia de lugar cada 2 tiros, con aviso antes de moverse.
+  - Huevos estrellados: zonas esponjosas que rebotan blandito y frenan, como slime; 1 o 2 a la vez.
+  - Pedazos de verdura sueltos que estorban.
+  - Eventos raros: pasa una cuchara que barre una franja (como el golpe del tentáculo) y a veces se saltea la sartén y todo sale volando y cae en otro lado (con anuncio, como el diablito).
+  - La otra sesión hizo modelos de sartén, mano, cuchara y flama, y se borraron porque no convencieron.
+- **Escritorio:**
+  - Latas de bebida energética con diseño propio (que no parezcan Monster ni otra marca) tapan 2 hoyos al inicio.
+  - Hay que pegarles de 2 a 3 veces (según la fuerza) para liberar el hoyo; se abollan con cada golpe y salpican al romperse.
+  - Extras: lápices como bandas, goma que rebota, clips o engrapadora como obstáculo.
+  - Recomendado hacerla primero (decisión clara: liberar hoyo o tirar a meter).
+- En línea las dos funcionan como los eventos: el host decide cuándo pasa cada cosa y el invitado lo ve igual.
+- Skin OJOTES (look 29): listones y fondo en el color principal del jugador, listón claro mezclado con el secundario, iris
+  en el secundario (antes el fondo era azul fijo).
+- Festejo NUCLEAR más chico: hongo 5.6 hoyos (antes 8.5), 1.8 s (antes 2.6) y destello solo alrededor del hoyo (antes
+  toda la pantalla). Clip de la tienda regrabado.
+- Polvo por fuerza: la corona de polvo del choque escala 0.5x a 1.5x según la fuerza (`ImpactFX.dust_hit`), y las
+  bolitas de polvo de la salida también crecen con la fuerza (`JuiceManager.spawn_dust_puff`).
+- Tirones: `EffectWarmup` ahora también precalienta los shaders de estelas (y cabeza), festejos (fuego, nuclear,
+  rayo y luz del ovni), el rayo, y carga en otro hilo los modelos ovni_gato, diablero y tentáculo (se quedan en caché en
+  `_keep`). Medido en PC: la primera vez de cada uno bajó de 3-8 ms a 0.1-0.6 ms (en el teléfono el ahorro es mayor).

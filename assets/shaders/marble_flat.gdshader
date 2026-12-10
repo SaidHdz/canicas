@@ -687,14 +687,18 @@ void fragment() {
 		albedo = mix(albedo, mix(base, vec3(1.0), 0.7), core * (1.0 - tongue));
 		sparkle = 0.25;
 	} else if (look == 29) {
-		// Ojotes: nudo de listones azules con ojos pegados que miran para todos lados y parpadean.
-		// El iris es del color del jugador.
+		// Ojotes: nudo de listones con ojos pegados que miran para todos lados y parpadean.
+		// Los listones y el fondo van en el color principal del jugador; el iris en el secundario.
 		vec3 w = o * 1.9 + vec3(fbm2(o * 1.6), fbm2(o * 1.6 + 5.2), fbm2(o * 1.6 + 9.1)) * 1.7;
 		float b1 = fract(dot(w, vec3(0.80, 0.50, 0.30)) * 1.5);
 		float b2 = fract(dot(w, vec3(-0.30, 0.70, -0.60)) * 1.5 + 0.3);
-		vec3 sA = vec3(0.70, 0.80, 0.95);
-		vec3 sB = vec3(0.33, 0.45, 0.70);
-		albedo = vec3(0.09, 0.11, 0.24);
+		// funciona con los 8 colores: si el principal es casi negro (Obsidiana) los listones toman del secundario
+		float lb = dot(base, vec3(0.299, 0.587, 0.114));
+		float ls = dot(sec, vec3(0.299, 0.587, 0.114));
+		vec3 rib = lb < 0.25 ? mix(base, sec, 0.6) : base;
+		vec3 sA = mix(mix(rib, sec, 0.3), vec3(1.0), 0.45);    // listón claro
+		vec3 sB = rib * 0.85;                                   // listón del color principal
+		albedo = rib * 0.22;                                    // fondo oscuro del mismo tono
 		float inB = step(0.12, b2) * step(b2, 0.62);
 		albedo = mix(albedo, mix(sB, sB * 0.7, smoothstep(0.12, 0.62, b2)), inB);
 		albedo = mix(albedo, ink, (1.0 - smoothstep(0.0, 0.025, min(abs(b2 - 0.12), abs(b2 - 0.62)))) * 0.9);
@@ -732,7 +736,9 @@ void fragment() {
 		vec2 q = p - look_at;
 		float ir = 0.18;
 		float iris = 1.0 - smoothstep(ir - 0.008, ir + 0.008, length(q));
-		vec3 icol = mix(base * 0.65, mix(base, vec3(1.0, 0.85, 0.3), 0.25), smoothstep(ir, 0.0, length(q - vec2(0.03, 0.04))));
+		// iris: el secundario, salvo que sea muy claro (se perdería en lo blanco del ojo); entonces el principal
+		vec3 irc = ls > 0.72 ? base * (lb > 0.6 ? 0.8 : 1.0) : sec;
+		vec3 icol = mix(irc * 0.65, mix(irc, vec3(1.0, 0.85, 0.3), 0.25), smoothstep(ir, 0.0, length(q - vec2(0.03, 0.04))));
 		ec = mix(ec, icol, iris);
 		ec = mix(ec, ink, ring(q, ir, 0.01));
 		ec = mix(ec, ink, 1.0 - smoothstep(0.075, 0.085, length(q)));

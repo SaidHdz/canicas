@@ -135,9 +135,9 @@ func _start() -> void:
 		"nuclear":
 			_flash = 1.0
 			_sfx(BOOM_SFX, 0.55, 2.0)
-			_start_shader(NUKE, Vector2(8.5, 8.5), 0.62, 2.6, 0.27)   # más chico y más corto: que no tape la mesa
+			_start_shader(NUKE, Vector2(5.6, 5.6), 0.62, 1.8, 0.27)   # chico y corto: que no tape la mesa
 			var tw := create_tween().set_ignore_time_scale(true)
-			tw.tween_property(self, "_flash", 0.0, 0.45)
+			tw.tween_property(self, "_flash", 0.0, 0.3)
 		"faahhh":
 			var snd := _find("faahhh", ["ogg", "wav", "mp3"])
 			var p := AudioStreamPlayer.new()
@@ -251,7 +251,10 @@ func _draw() -> void:
 
 func _draw_nuclear() -> void:
 	if _flash > 0.0:
-		draw_rect(Rect2(Vector2.ZERO, get_viewport_rect().size), Color(1, 0.98, 0.9, _flash * 0.8))
+		# destello solo alrededor del hoyo (antes era toda la pantalla)
+		var r := hole_px * (2.2 + 1.6 * (1.0 - _flash))
+		draw_circle(_a, r, Color(1, 0.98, 0.9, _flash * 0.35))
+		draw_circle(_a, r * 0.6, Color(1, 0.98, 0.9, _flash * 0.6))
 
 
 func _draw_ovni() -> void:

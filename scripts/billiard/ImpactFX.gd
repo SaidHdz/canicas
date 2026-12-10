@@ -86,7 +86,8 @@ func dust_hit(pos: Vector3, power: float, spray: Vector3) -> void:
 	var sm: ShaderMaterial = mi.material_override
 	var R := Marble.MARBLE_RADIUS
 	mi.global_position = Vector3(pos.x, R * 1.1, pos.z)
-	mi.scale = Vector3.ONE * R * DUST_SPAN
+	# el tamaño depende de la fuerza del golpe: un toquecito levanta poquito, un trancazo una nube grande
+	mi.scale = Vector3.ONE * R * DUST_SPAN * lerpf(0.5, 1.5, power)
 	# en un montón de choques juntos (el saque) solo sale UNA corona; las demás, nada más cuñas
 	var now := Time.get_ticks_msec()
 	var crowd := false
