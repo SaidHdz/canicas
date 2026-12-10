@@ -267,6 +267,8 @@ var is_bot: bool = false
 var is_remote: bool = false
 var net_mirror: bool = false
 var net_vel := Vector3.ZERO
+## Tiro del invitado en línea mientras llega al host: la canica se echa para atrás (resortera).
+var windup_offset := Vector3.ZERO
 
 
 ## Velocidad para lo visual (rodar, flamas): la real, o la que manda el host en modo espejo.
@@ -885,7 +887,7 @@ func _process(delta: float) -> void:
 		if _charge_strength > 0.12 and visual:
 			# Tension tremble grows the harder you pull
 			var jitter_amp := (_charge_strength - 0.12) * 0.07
-			visual.position = Vector3(sin(_charge_seed * 1.7) * jitter_amp, 0.0, cos(_charge_seed * 2.3) * jitter_amp)
+			visual.position = windup_offset + Vector3(sin(_charge_seed * 1.7) * jitter_amp, 0.0, cos(_charge_seed * 2.3) * jitter_amp)
 	else:
 		if deform_pivot and not squash_running:
 			deform_pivot.scale = deform_pivot.scale.lerp(Vector3.ONE, clampf(delta * 18.0, 0.0, 1.0))

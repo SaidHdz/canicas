@@ -113,6 +113,23 @@ func set_festejo(id: String) -> void:
 		save_economy()
 
 
+## EFECTOS DE DISPARO: animación al soltar el tiro (se equipa junto a los colores de la canica).
+## RESORTERA viene con todos; los demás salen en bolsas.
+const SHOT_FX := {
+	"resortera": {"name": "RESORTERA", "desc": "Toma vuelo como liga estirada"},
+	"carga": {"name": "CARGA DE ENERGÍA", "desc": "Un aro de energía se cierra y ¡zas!"},
+	"comic": {"name": "¡PAM!", "desc": "Golpe de cómic con todo y estrella"},
+}
+var owned_shot_fx: Array = ["resortera"]
+var shot_fx := "resortera"
+
+
+func set_shot_fx(id: String) -> void:
+	if owned_shot_fx.has(id):
+		shot_fx = id
+		save_economy()
+
+
 var owned_envases: Array = ["refresco"]
 var envase := "refresco"
 
@@ -222,6 +239,10 @@ const EMOTES := {
 	"rng": {"text": "Puro RNG bro", "price": 100},
 	"ez": {"text": "EZ", "free": true},
 	"domadito": {"text": "Domadito", "price": 200},
+	"suerte": {"text": "Pura suerte", "price": 100},
+	"ganando": {"text": "Nomás ganando ganan", "price": 140},
+	"abuelita": {"text": "Mi abuelita tira mejor", "price": 160},
+	"aguas": {"text": "Tas de aguas", "price": 120},
 }
 const DEFAULT_EMOTES := ["six_seven", "skill_issue", "resbalo", "ez"]
 var owned_emotes: Array = []
@@ -251,6 +272,12 @@ func load_economy() -> void:
 	envase = String(cfg.get_value("economy", "envase", "refresco"))
 	festejo = String(cfg.get_value("economy", "festejo", "aleatorio"))
 	owned_emotes = cfg.get_value("economy", "owned_emotes", [])
+	owned_shot_fx = cfg.get_value("economy", "owned_shot_fx", ["resortera"])
+	if not owned_shot_fx.has("resortera"):
+		owned_shot_fx.insert(0, "resortera")
+	shot_fx = String(cfg.get_value("economy", "shot_fx", "resortera"))
+	if not owned_shot_fx.has(shot_fx):
+		shot_fx = "resortera"
 	equipped_emotes = cfg.get_value("economy", "equipped_emotes", DEFAULT_EMOTES.duplicate())
 	_fix_emotes()
 	last_gift_day = String(cfg.get_value("economy", "last_gift_day", ""))
@@ -306,6 +333,8 @@ func save_economy() -> void:
 	cfg.set_value("economy", "envase", envase)
 	cfg.set_value("economy", "festejo", festejo)
 	cfg.set_value("economy", "owned_emotes", owned_emotes)
+	cfg.set_value("economy", "owned_shot_fx", owned_shot_fx)
+	cfg.set_value("economy", "shot_fx", shot_fx)
 	cfg.set_value("economy", "equipped_emotes", equipped_emotes)
 	cfg.set_value("economy", "last_gift_day", last_gift_day)
 	cfg.set_value("economy", "arena_points", arena_points)
@@ -641,6 +670,8 @@ func _new_profile() -> void:
 	bags = [{"kind": "chica", "ready_at": 1}]  # la primera bolsa viene lista para abrir
 	owned_styles = STARTER_STYLES.duplicate()
 	owned_emotes = []
+	owned_shot_fx = ["resortera"]
+	shot_fx = "resortera"
 	equipped_emotes = DEFAULT_EMOTES.duplicate()
 	_fix_emotes()
 	_grant_starters()
@@ -926,6 +957,16 @@ func open_bag(kind: String) -> Dictionary:
 		owned_emotes.append(em)
 		result["emote"] = em
 		emotes_changed.emit()
+	# Chance de efecto de disparo que no tienes
+	var locked_fx: Array = []
+	for fid in SHOT_FX:
+		if not owned_shot_fx.has(fid):
+			locked_fx.append(fid)
+	var fx_chance := {"chica": 0.08, "mediana": 0.2, "familiar": 0.4}
+	if not locked_fx.is_empty() and randf() < float(fx_chance.get(kind, 0.08)):
+		var fx := String(locked_fx.pick_random())
+		owned_shot_fx.append(fx)
+		result["shot_fx"] = fx
 	if not missing.is_empty() and randf() < float(skin_chance.get(kind, 0.1)):
 		var sk := String(missing.pick_random())
 		owned_styles.append(sk)

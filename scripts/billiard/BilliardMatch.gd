@@ -824,20 +824,26 @@ func _physics_process(delta: float) -> void:
 			var pk := pockets[pi]
 			var d := xz.distance_to(pk)
 			var spd := m.linear_velocity.length()
-			var need := POCKET_R * (0.62 if spd < POCKET_FAST else 0.34)
-			if d < need:
-				_pocket(m, pk)
-				break
-			elif spd >= POCKET_FAST and d < POCKET_R * 0.62 and _rattle_ok(m):
-				# Llegó muy fuerte y chueca: pega en el labio y sale escupida
-				var nrm := (xz - pk) / maxf(d, 0.001)
+			# a toda velocidad avanza casi un hoyo por paso: se revisa todo el tramo, no solo el punto
+			var step := Vector2(m.linear_velocity.x, m.linear_velocity.z) * delta
+			var dseg := pk.distance_to(Geometry2D.get_closest_point_to_segment(pk, xz, xz + step)) if spd > POCKET_FAST else d
+			if minf(d, dseg) < POCKET_R * 0.62:
+				# ESCUPIDA: solo si llega MUY fuerte y DE LADO. Lo que cuenta es qué tan lejos del
+				# centro del hoyo pasa su línea (b): si va al centro entra aunque vaya volando; entre
+				# más fuerte, más al centro hay que pegarle.
 				var v2 := Vector2(m.linear_velocity.x, m.linear_velocity.z)
-				if v2.dot(nrm) < 0.0:
-					v2 = (v2 - 2.0 * v2.dot(nrm) * nrm) * 0.55
+				var b := absf(v2.normalized().cross(pk - xz)) if spd > 0.01 else 0.0
+				if spd < POCKET_FAST or b <= _spit_margin(spd):
+					_pocket(m, pk)
+				elif _rattle_ok(m):
+					# le da la vuelta al labio y sigue casi por donde iba, desviada hacia afuera
+					# (nada de rebotar para atrás): más desvío entre más pegue en el labio
+					var lip_t := clampf((b - _spit_margin(spd)) / maxf(POCKET_R * 0.62 - _spit_margin(spd), 0.01), 0.0, 1.0)
+					var ang := deg_to_rad(lerpf(38.0, 14.0, lip_t))
+					var side := signf(v2.cross(pk - xz))
+					v2 = v2.rotated(-side * ang) * 0.7
 					m.linear_velocity = Vector3(v2.x, 0.0, v2.y)
-					juice.play_rock_sfx(0.6)
-					_spawn_star(Vector3(xz.x, 0.3, xz.y), 0.5)
-					juice.spawn_onomatopoeia(camera.unproject_position(m.global_position + Vector3(0, 1, 0)), "¡ESCUPIDA!", UiKit.CORAL)
+					_rattle_fx(m, Vector3(xz.x, 0.3, xz.y))
 				break
 			elif d < lip and d > 0.001:
 				# Labio del hoyo: lo jala tantito hacia adentro (con Imán, mucho más)
@@ -2868,7 +2874,7 @@ func _build_table(kind: String) -> void:
 				pk_raw.append(Vector2.from_angle(deg_to_rad(deg)) * rr)
 			_center_obstacle_r = 1.5
 		"cuadrado":
-			# Cuadrado con 4 bumpers en diagonal
+			# Cuadrado con 3 bumpers en triángulo al centro
 			var q := minf(W, H)
 			poly = [Vector2(-q, -q), Vector2(q, -q), Vector2(q, q), Vector2(-q, q)]
 			pk_raw = poly.duplicate()
@@ -2958,8 +2964,10 @@ func _build_table(kind: String) -> void:
 	if _center_obstacle_r > 0.0:
 		_spawn_center_plug(_center_obstacle_r)
 	if table_shape == "cuadrado":
-		var q2 := minf(W, H) * 0.5
-		for c in [Vector2(q2, q2), Vector2(-q2, q2), Vector2(q2, -q2), Vector2(-q2, -q2)]:
+		# 3 bumpers en triángulo al centro (con 4 tapaban los 4 hoyos). Una punta hacia cada
+		# banda de los lados para que quede parejo para los dos jugadores; los hoyos quedan libres.
+		var r3 := minf(W, H) * 0.42
+		for c in [Vector2(r3, 0.0), Vector2(-r3 * 0.5, r3 * 0.866), Vector2(-r3 * 0.5, -r3 * 0.866)]:
 			arena.spawn_bumper(c)
 			_round_obs.append({"c": c, "r": 1.0})
 	_build_table_props()
@@ -3067,6 +3075,20 @@ func _rack_spots(total: int) -> Array[Vector2]:
 		for j in range(rows[ri]):
 			out.append(Vector2((float(j) - float(rows[ri] - 1) * 0.5) * sp, z))
 	return out
+
+
+## Qué tan lejos del centro del hoyo puede pasar una canica rápida y todavía entrar: justo en
+## POCKET_FAST cabe casi todo el hoyo; a velocidad máxima hay que ir bien al centro.
+func _spit_margin(spd: float) -> float:
+	return POCKET_R * lerpf(0.45, 0.2, clampf((spd - POCKET_FAST) / 23.0, 0.0, 1.0))
+
+
+## Rebote en el labio del hoyo: golpe seco, estrella y "¡ESCUPIDA!" (en línea el host se lo manda al otro).
+func _rattle_fx(m: Marble, pos: Vector3) -> void:
+	juice.play_rock_sfx(0.6)
+	_spawn_star(pos, 0.5)
+	var at := m.global_position if is_instance_valid(m) else pos
+	juice.spawn_onomatopoeia(camera.unproject_position(at + Vector3(0, 1, 0)), "¡ESCUPIDA!", UiKit.CORAL)
 
 
 ## Un rebote "fuerte y chueco" por canica por tiro, para que no se quede vibrando en el labio.
@@ -4037,7 +4059,7 @@ func _coin_flip() -> bool:
 
 # ------------------------------------------------------------------ Eventos rancios del volado
 
-const VOLADO_EVENT_CHANCE := 0.10   # en TOTAL (luego se elige uno de los 5)
+const VOLADO_EVENT_CHANCE := 0.20   # en TOTAL (luego se elige uno de los 5)
 const VOLADO_EVENTS := {
 	"explota": ["NADIE ROMPE, LO HAGO YO", "La moneda revienta el triángulo"],
 	"papeles": ["CAMBIO DE PAPELES", "Las tiradoras cambian de lugar"],

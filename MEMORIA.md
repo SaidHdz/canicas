@@ -155,6 +155,19 @@ Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias
   ```
   Luego abre el juego con `-- --relay=ws://127.0.0.1:8080`. Sin ese argumento usa el servidor real.
 
+## En línea: el invitado ve la grabación del host (`NetBilliardMatch`)
+- El invitado NO calcula física: reproduce las fotos del host (posiciones exactas, con todo y hitstop, Tazos y choques). Se probó que cada teléfono simule su tiro y no sirvió: la física de Godot no da lo mismo en dos teléfonos y las correcciones se veían como volantazos (y el hitstop lo empeoraba).
+- Reloj de reproducción (`_play_clock`): va `_render_delay` atrás del host; si se queda sin fotos a media tirada baja hasta 0.55x en vez de congelarse, y luego se pone al día (hasta 1.2x). Apuntando no frena (no llegan fotos).
+- Efecto de disparo (`ShotFX`, cosmético; se equipa en la pantalla de la canica, debajo de los colores): tapa lo que tarda el tiro en ir y venir. El invitado toma vuelo hasta que llega el eco del host; el host toma vuelo 0.16 s fijos y le avisa (`windup`) para que el otro lo vea. RESORTERA viene con todos; CARGA y ¡PAM! salen en bolsas (`GameConfig.SHOT_FX`). Sin internet (contra la IA) todavía no se usa.
+- La mira del rival se ve (misma guía que la tuya), deslizándose hacia lo último que llegó (`_tick_remote_aim`).
+- En cada turno el host manda lo que dura más de un tiro de cada tiradora (Rayo, Bombocha, Fantasma: `fl`) para que los dos teléfonos dejen usar los mismos Tazos.
+- El Tazo del amigo nunca se rechaza en este teléfono por la Adrenalina (ya lo validó el suyo).
+- Prueba con dos ventanas por el servidor real (`lag_net.gd`): todos los Tazos se ven igual en los dos teléfonos.
+
+## Escupida (rebote en el labio del hoyo)
+- Mide fuerza y precisión: más rápido que `POCKET_FAST` (17), la canica entra solo si su línea pasa cerca del centro del hoyo (`_spit_margin`: 0.45 del hoyo a 17, 0.2 a 40 o más). Si no, le da la vuelta al labio y sigue casi por donde iba, desviada 14-38° hacia afuera, al 70 % de velocidad (antes rebotaba como espejo y parecía al azar).
+- A toda velocidad se revisa el tramo completo del paso (avanza casi un hoyo por paso).
+
 ## Música (créditos obligatorios)
 - Menú: "December Festivity", de Alex McCulloch.
 - Partida: "Busy Day At The Market". Crédito: *"This project contains music created by David McKee (ViRiX) soundcloud.com/virix"*.

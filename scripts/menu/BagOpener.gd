@@ -360,6 +360,11 @@ func _summary_card() -> Control:
 	v.add_child(_reward_row("canica", "+%d CANICAS" % int(_result.get("canicas", 0))))
 	if int(_result.get("monedas", 0)) > 0:
 		v.add_child(_reward_row("moneda", "+%d MONEDAS" % int(_result.get("monedas", 0))))
+	if _result.has("shot_fx"):
+		v.add_child(UiKit.label("EFECTO DE DISPARO NUEVO", 26, UiKit.YELLOW, 7))
+		var fl := UiKit.label(String((GameConfig.SHOT_FX.get(String(_result["shot_fx"]), {}) as Dictionary).get("name", "")), 32, Color.WHITE, 8)
+		fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(fl)
 	if _result.has("emote"):
 		v.add_child(UiKit.label("FRASE NUEVA", 26, UiKit.YELLOW, 7))
 		var eb := EmoteBubble.make(GameConfig.emote_text(String(_result["emote"])), 26)

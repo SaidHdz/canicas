@@ -44,7 +44,10 @@ var _next_nid := 2
 var _snaps: Array = []         # invitado: [[ms, PackedFloat32Array], ...]
 var _events: Array = []        # invitado: momentos por aplicar, en orden de hora
 var _offset := -INF            # invitado: hora del host menos hora local (la más alta vista)
-var _render_delay := -1.0      # invitado: cuánto va atrás lo que dibuja (ms); se ajusta solo
+var _render_delay := -1.0      # invitado: cuánto colchón quiere (ms); se ajusta solo a la red
+var _play_t := -1.0            # invitado: hora del host que se está dibujando (su reloj de reproducción)
+var _newest_ms := -1.0         # invitado: hora de la foto más nueva que ha llegado
+var play_rate := 1.0           # invitado: velocidad de la reproducción (pruebas)
 var _jit := 25.0               # invitado: cuánto llegan tarde las fotos (ms, sube rápido y baja lento)
 const DELAY_MIN := 38.0        # una foto cada 17 ms (rodando) + margen
 const DELAY_MAX := 220.0
@@ -132,6 +135,12 @@ func start_round() -> void:
 	_volado_seed = randi()
 	_send_setup()
 	_hide_cover()
+
+
+## La canica con ese número (null si ya no existe: los clones se borran al acabar el tiro).
+func _by_nid(id: Variant) -> Marble:
+	var v: Variant = _nid.get(int(id))
+	return v as Marble if is_instance_valid(v) else null
 
 
 func _set_nid(m: Marble, id: int) -> void:
@@ -380,9 +389,10 @@ func _process(delta: float) -> void:
 	if not _emote_placed and _emote_btn:
 		_emote_placed = true
 		_place_emote_btn.call_deferred()   # la tarjeta de perfil ya existe
+	_tick_windup()
+	_tick_remote_aim(delta)
 	if not _host:
 		_guest_tick()
-		_apply_creep()   # después de las fotos: lo que vaya más adelante
 		_follow_specials()   # las etiquetas de las especiales siguen a su canica
 	_tick_aim_send(delta)
 
@@ -445,11 +455,34 @@ func _show_remote_drag(xz: Vector2) -> void:
 
 
 var _remote_aiming := false
+var _ra_dir := Vector2.ZERO    # a dónde apunta el rival (lo último que llegó)
+var _ra_cur := Vector2.ZERO    # lo que se dibuja (se desliza hacia _ra_dir: llega cada 70 ms)
+var _ra_s := 0.0
+
+
+## La mira del rival: se ve su trazo (la misma guía que la tuya) y cómo se aplasta su canica.
+func _tick_remote_aim(delta: float) -> void:
+	if not _remote_aiming:
+		return
+	if state != State.AIMING or _is_local(current) or not _windup.is_empty():
+		_remote_aiming = false
+		if _guide:
+			_guide.hide_guide()
+		return
+	var s := shooters[current]
+	if not is_instance_valid(s) or _ra_dir == Vector2.ZERO:
+		return
+	if _ra_cur == Vector2.ZERO:
+		_ra_cur = _ra_dir
+	var a := _ra_cur.angle_to(_ra_dir)
+	_ra_cur = _ra_cur.rotated(a * clampf(delta * 14.0, 0.0, 1.0)).normalized()
+	s.set_aim_charge(Vector3(_ra_cur.x, 0, _ra_cur.y), _ra_s)
+	_update_guide(s, _ra_cur, _ra_s)
 
 
 func _tick_clock(delta: float) -> void:
 	# sin el amigo el reloj se detiene; y al volver de segundo plano no se come el turno de golpe
-	if not _link_ok():
+	if not _link_ok() or not _windup.is_empty():
 		return
 	delta = minf(delta, 0.1)
 	# mientras alguien apunta, el reloj va más lento (igual que en el juego normal)
@@ -478,6 +511,14 @@ func _tick_clock(delta: float) -> void:
 
 func _launch(vel: Vector3) -> void:
 	if _host:
+		if current == 0 and not _applying and not _firing:
+			# mi tiro (host): toma vuelo un instante con mi efecto de disparo, igual que el invitado
+			if not _windup.is_empty():
+				return
+			Lan.send({"t": "windup", "ms": _now(), "v": [vel.x, vel.z], "cur": current, "fx": GameConfig.shot_fx})
+			_windup_begin(vel, GameConfig.shot_fx, false)
+			_windup["vel"] = vel
+			return
 		Lan.send({"t": "launch", "ms": _now(), "v": [vel.x, vel.z], "cur": current, "nn": _next_nid})
 		_sent_moving = true
 		super._launch(vel)
@@ -485,78 +526,90 @@ func _launch(vel: Vector3) -> void:
 	if _applying:
 		super._launch(vel)   # tiro del host (o eco del mío, ya filtrado)
 		return
-	if _dice_rolling:
+	if _dice_rolling or not _windup.is_empty():
 		return   # el host lo rechazaría y me quedaría esperando
-	# tiro mío: lo veo salir ya y le pido al host que lo haga de verdad
+	# tiro mío: se lo pido al host y mientras va y viene la tiradora toma vuelo (efecto de disparo);
+	# sale disparada cuando la grabación del host llega al momento en que arrancó
 	_own_shot = true
-	_start_creep(vel)
-	super._launch(vel)
-	Lan.send({"t": "shot", "v": [vel.x, vel.z]})
+	_windup_begin(vel, GameConfig.shot_fx, true)
+	Lan.send({"t": "shot", "v": [vel.x, vel.z], "fx": GameConfig.shot_fx})
 
 
-# ---------------------------------------------------------------- arranque inmediato del invitado
-# Mientras el tiro va al host y regresa (~150 ms por internet), la tiradora del invitado avanza un
-# poquito en la dirección del tiro; cuando llegan las fotos del host se usa lo que vaya más adelante,
-# así no hay brinco hacia atrás y el tiro se siente al instante.
+# ---------------------------------------------------------------- efecto de disparo (toma de vuelo)
+# Lo que tarda el tiro del invitado en ir al host y regresar (~0.15-0.4 s) no se ve como espera:
+# la tiradora toma vuelo (ShotFX: Resortera por defecto) y sale cuando llega el eco del host.
+# El host hace lo mismo con sus tiros (un instante fijo) para que los dos se sientan igual, y le
+# avisa al invitado para que lo vea con el efecto que tenga equipado el host.
 
-const CREEP_MAX := 0.45
-const CREEP_TIME := 0.14
-const CREEP_LIFE := 0.8
-var _creep := {}
-var _snap_rx := 0   # fotos recibidas (para saber si el host sí hizo mi tiro)
+const HOST_WINDUP := 0.16      # lo que toma vuelo el tiro del host
+const WINDUP_GIVEUP := 2.5     # si el host no lo hizo (se acabó el tiempo), se suelta sola
+var _windup := {}
+var _firing := false
+var _rival_fx := "resortera"   # efecto de disparo del otro jugador (llega con sus tiros)
 
 
-func _start_creep(vel: Vector3) -> void:
-	_creep = {}
-	if Lan.is_host() or vel.length_squared() < 0.01:
-		return
+func _windup_begin(vel: Vector3, fx_id: String, lock_state: bool) -> void:
+	_windup_end(false)
 	var s := shooters[current]
-	var dir := Vector3(vel.x, 0.0, vel.z).normalized()
-	var p0 := s.global_position
-	# no avanzar hasta encimarse en otra canica
-	var free := CREEP_MAX * clampf(vel.length() / (max_pull * force_multiplier), 0.45, 1.0)
-	var two_r := Marble.MARBLE_RADIUS * 2.0
-	for m in _table_marbles():
-		if m == s:
-			continue
-		var rel := m.global_position - p0
-		rel.y = 0.0
-		var along := rel.dot(dir)
-		if along <= 0.0:
-			continue
-		var perp2 := rel.length_squared() - along * along
-		if perp2 < two_r * two_r:
-			free = minf(free, along - sqrt(two_r * two_r - perp2) - 0.04)
-	if free <= 0.02:
-		return
-	_creep = {"m": s, "dir": dir, "p0": p0, "d": free, "t": Time.get_ticks_msec(), "n": _snap_rx}
+	s.is_active_turn = false
+	if lock_state:
+		state = State.MOVING   # (invitado) ya no se apunta ni se usan Tazos mientras sale
+	is_dragging = false
+	aim_visual.clear_aim()
+	if _guide:
+		_guide.hide_guide()
+	_clock_label.visible = false
+	var k := clampf(vel.length() / (max_pull * force_multiplier), 0.2, 1.0)
+	var fx := ShotFX.make(fx_id, self, s, vel, k)
+	fx.begin()
+	_windup = {"m": s, "dir": Vector3(vel.x, 0, vel.z).normalized(), "t": _now(), "fx": fx}
 
 
-func _apply_creep() -> void:
-	if _creep.is_empty():
+func _tick_windup() -> void:
+	if _windup.is_empty():
 		return
-	var s: Marble = _creep["m"]
-	var age := float(Time.get_ticks_msec() - int(_creep["t"])) / 1000.0
-	if not is_instance_valid(s) or age > CREEP_LIFE:
-		# el host no hizo el tiro (no llegó ninguna foto): la regreso a donde estaba
-		if is_instance_valid(s) and _snap_rx == int(_creep["n"]):
-			var back: Vector3 = _creep["p0"]
-			s.global_position = Vector3(back.x, s.global_position.y, back.z)
-		_creep = {}
+	var s: Marble = _windup["m"]
+	var age := (_now() - float(_windup["t"])) / 1000.0
+	if _host and _windup.has("vel"):
+		if age >= HOST_WINDUP:
+			var vel: Vector3 = _windup["vel"]
+			_windup_end(true)
+			if state == State.AIMING and current == 0:
+				_firing = true
+				_launch(vel)
+				_firing = false
+			return
+	elif not is_instance_valid(s) or age > WINDUP_GIVEUP:
+		_windup_end(false)
 		return
-	var dir: Vector3 = _creep["dir"]
-	var p0: Vector3 = _creep["p0"]
-	var rel := s.global_position - p0
-	rel.y = 0.0
-	var along := rel.dot(dir)
-	# si la de verdad ya se desvió (chocó) o ya pasó el avance, manda la del host
-	if (rel - dir * along).length() > 0.08 or along >= float(_creep["d"]):
-		_creep = {}
+	(_windup["fx"] as ShotFX).tick(age)
+
+
+func _windup_end(release: bool) -> void:
+	if _windup.is_empty():
 		return
-	var k := clampf(age / CREEP_TIME, 0.0, 1.0)
-	var want := float(_creep["d"]) * (1.0 - (1.0 - k) * (1.0 - k))
-	if want > along:
-		s.global_position = Vector3(p0.x + dir.x * want, s.global_position.y, p0.z + dir.z * want)
+	var fx: ShotFX = _windup["fx"]
+	_windup = {}
+	if release:
+		fx.release()
+	else:
+		fx.cancel()
+
+
+## Host: el tiro del invitado sale ya (él ya tomó vuelo en su teléfono): aquí solo el estallido.
+func _host_guest_release(vel: Vector3) -> void:
+	var fx := ShotFX.make(_rival_fx, self, shooters[1], vel, 1.0)
+	fx.release()
+
+
+func _can_use_tazo(viewer: Marble) -> bool:
+	return _windup.is_empty() and super._can_use_tazo(viewer)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _windup.is_empty() and state != State.MOVING:
+		return   # tomando vuelo: no se vuelve a apuntar
+	super._unhandled_input(event)
 
 
 func _pocket(m: Marble, pk: Vector2) -> void:
@@ -606,6 +659,12 @@ func _on_marble_impact(m: Marble, other: Node, contact_pos: Vector3, speed: floa
 			_hits.append([0, contact_pos.x, contact_pos.z, speed, int(m.get_meta("nid", -1)), int((other as Marble).get_meta("nid", -1))])
 	else:
 		_hits.append([1, contact_pos.x, contact_pos.z, speed, int(m.get_meta("nid", -1)), -1])
+
+
+func _rattle_fx(m: Marble, pos: Vector3) -> void:
+	super._rattle_fx(m, pos)
+	if _host and state == State.MOVING:
+		_hits.append([2, pos.x, pos.z, 0.0, int(m.get_meta("nid", -1)), -1])
 
 
 func _flash_status(text: String, col: Color) -> void:
@@ -663,8 +722,36 @@ func _send_turn(kind: String) -> void:
 		"tu": _tazo_used, "tid": _used_tazo_id, "brn": _burners_lit(),
 		"clk": _clk_target if kind != "cont" else (_clock_hand.rotation.y if _clock_hand and is_instance_valid(_clock_hand) else 0.0),
 		"adr": [shooters[0].adrenaline, shooters[1].adrenaline],
+		# lo que dura más de un tiro (Rayo, Bombocha, Fantasma): así los dos teléfonos dejan usar lo mismo
+		"fl": [_tazo_flags(shooters[0]), _tazo_flags(shooters[1])],
 		# reloj que debe ver el invitado (sin el extra que le da el host por la red)
 		"sk": _shot_clock - ((HOST_GRACE + _rtt) if current == 1 and kind == "aim" else 0.0)})
+
+
+func _tazo_flags(m: Marble) -> Array:
+	return [m.has_lightning, m.lightning_turns_left, m.bombocha_turns_left, m.ghost_active]
+
+
+func _set_tazo_flags(m: Marble, f: Variant) -> void:
+	if not (f is Array) or (f as Array).size() < 4 or not is_instance_valid(m):
+		return
+	var hl := bool(f[0])
+	if hl and not m.has_lightning:
+		m.grant_lightning()
+	m.has_lightning = hl
+	m.lightning_turns_left = int(f[1])
+	var bt := int(f[2])
+	if bt > 0 and m.bombocha_turns_left <= 0:
+		m.grant_bombocha()
+	elif bt <= 0 and m.bombocha_turns_left > 0:
+		m.bombocha_turns_left = 0
+		m._size_mult = 1.0
+		m._update_mass_and_radius()
+		m._update_visual_state(true)
+	m.bombocha_turns_left = bt
+	if bool(f[3]) != m.ghost_active:
+		m.set_ghost(bool(f[3]))
+	m._update_visual_state(false)
 
 
 ## 0 tiradora, 1 canica, 2 dorada, 3 clon
@@ -838,15 +925,20 @@ func _on_msg(msg: Dictionary) -> void:
 			_check_rematch()
 		"aim":
 			if state == State.AIMING and not _is_local(current):
-				_remote_aiming = true
 				var d: Array = msg.get("d", [0, 0])
-				shooters[current].set_aim_charge(Vector3(float(d[0]), 0, float(d[1])).normalized(), clampf(float(msg.get("s", 0)), 0.0, 1.0))
+				_ra_dir = Vector2(float(d[0]), float(d[1])).normalized()
+				_ra_s = clampf(float(msg.get("s", 0)), 0.0, 1.0)
+				if not _remote_aiming:
+					_ra_cur = _ra_dir   # empieza donde apunta (sin barrer desde la mira anterior)
+				_remote_aiming = true
 		"drag":
 			_show_remote_drag(Vector2(float(msg.get("x", 0)), float(msg.get("z", 0))))
 		"aim_off":
 			_remote_aiming = false
 			if state == State.AIMING and not _is_local(current):
 				shooters[current].clear_aim_charge()
+				if _guide:
+					_guide.hide_guide()
 		_:
 			if _host:
 				_host_msg(t, msg)
@@ -859,7 +951,7 @@ func _host_msg(t: String, msg: Dictionary) -> void:
 		"tazo":
 			_host_remote_tazo(msg)
 		"relevo":
-			var b: Marble = _nid.get(int(msg.get("nid", -1)))
+			var b: Marble = _by_nid(int(msg.get("nid", -1)))
 			if state == State.AIMING and current == 1 and b and is_instance_valid(b) and int(ball_owner.get(b.get_instance_id(), -2)) == 1:
 				_applying = true
 				_swap_with(shooters[1], b)
@@ -889,6 +981,8 @@ func _host_msg(t: String, msg: Dictionary) -> void:
 			vel = vel.limit_length(max_pull * force_multiplier * 1.05)
 			if vel.length() < 0.5:
 				return
+			_rival_fx = String(msg.get("fx", "resortera"))
+			_host_guest_release(vel)
 			_launch(vel)
 		"place":
 			if state != State.PLACING or current != 1:
@@ -911,8 +1005,8 @@ func _guest_msg(t: String, msg: Dictionary) -> void:
 			_dice_frames.append([float(msg.get("ms", 0)), msg.get("d", PackedFloat32Array())])
 		"snap":
 			_track_jitter(float(msg.get("ms", 0)))
-			_snap_rx += 1
 			_snaps.append([float(msg.get("ms", 0)), msg.get("d", PackedFloat32Array()), msg.get("ck", null)])
+			_newest_ms = maxf(_newest_ms, float(msg.get("ms", 0)))
 			var h: Array = msg.get("h", [])
 			if not h.is_empty():
 				_queue({"t": "hits", "ms": float(msg.get("ms", 0)), "h": h})
@@ -944,7 +1038,7 @@ func _guest_tick() -> void:
 	var want := clampf(28.0 + _jit * 1.4, DELAY_MIN, DELAY_MAX)
 	var dt := get_process_delta_time() * 1000.0
 	_render_delay = move_toward(_render_delay, want, dt * 0.04)
-	var rt := _now() + _offset - _render_delay
+	var rt := _play_clock(dt)
 	_tick_dice_frames(rt)
 	while not _events.is_empty() and float(_events[0].get("ms", 0)) <= rt:
 		_apply(_events.pop_front())
@@ -963,6 +1057,29 @@ func _guest_tick() -> void:
 		_apply_snap(a[1], a[1], 0.0)
 
 
+## Reloj de reproducción del invitado. Va _render_delay atrás del host (colchón para lo que tiembla la
+## red), pero no a brincos: si se está quedando sin fotos va más lento (hasta 0.55x, como cámara
+## lenta cortita) y cuando le sobran se pone al día un poco más rápido. Así un atorón del internet
+## no congela la mesa.
+func _play_clock(dt: float) -> float:
+	var target := _now() + _offset - _render_delay
+	if _play_t < 0.0 or absf(target - _play_t) > 1500.0:
+		_play_t = target   # arranque, o volvió de segundo plano: sin cámara lenta de varios segundos
+		play_rate = 1.0
+		return _play_t
+	var rate := clampf(1.0 + (target - _play_t) / 250.0, 0.85, 1.2)
+	# solo a media tirada del host (cuando sí llegan fotos seguido): apuntando no llega nada y no
+	# hay que frenar
+	if _newest_ms > 0.0 and state == State.MOVING and _windup.is_empty() and _newest_ms > _now() + _offset - 1500.0:
+		var buf := _newest_ms - _play_t
+		var low := maxf(_render_delay * 0.5, 20.0)
+		if buf < low:
+			rate = minf(rate, lerpf(0.55, 1.0, clampf(buf / low, 0.0, 1.0)))
+	play_rate = rate
+	_play_t += dt * rate
+	return _play_t
+
+
 ## Qué tan tarde llegó esta foto comparada con la que llegó más rápido: si la red tiembla se dibuja
 ## más atrás (para no trabarse), y si está estable se dibuja casi al día (el tiro del invitado
 ## se ve salir antes).
@@ -978,7 +1095,7 @@ func _apply_snap(da: PackedFloat32Array, db: PackedFloat32Array, k: float) -> vo
 	for i in range(0, db.size() - 4, 5):
 		next[int(db[i])] = i
 	for i in range(0, da.size() - 4, 5):
-		var m: Marble = _nid.get(int(da[i]))
+		var m: Marble = _by_nid(int(da[i]))
 		if m == null or not is_instance_valid(m) or not _on_table(m):
 			continue
 		var p := Vector2(da[i + 1], da[i + 2])
@@ -1012,15 +1129,28 @@ func _apply(msg: Dictionary) -> void:
 		"launch":
 			var cur := 1 - int(msg.get("cur", 0))
 			if cur == 0 and _own_shot:
-				_own_shot = false   # mi propio tiro: ya lo vi salir
+				# mi tiro llegó al host: ahora sí sale (fx, clones de Tazos, todo al mismo tiempo que allá)
+				_own_shot = false
+				_windup_end(true)
+				_next_nid = int(msg.get("nn", _next_nid))
+				var v0: Array = msg.get("v", [0, 0])
+				_launch(Vector3(float(v0[0]), 0, float(v0[1])))
 			else:
 				_own_shot = false
+				_windup_end(true)   # el host terminó de tomar vuelo
 				current = cur
 				_next_nid = int(msg.get("nn", _next_nid))
 				var v: Array = msg.get("v", [0, 0])
 				_launch(Vector3(float(v[0]), 0, float(v[1])))
+		"windup":
+			# el host toma vuelo con su efecto de disparo
+			var wc := 1 - int(msg.get("cur", 0))
+			if wc == current and state == State.AIMING:
+				var wv: Array = msg.get("v", [0, 0])
+				_rival_fx = String(msg.get("fx", "resortera"))
+				_windup_begin(Vector3(float(wv[0]), 0, float(wv[1])), _rival_fx, false)
 		"pocket":
-			var m: Marble = _nid.get(int(msg.get("nid", -1)))
+			var m: Marble = _by_nid(int(msg.get("nid", -1)))
 			var pi := int(msg.get("pk", -1))
 			if m and is_instance_valid(m) and _on_table(m) and pi >= 0 and pi < pockets.size():
 				var v: Array = msg.get("v", [0, 0])
@@ -1045,7 +1175,7 @@ func _apply(msg: Dictionary) -> void:
 			_activate_tazo(shooters[current], String(msg.get("id", "")))
 			randomize()
 		"relevo":
-			var b: Marble = _nid.get(int(msg.get("nid", -1)))
+			var b: Marble = _by_nid(int(msg.get("nid", -1)))
 			if b and is_instance_valid(b):
 				_swap_with(shooters[current], b)
 				_status.visible = false
@@ -1059,12 +1189,12 @@ func _apply(msg: Dictionary) -> void:
 			var c: Array = msg.get("c", [0, 0, 0])
 			_trigger_onda(Vector3(float(c[0]), float(c[1]), float(c[2])), float(msg.get("r", 5.0)), String(msg.get("w", "¡ONDA!")))
 		"trueque":
-			var a: Marble = _nid.get(int(msg.get("a", -1)))
-			var b2: Marble = _nid.get(int(msg.get("b", -1)))
+			var a: Marble = _by_nid(int(msg.get("a", -1)))
+			var b2: Marble = _by_nid(int(msg.get("b", -1)))
 			if a and b2 and is_instance_valid(a) and is_instance_valid(b2):
 				_do_trueque(a, b2)
 		"convert":
-			var cb: Marble = _nid.get(int(msg.get("nid", -1)))
+			var cb: Marble = _by_nid(int(msg.get("nid", -1)))
 			if cb and is_instance_valid(cb) and not cb.is_eliminated:
 				_convert_ball(cb, 1 - int(msg.get("o", 0)))
 		"endfx":
@@ -1082,7 +1212,7 @@ func _apply(msg: Dictionary) -> void:
 		"coin":
 			_guest_coin(int(msg.get("sd", 0)))
 		"burn":
-			var bm: Marble = _nid.get(int(msg.get("nid", -1)))
+			var bm: Marble = _by_nid(int(msg.get("nid", -1)))
 			if bm and is_instance_valid(bm):
 				_burn_marble(bm)
 		"brk":
@@ -1092,16 +1222,16 @@ func _apply(msg: Dictionary) -> void:
 					super._on_prop_hit(shooters[current], body, body.global_position, 10.0)
 					break
 		"sph":
-			var a2: Marble = _nid.get(int(msg.get("a", -1)))
-			var b3: Marble = _nid.get(int(msg.get("b", -1)))
+			var a2: Marble = _by_nid(int(msg.get("a", -1)))
+			var b3: Marble = _by_nid(int(msg.get("b", -1)))
 			if a2 and b3 and is_instance_valid(a2) and is_instance_valid(b3):
 				_special_hit(a2, b3, float(msg.get("s", 0.0)))
 		"bomb":
-			var bb: Marble = _nid.get(int(msg.get("nid", -1)))
+			var bb: Marble = _by_nid(int(msg.get("nid", -1)))
 			if bb and is_instance_valid(bb):
 				_explode_bomb(bb)
 		"pinata":
-			var pm: Marble = _nid.get(int(msg.get("nid", -1)))
+			var pm: Marble = _by_nid(int(msg.get("nid", -1)))
 			if pm and is_instance_valid(pm):
 				_next_nid = int(msg.get("nn", _next_nid))
 				_burst_pinata(pm)
@@ -1117,11 +1247,12 @@ func _apply(msg: Dictionary) -> void:
 
 
 func _apply_turn(msg: Dictionary) -> void:
+	_windup_end(false)   # el host no hizo mi tiro (se acabó el tiempo): la resortera se suelta
 	_snaps.clear()
 	var pos: PackedFloat32Array = msg.get("pos", PackedFloat32Array())
 	last_turn_jump = 0.0
 	for i in range(0, pos.size() - 2, 3):
-		var m: Marble = _nid.get(int(pos[i]))
+		var m: Marble = _by_nid(int(pos[i]))
 		if m and is_instance_valid(m) and not m.is_eliminated:
 			var jump := Vector2(m.global_position.x, m.global_position.z).distance_to(Vector2(pos[i + 1], pos[i + 2]))
 			last_turn_jump = maxf(last_turn_jump, jump)
@@ -1134,6 +1265,10 @@ func _apply_turn(msg: Dictionary) -> void:
 			m.net_vel = Vector3.ZERO
 	_reconcile(msg.get("own", PackedInt32Array()), pos)
 	_next_nid = int(msg.get("nn", _next_nid))
+	var fl: Array = msg.get("fl", [])
+	if fl.size() == 2:
+		_set_tazo_flags(shooters[0], fl[1])
+		_set_tazo_flags(shooters[1], fl[0])
 	var adr: Array = msg.get("adr", [])
 	if adr.size() == 2:
 		shooters[0].adrenaline = int(adr[1])
@@ -1179,11 +1314,15 @@ func _apply_turn(msg: Dictionary) -> void:
 func _hit_fx(h: Array) -> void:
 	var pos := Vector3(float(h[1]), R, float(h[2]))
 	var speed := float(h[3])
-	var a: Marble = _nid.get(int(h[4]))
-	if int(h[0]) == 0:
-		var b: Marble = _nid.get(int(h[5]))
+	var a: Marble = _by_nid(int(h[4]))
+	if int(h[0]) == 2:
+		if a and is_instance_valid(a):
+			_rattle_fx(a, pos)
+	elif int(h[0]) == 0:
+		var b: Marble = _by_nid(int(h[5]))
 		var inten := clampf(speed / 20.0, 0.1, 1.0)
-		juice.play_combo_clack(inten, 0)
+		juice.play_combo_clack(inten, _shot_hits)
+		_shot_hits += 1
 		var col: Color = a.marble_color if a else Color.WHITE
 		juice.spawn_impact_vfx(pos, clampf(speed / 22.0, 0.1, 1.0), col)
 		_spawn_star(pos, inten, col.lerp(Color(1.0, 0.85, 0.3), 0.55))
@@ -1191,12 +1330,28 @@ func _hit_fx(h: Array) -> void:
 			for m in [a, b]:
 				if m and is_instance_valid(m):
 					(m as Marble).play_elastic_squash(clampf(speed / 24.0, 0.3, 1.0))
+		# lo mismo que ve el host: destello, sacudida y el "x3, x5…" de los choques en cadena
+		# (sin hit-stop: aquí el tiempo lo manda el host y frenarlo descuadraría las fotos)
 		if speed > 13.0:
-			juice.haptic(22)
-			camera_rig.add_trauma(clampf(speed / 60.0, 0.1, 0.25), 0.0, Vector3.ZERO)
+			for m in [a, b]:
+				if m and is_instance_valid(m):
+					(m as Marble).hit_flash_white(0.08 if speed > 24.0 else 0.05)
+			juice.haptic(45 if speed > 24.0 else 22)
+			if speed > 24.0:
+				camera_rig.shake_tier(CameraRig.ShakeTier.MEDIUM, Vector3.ZERO)
+				camera_rig.add_trauma(0.32, 0.8, Vector3.ZERO)
+			else:
+				camera_rig.add_trauma(clampf(speed / 60.0, 0.1, 0.25), 0.0, Vector3.ZERO)
+		if _shot_hits >= 3 and _shot_hits % 2 == 1:
+			juice.spawn_onomatopoeia(camera.unproject_position(pos + Vector3(0, 1.0, 0)), "x%d" % _shot_hits, UiKit.YELLOW)
 	else:
 		juice.play_bounce_sfx(clampf(speed / 20.0, 0.1, 0.8), 0.9)
 		arena.hit_rail(pos, speed / 30.0)
+		if speed > 18.0:
+			juice.haptic(18)
+			camera_rig.shake_tier(CameraRig.ShakeTier.SMALL, Vector3.ZERO)
+		elif speed > 12.0:
+			camera_rig.add_trauma(0.08, 0.0, Vector3.ZERO)
 
 
 # ================================================================ Tazos
@@ -1205,7 +1360,13 @@ func _hit_fx(h: Array) -> void:
 ## Cuando llega del otro (_applying), se corre igual con su semilla.
 func _activate_tazo(m: Marble, id: String) -> bool:
 	if _applying:
-		return super._activate_tazo(m, id)
+		# ya lo validó el teléfono de quien lo usó: aquí no se rechaza por la Adrenalina (la copia
+		# de este lado puede ir un poquito atrás) ni se queda sin animación
+		m.adrenaline = maxi(m.adrenaline, m.tazo_cost(id))
+		var ok := super._activate_tazo(m, id)
+		if not ok:
+			push_warning("Tazo del amigo no se pudo activar aquí: %s" % id)
+		return ok
 	if not _is_local(m.player_id):
 		return false
 	var sd := randi()
@@ -1256,7 +1417,7 @@ func _after_tazo() -> void:
 
 func _sync_positions(pos: PackedFloat32Array) -> void:
 	for i in range(0, pos.size() - 2, 3):
-		var m: Marble = _nid.get(int(pos[i]))
+		var m: Marble = _by_nid(int(pos[i]))
 		if m and is_instance_valid(m) and not m.is_eliminated:
 			var to := Vector3(pos[i + 1], m.global_position.y, pos[i + 2])
 			if m.global_position.distance_to(to) > 0.05:
@@ -1420,7 +1581,7 @@ func _reconcile(own: PackedInt32Array, pos: PackedFloat32Array) -> void:
 		if kind == 0:
 			continue
 		var lo := 1 - o if o >= 0 else o
-		var m: Marble = _nid.get(id)
+		var m: Marble = _by_nid(id)
 		if m == null or not is_instance_valid(m) or m.is_eliminated:
 			# el host la tiene y yo no (Púas, un clon...): aparece
 			var xz: Vector2 = where.get(id, Vector2.ZERO)

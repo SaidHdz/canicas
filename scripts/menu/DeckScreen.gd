@@ -1007,7 +1007,49 @@ func _build_skin_page() -> Control:
 			skin_changed.emit(slot))
 		grid.add_child(b)
 		_swatches.append(b)
+
+	# Efecto de disparo (todos traen Resortera; los demás salen en bolsas)
+	var fx_title := UiKit.label("EFECTO DE DISPARO", 24, UiKit.YELLOW, 7)
+	v.add_child(fx_title)
+	var frow := HBoxContainer.new()
+	frow.add_theme_constant_override("separation", 10)
+	v.add_child(frow)
+	var fprev := UiKit.button("", UiKit.BLUE, 24, 72, "flecha_izq")
+	fprev.custom_minimum_size = Vector2(88, 72)
+	fprev.add_theme_constant_override("icon_max_width", 32)
+	fprev.pressed.connect(func() -> void: _cycle_fx(-1))
+	frow.add_child(fprev)
+	var finfo := VBoxContainer.new()
+	finfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	finfo.alignment = BoxContainer.ALIGNMENT_CENTER
+	frow.add_child(finfo)
+	_fx_name = UiKit.label("", 28, Color.WHITE, 8)
+	_fx_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	finfo.add_child(_fx_name)
+	_fx_desc = UiKit.label("", 17, UiKit.CREAM, 5)
+	_fx_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	finfo.add_child(_fx_desc)
+	var fnext := UiKit.button("", UiKit.BLUE, 24, 72, "flecha_der")
+	fnext.custom_minimum_size = Vector2(88, 72)
+	fnext.add_theme_constant_override("icon_max_width", 32)
+	fnext.pressed.connect(func() -> void: _cycle_fx(1))
+	frow.add_child(fnext)
 	return v
+
+
+var _fx_name: Label
+var _fx_desc: Label
+
+
+func _cycle_fx(dir: int) -> void:
+	var ids: Array = GameConfig.SHOT_FX.keys()
+	var idx := maxi(ids.find(GameConfig.shot_fx), 0)
+	for step in range(1, ids.size() + 1):
+		var cand := String(ids[posmod(idx + dir * step, ids.size())])
+		if GameConfig.owned_shot_fx.has(cand):
+			GameConfig.set_shot_fx(cand)
+			break
+	_refresh_skin()
 
 
 func _cycle_style(dir: int) -> void:
@@ -1044,6 +1086,11 @@ func _refresh_skin() -> void:
 		if s["id"] == cur:
 			_style_name.text = String(s["name"])
 			_style_desc.text = String(s["desc"])
+	if _fx_name:
+		var fxd: Dictionary = GameConfig.SHOT_FX.get(GameConfig.shot_fx, GameConfig.SHOT_FX["resortera"])
+		var have := GameConfig.owned_shot_fx.size()
+		_fx_name.text = String(fxd["name"])
+		_fx_desc.text = String(fxd["desc"]) + ("  ·  %d/%d" % [have, GameConfig.SHOT_FX.size()])
 	var ci := int(cfg.get("color_index", 0))
 	_color_name.text = "COLOR: %s" % String(GameConfig.COLOR_PRESETS[ci]["name"])
 	for i in _swatches.size():
