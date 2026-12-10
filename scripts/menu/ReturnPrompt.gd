@@ -44,7 +44,7 @@ func _ready() -> void:
 	var t := UiKit.label("SALISTE DE LA PARTIDA", 40, UiKit.YELLOW, 10)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	var who := UiKit.label("%s AÚN TE ESPERA" % Lan.return_name(), 30, UiKit.CREAM, 8)
+	var who := UiKit.label(tr("%s AÚN TE ESPERA") % _who(), 30, UiKit.CREAM, 8)
 	who.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	who.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(who)
@@ -88,14 +88,20 @@ var _left := 0.0
 
 func _tick_text() -> void:
 	if _busy:
-		_sub.text = "ENTRANDO" + ".".repeat(int(_dots * 2.5) % 4)
+		_sub.text = tr("ENTRANDO") + ".".repeat(int(_dots * 2.5) % 4)
 		return
 	_left = Lan.return_left()
 	if _left <= 0.0:
 		Lan.give_up_return()
 		_close()
 		return
-	_sub.text = "LA MESA SIGUE COMO LA DEJASTE · %d S" % int(ceil(_left))
+	_sub.text = tr("LA MESA SIGUE COMO LA DEJASTE · %d S") % int(ceil(_left))
+
+
+## Nombre del amigo; el "TU AMIGO" de respaldo se traduce (solo para mostrar).
+func _who() -> String:
+	var n := Lan.return_name()
+	return tr(n) if n == "TU AMIGO" else n
 
 
 func _on_no() -> void:

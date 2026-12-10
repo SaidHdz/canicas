@@ -76,7 +76,7 @@ class TazoChip extends Control:
 		is_ready = p_ready
 		used = p_used
 		interactive = p_interactive
-		_name_label.text = TazoDB.get_display_name(p_id)
+		_name_label.text = tr(TazoDB.get_display_name(p_id))
 		# Nombres largos (BARRICADA, TERREMOTO) bajan a 8 px para caber en el chip
 		_name_label.add_theme_font_size_override("font_size", 15 if _name_label.text.length() <= 8 else 12)
 		# Palabras en 10 px (la fuente pixel es ancha); el costo numérico más grande
@@ -216,7 +216,7 @@ func refresh(viewer: Marble, interactive: bool, used_tazo_id: String) -> void:
 		_costs.append(cost)
 		var can_use := viewer.can_afford_tazo(id) and viewer.is_tazo_usable(id) and not viewer.is_eliminated
 		chip.set_state(id, float(_adrenaline) / float(cost), can_use, id == used_tazo_id, interactive)
-	_meter_label.text = "ADRENALINA %d" % _adrenaline
+	_meter_label.text = tr("ADRENALINA %d") % _adrenaline
 	queue_redraw()
 
 
@@ -249,7 +249,7 @@ func _on_chip_tapped(chip: TazoChip) -> void:
 	elif not chip.is_ready:
 		chip.shake()
 		var falta := chip._cost - _adrenaline
-		tazo_denied.emit(chip.slot_idx, "FALTAN %d" % falta if falta > 0 else "NO DISPONIBLE")
+		tazo_denied.emit(chip.slot_idx, tr("FALTAN %d") % falta if falta > 0 else "NO DISPONIBLE")
 		show_tip(chip, 1.6)
 	else:
 		chip._pop(1.12)

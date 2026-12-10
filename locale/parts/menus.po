@@ -1,0 +1,631 @@
+# Menús (scripts/menu/*.gd salvo LanLobby, MegafonoPanel, ReturnPrompt)
+msgid "AJUSTES"
+msgstr "SETTINGS"
+
+msgid "SONIDO"
+msgstr "SOUND"
+
+msgid "MÚSICA"
+msgstr "MUSIC"
+
+msgid "IDIOMA"
+msgstr "LANGUAGE"
+
+msgid "CRÉDITOS"
+msgstr "CREDITS"
+
+msgid "PRIVACIDAD DE ANUNCIOS"
+msgstr "AD PRIVACY"
+
+msgid "SALIR"
+msgstr "EXIT"
+
+msgid "MÚSICA DEL MENÚ"
+msgstr "MENU MUSIC"
+
+msgid "MÚSICA DE PARTIDA"
+msgstr "MATCH MUSIC"
+
+msgid "CERRAR"
+msgstr "CLOSE"
+
+msgid "SIN MÚSICA"
+msgstr "NO MUSIC"
+
+msgid "ENCENDIDO"
+msgstr "ON"
+
+msgid "APAGADO"
+msgstr "OFF"
+
+msgid "FALTAN"
+msgstr "TIME LEFT"
+
+msgid "ESPERAR"
+msgstr "WAIT"
+
+msgid "-30 MIN GRATIS (%d)"
+msgstr "-30 MIN FREE (%d)"
+
+msgid "VER ANUNCIO: -30 MIN (%d)"
+msgstr "WATCH AD: -30 MIN (%d)"
+
+msgid "YA NO HAY MÁS ANUNCIOS PARA ESTA"
+msgstr "NO MORE ADS FOR THIS ONE"
+
+msgid "¡LISTA!"
+msgstr "READY!"
+
+msgid "¡ABRIR!"
+msgstr "OPEN!"
+
+msgid "ABRIR YA  %d"
+msgstr "OPEN NOW  %d"
+
+msgid "TIENES %d MONEDAS"
+msgstr "YOU HAVE %d COINS"
+
+msgid "TE FALTAN %d MONEDAS"
+msgstr "%d COINS SHORT, BRO"
+
+msgid "¡-30 MINUTOS!"
+msgstr "-30 MINUTES! W"
+
+msgid "NO HAY ANUNCIO AHORITA, INTENTA EN UN RATO"
+msgstr "NO ADS RIGHT NOW, TRY AGAIN IN A BIT"
+
+msgid "NIVEL %d"
+msgstr "LEVEL %d"
+
+msgid "DESLIZA PARA GIRARLO · DOBLE TOQUE LO ENDEREZA"
+msgstr "SWIPE TO SPIN · DOUBLE TAP TO RESET"
+
+msgid "BILLAR 1V1"
+msgstr "POOL 1V1"
+
+msgid "CARRERA"
+msgstr "CAREER"
+
+msgid "CAOS"
+msgstr "CHAOS"
+
+msgid "CONTRARRELOJ"
+msgstr "RUSH"
+
+msgid "RETO DIARIO"
+msgstr "DAILY CHALLENGE"
+
+msgid "1 contra 1: mete tus canicas antes que el rival"
+msgstr "1v1: sink all your marbles before your rival does"
+
+msgid "Niveles sin fin: limpia la mesa con pocos tiros y gana estrellas"
+msgstr "Endless levels: clear the table in few shots and earn stars"
+
+msgid "Billar loco: mesas raras, hielo, aceite, bombas y Tazos a cada rato"
+msgstr "Unhinged pool: weird tables, ice, oil, bombs and Caps nonstop"
+
+msgid "60 segundos: mete seguido para subir la racha (hasta x5) y gana canicas"
+msgstr "60 seconds: keep sinking to build a streak (up to x5) and earn Marbux"
+
+msgid "Un solo tiro y un Tazo: mete 3 canicas de un golpe"
+msgstr "One shot, one Cap: sink 3 marbles in a single hit"
+
+msgid "VS AMIGO"
+msgstr "VS FRIEND"
+
+msgid "EN LÍNEA"
+msgstr "ONLINE"
+
+msgid "JUGAR"
+msgstr "PLAY"
+
+msgid "VS IA"
+msgstr "VS BOT"
+
+msgid "MISMO CEL"
+msgstr "SAME PHONE"
+
+msgid "%d JUG."
+msgstr "%d PLAYERS"
+
+msgid "VAS EN EL NIVEL %d"
+msgstr "YOU'RE ON LEVEL %d"
+
+msgid "RÉCORD: %d"
+msgstr "BEST: %d"
+
+msgid "HOY YA LO GANASTE"
+msgstr "ALREADY WON TODAY. BIG W"
+
+msgid "PREMIO: 4 MONEDAS, 60 CANICAS Y BOLSA"
+msgstr "PRIZE: 4 COINS, 60 MARBUX AND A BAG"
+
+msgid "EN FILA"
+msgstr "QUEUED"
+
+msgid "GANA PARTIDAS PARA CONSEGUIR BOLSAS"
+msgstr "WIN MATCHES TO GET BAGS"
+
+msgid "EN FILA: SE ABRE SOLA CUANDO ACABE LA OTRA"
+msgstr "QUEUED: OPENS AFTER THE CURRENT ONE"
+
+msgid "MEGÁFONO"
+msgstr "MEGAPHONE"
+
+msgid "%s · %d PTS"
+msgstr "%s · %d PTS"
+
+msgid "(SIGUIENTE: %d)"
+msgstr "(NEXT: %d)"
+
+msgid "TIENDA"
+msgstr "SHOP"
+
+msgid "INICIO"
+msgstr "HOME"
+
+msgid "MAZO"
+msgstr "DECK"
+
+msgid "CANICAS"
+msgstr "MARBLES"
+
+msgid "+%d MONEDAS"
+msgstr "+%d COINS"
+
+msgid "+%d CANICAS"
+msgstr "+%d MARBUX"
+
+msgid "Ya están en tu cartera."
+msgstr "Already in your wallet."
+
+msgid "Ya están en tu bolsa."
+msgstr "Already in your stash."
+
+msgid "¡TE LLEGÓ UN REGALO!"
+msgstr "YOU GOT A GIFT!"
+
+msgid "Foto de perfil nueva: póntela en tu perfil."
+msgstr "New profile pic: equip it in your profile."
+
+msgid "¡FOTO NUEVA!"
+msgstr "NEW PIC!"
+
+msgid "¡FOTOS NUEVAS!"
+msgstr "NEW PICS!"
+
+msgid "EDITAR"
+msgstr "EDIT"
+
+msgid "SIN NOMBRE"
+msgstr "NO NAME"
+
+msgid "%d PTS · %s"
+msgstr "%d PTS · %s"
+
+msgid "PERFIL"
+msgstr "PROFILE"
+
+msgid "ESCRIBE TU NOMBRE"
+msgstr "ENTER YOUR NAME"
+
+msgid "LISTO"
+msgstr "READY"
+
+msgid "¡NOMBRE GUARDADO!"
+msgstr "NAME SAVED!"
+
+msgid "%d PTS  ·  %d GANADAS  ·  %d JUGADAS"
+msgstr "%d PTS  ·  %d WINS  ·  %d PLAYED"
+
+msgid "TU FOTO"
+msgstr "YOUR PIC"
+
+msgid "TUS FRASES"
+msgstr "YOUR QUIPS"
+
+msgid "Toca una frase para cambiarla"
+msgstr "Tap a quip to swap it"
+
+msgid "TU FESTEJO"
+msgstr "YOUR CELEBRATION"
+
+msgid "CONSÍGUELO EN LA TIENDA"
+msgstr "GET IT IN THE SHOP"
+
+msgid "PONTE UN NOMBRE: ASÍ TE ENCUENTRAN TUS AMIGOS"
+msgstr "PICK A NAME SO YOUR FRIENDS CAN FIND YOU"
+
+msgid "NOMBRE REGISTRADO: NADIE MÁS PUEDE USARLO"
+msgstr "NAME REGISTERED: IT'S ALL YOURS"
+
+msgid "ESE NOMBRE YA LO TIENE OTRO JUGADOR: ELIGE OTRO"
+msgstr "NAME ALREADY TAKEN: PICK ANOTHER ONE"
+
+msgid "EL NOMBRE NECESITA AL MENOS 2 LETRAS"
+msgstr "NAME NEEDS AT LEAST 2 LETTERS"
+
+msgid "SIN INTERNET: TU NOMBRE SE REGISTRA AL CONECTARTE"
+msgstr "NO INTERNET: YOUR NAME REGISTERS ONCE YOU'RE ONLINE"
+
+msgid "REVISANDO TU NOMBRE..."
+msgstr "CHECKING YOUR NAME..."
+
+msgid "ELIGE FRASE"
+msgstr "PICK A QUIP"
+
+msgid "HUECO %d:  %s"
+msgstr "SLOT %d:  %s"
+
+msgid "AQUÍ"
+msgstr "HERE"
+
+msgid "CAMBIAR"
+msgstr "SWAP"
+
+msgid "PONER"
+msgstr "EQUIP"
+
+msgid "%d CANICAS"
+msgstr "%d MARBUX"
+
+msgid "¡FRASE NUEVA!"
+msgstr "NEW QUIP UNLOCKED!"
+
+msgid "TE FALTAN CANICAS"
+msgstr "NOT ENOUGH MARBUX. BROKE ERA"
+
+msgid "BUSCANDO RIVAL"
+msgstr "FINDING RIVAL"
+
+msgid "Conectando..."
+msgstr "Connecting..."
+
+msgid "Hay poca gente buscando ahorita. Puedes seguir esperando o jugar contra la IA."
+msgstr "Not many people searching right now. Keep waiting or play the bot."
+
+msgid "MEJOR VS IA"
+msgstr "PLAY THE BOT"
+
+msgid "CANCELAR"
+msgstr "CANCEL"
+
+msgid "¡RIVAL ENCONTRADO!"
+msgstr "RIVAL FOUND!"
+
+msgid "ENTRANDO A LA MESA..."
+msgstr "HEADING TO THE TABLE..."
+
+msgid "NO SE PUDO BUSCAR"
+msgstr "SEARCH FAILED"
+
+msgid "REINTENTAR"
+msgstr "RETRY"
+
+msgid "Solo tú buscando ahorita"
+msgstr "Just you searching right now"
+
+msgid "%d buscando partida"
+msgstr "%d looking for a match"
+
+msgid "TU RIVAL SE FUE, BUSCANDO OTRO"
+msgstr "YOUR RIVAL DIPPED, FINDING ANOTHER"
+
+msgid "No hay conexión con el servidor. Revisa tu internet."
+msgstr "Can't reach the server. Check your internet."
+
+msgid "Tu juego es de otra versión. Actualízalo para jugar en línea."
+msgstr "Your game is on a different version. Update it to play online."
+
+msgid "El servidor está lleno, intenta en un rato."
+msgstr "The server is full, try again in a bit."
+
+msgid "Espera un minuto y vuelve a intentar."
+msgstr "Wait a minute and try again."
+
+msgid "Algo falló. Vuelve a intentar."
+msgstr "Something broke. Try again."
+
+msgid "BOLSA"
+msgstr "BAG"
+
+msgid "¡RASCA PARA ABRIR!"
+msgstr "SCRATCH TO OPEN!"
+
+msgid "TOCA PARA SEGUIR  (%d/%d)"
+msgstr "TAP TO CONTINUE  (%d/%d)"
+
+msgid "TOCA PARA SEGUIR"
+msgstr "TAP TO CONTINUE"
+
+msgid "TOCA PARA TERMINAR"
+msgstr "TAP TO FINISH"
+
+msgid "¡NUEVO!"
+msgstr "NEW!"
+
+msgid "¡MEJORA!"
+msgstr "UPGRADE!"
+
+msgid "REPETIDO  +%d CANICAS"
+msgstr "DUPE  +%d MARBUX"
+
+msgid "SIN STATS EXTRA"
+msgstr "NO BONUS STATS"
+
+msgid "¡LISTO!"
+msgstr "ALL DONE!"
+
+msgid "EFECTO DE DISPARO NUEVO"
+msgstr "NEW SHOT FX"
+
+msgid "FESTEJO NUEVO"
+msgstr "NEW CELEBRATION"
+
+msgid "FRASE NUEVA"
+msgstr "NEW QUIP"
+
+msgid "¡SKIN NUEVA!"
+msgstr "NEW SKIN!"
+
+msgid "Póntela en MAZO"
+msgstr "Equip it in DECK"
+
+msgid "BÁSICO"
+msgstr "BASIC"
+
+msgid "RARO"
+msgstr "RARE"
+
+msgid "ÉPICO"
+msgstr "EPIC"
+
+msgid "REGALO DEL DÍA"
+msgstr "DAILY GIFT"
+
+msgid "UNO CADA DÍA"
+msgstr "ONE EVERY DAY"
+
+msgid "BOLSAS DE BOTANA"
+msgstr "SNACK BAGS"
+
+msgid "SE ABREN AL COMPRARLAS"
+msgstr "THEY OPEN RIGHT WHEN YOU BUY"
+
+msgid "CHICA"
+msgstr "SNACK SIZE"
+
+msgid "MEDIANA"
+msgstr "REGULAR"
+
+msgid "FAMILIAR"
+msgstr "PARTY SIZE"
+
+msgid "%d TAZOS"
+msgstr "%d CAPS"
+
+msgid "CAMBIAN EN %s"
+msgstr "NEW ONES IN %s"
+
+msgid "NUEVA"
+msgstr "NEW"
+
+msgid "FESTEJOS"
+msgstr "CELEBRATIONS"
+
+msgid "AL METER UNA CANICA"
+msgstr "WHEN YOU SINK A MARBLE"
+
+msgid "EFECTOS"
+msgstr "SHOT FX"
+
+msgid "AL SOLTAR TU TIRO"
+msgstr "WHEN YOU TAKE YOUR SHOT"
+
+msgid "ENVASES"
+msgstr "BOTTLES"
+
+msgid "PRÓXIMAMENTE"
+msgstr "COMING SOON"
+
+msgid "¡MUY PRONTO!"
+msgstr "VERY SOON, NO CAP!"
+
+msgid "MONEDAS"
+msgstr "COINS"
+
+msgid "PAGOS PRÓXIMAMENTE"
+msgstr "PAYMENTS COMING SOON"
+
+msgid "PAGOS: PRÓXIMAMENTE"
+msgstr "PAYMENTS: COMING SOON"
+
+msgid "%d CANICAS + %d MONEDAS"
+msgstr "%d MARBUX + %d COINS"
+
+msgid "¡TÓMALAS!"
+msgstr "CLAIM 'EM!"
+
+msgid "VUELVE MAÑANA"
+msgstr "COME BACK TOMORROW"
+
+msgid "GRATIS"
+msgstr "FREE"
+
+msgid "MAÑANA"
+msgstr "TOMORROW"
+
+msgid "+%d CANICAS  +%d MONEDAS"
+msgstr "+%d MARBUX  +%d COINS"
+
+msgid "VUELVE MAÑANA POR OTRO REGALO"
+msgstr "COME BACK TOMORROW FOR ANOTHER GIFT"
+
+msgid "+%d MONEDA"
+msgstr "+%d COIN"
+
+msgid "TE QUEDAN %d HOY"
+msgstr "%d LEFT TODAY"
+
+msgid "VER ANUNCIO"
+msgstr "WATCH AD"
+
+msgid "VUELVE MAÑANA POR MÁS"
+msgstr "COME BACK TOMORROW FOR MORE"
+
+msgid "SIN ANUNCIOS"
+msgstr "NO ADS"
+
+msgid "YA NO VES ANUNCIOS. ¡GRACIAS!"
+msgstr "AD-FREE. THANKS, LEGEND!"
+
+msgid "Y LOS PREMIOS DE ANUNCIO TE SALEN GRATIS"
+msgstr "AND AD REWARDS ARE FREE FOR YOU"
+
+msgid "TIENES"
+msgstr "OWNED"
+
+msgid "YA LA TIENES"
+msgstr "ALREADY OWNED"
+
+msgid "COMPRAR  %d"
+msgstr "BUY  %d"
+
+msgid "FALTAN %d"
+msgstr "NEED %d"
+
+msgid "JUEGA PARTIDAS PARA GANAR MÁS"
+msgstr "PLAY MATCHES TO EARN MORE"
+
+msgid "TRAE %d TAZOS"
+msgstr "CONTAINS %d CAPS"
+
+msgid "%d A %d CANICAS  ·  %d A %d MONEDAS"
+msgstr "%d TO %d MARBUX  ·  %d TO %d COINS"
+
+msgid "PROBABILIDAD POR TAZO"
+msgstr "ODDS PER CAP"
+
+msgid "SE PONE EN MAZO › CANICA"
+msgstr "EQUIP IT IN DECK › MARBLE"
+
+msgid "¡%s! YA ES TU ENVASE"
+msgstr "%s! IT'S YOUR BOTTLE NOW"
+
+msgid "SALE CUANDO METES UNA CANICA"
+msgstr "PLAYS WHEN YOU SINK A MARBLE"
+
+msgid "SE ESCOGE EN TU PERFIL"
+msgstr "PICK IT IN YOUR PROFILE"
+
+msgid "¡FESTEJO NUEVO! YA LO TRAES PUESTO"
+msgstr "NEW CELEBRATION! ALREADY EQUIPPED"
+
+msgid "¡EFECTO NUEVO! YA LO TRAES PUESTO"
+msgstr "NEW SHOT FX! ALREADY EQUIPPED"
+
+msgid "¡CANICA NUEVA! PÓNTELA EN MAZO"
+msgstr "NEW MARBLE! EQUIP IT IN DECK"
+
+msgid "FALTAN %d CANICAS"
+msgstr "%d MARBUX SHORT"
+
+msgid "FALTAN %d MONEDAS"
+msgstr "%d COINS SHORT"
+
+msgid "COLECCIÓN  %d/%d"
+msgstr "COLLECTION  %d/%d"
+
+msgid "COLECCIÓN"
+msgstr "COLLECTION"
+
+msgid "POR CONSEGUIR · SALEN EN BOLSAS"
+msgstr "LOCKED · FOUND IN BAGS"
+
+msgid "TAZOS"
+msgstr "CAPS"
+
+msgid "CANICA"
+msgstr "MARBLE"
+
+msgid "TU MAZO"
+msgstr "YOUR DECK"
+
+msgid "SUBIR NIVEL"
+msgstr "LEVEL UP"
+
+msgid "ADRENALINA"
+msgstr "HYPE"
+
+msgid "PROMEDIO"
+msgstr "AVERAGE"
+
+msgid "VER"
+msgstr "SEE"
+
+msgid "TODOS"
+msgstr "ALL"
+
+msgid "NV MÁX"
+msgstr "LV MAX"
+
+msgid "▲ NV%d"
+msgstr "▲ LV%d"
+
+msgid "NV%d · %d/%d"
+msgstr "LV%d · %d/%d"
+
+msgid "CONSÍGUELO EN LAS BOLSAS DE BOTANA"
+msgstr "GET IT FROM SNACK BAGS"
+
+msgid "USAR"
+msgstr "USE"
+
+msgid "ELIGE QUÉ TAZO ENTRA EN LUGAR DE %s"
+msgstr "PICK THE CAP THAT REPLACES %s"
+
+msgid "Toca un Tazo para ver qué hace o usarlo"
+msgstr "Tap a Cap to see what it does or use it"
+
+msgid "TOCA EL TAZO DE TU MAZO QUE QUIERES CAMBIAR POR %s"
+msgstr "TAP THE CAP IN YOUR DECK TO SWAP FOR %s"
+
+msgid "VER EN 3D"
+msgstr "VIEW IN 3D"
+
+msgid "%d ADRENALINA"
+msgstr "%d HYPE"
+
+msgid "EXTRAS POR SER %s: %d"
+msgstr "%s BONUS STATS: %d"
+
+msgid "PLÁSTICO: SIN EXTRAS (LAS RAREZAS ALTAS TRAEN MÁS)"
+msgstr "PLASTIC: NO BONUS STATS (HIGHER RARITIES GET MORE)"
+
+msgid "MEJORAR A NIVEL %d: -2 DE COSTO Y +8%% A SUS EXTRAS"
+msgstr "UPGRADE TO LEVEL %d: -2 COST AND +8%% BONUS STATS"
+
+msgid "MEJORAR  %d"
+msgstr "UPGRADE  %d"
+
+msgid "%s NV%d: %s"
+msgstr "%s LV%d: %s"
+
+msgid "NIVEL MÁXIMO"
+msgstr "MAX LEVEL"
+
+msgid "SUBIR A NV%d · %d CANICAS · %d/%d REPETIDOS"
+msgstr "LEVEL UP TO LV%d · %d MARBUX · %d/%d DUPES"
+
+msgid "¡%s SUBIÓ A NIVEL %d!"
+msgstr "%s HIT LEVEL %d! W"
+
+msgid "EFECTO DE DISPARO"
+msgstr "SHOT FX"
+
+msgid "(solo billar)"
+msgstr "(pool only)"
+
+msgid "J%d"
+msgstr "P%d"
+

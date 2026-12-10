@@ -126,25 +126,37 @@ func dust_hit(pos: Vector3, power: float, spray: Vector3) -> void:
 
 ## KABOOM de caricatura (Bomba de Tiempo, la moneda que revienta el triángulo): chispazo, nube de
 ## bolas con contorno, se calienta y queda un aro de humo. `radius` = radio de la nube en la mesa.
+var _booms: Array[MeshInstance3D] = []   # pool de KABOOMs (se esconden y se reusan)
+
+
 func kaboom(pos: Vector3, radius: float, secs := 0.95) -> void:
-	var mi := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(2.0, 2.0)
-	mi.mesh = q
-	var sm := ShaderMaterial.new()
-	sm.shader = KABOOM_SHADER
+	var mi: MeshInstance3D = null
+	for b in _booms:
+		if not b.visible:
+			mi = b
+			break
+	if mi == null:
+		mi = MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(2.0, 2.0)
+		mi.mesh = q
+		var nsm := ShaderMaterial.new()
+		nsm.shader = KABOOM_SHADER
+		mi.material_override = nsm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.extra_cull_margin = 8.0
+		add_child(mi)
+		_booms.append(mi)
+	var sm: ShaderMaterial = mi.material_override
 	sm.set_shader_parameter("seed", randf() * 40.0)
 	sm.set_shader_parameter("progress", 0.0)
-	mi.material_override = sm
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.extra_cull_margin = 8.0
-	add_child(mi)
+	mi.visible = true
 	# el cuadro mide 2 y la nube llega a ~0.75 de la mitad: escala para que la nube mida `radius`
 	mi.global_position = Vector3(pos.x, Marble.MARBLE_RADIUS * 2.0, pos.z)
 	mi.scale = Vector3.ONE * radius / 0.75
 	var tw := create_tween().set_ignore_time_scale(true)
 	tw.tween_method(func(v: float) -> void: sm.set_shader_parameter("progress", v), 0.0, 1.0, secs)
-	tw.tween_callback(mi.queue_free)
+	tw.tween_callback(func() -> void: mi.visible = false)
 
 
 func _make_slot() -> Dictionary:

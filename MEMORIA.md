@@ -2,7 +2,7 @@
 
 Nombre oficial del juego: **Super Cursed Pool** (en tienda: "Super Cursed Pool: Billiards"). El repo, la carpeta, el servidor y el paquete Android (`com.canicas.juego`) siguen con "canicas"; la moneda común del juego sigue llamándose CANICAS.
 
-Estado al 10 de diciembre de 2026 (última versión publicada: **v0.9.14**, code 42, paquete `com.devdiavlo.supercursedpool`).
+Estado al 10 de diciembre de 2026 (última versión publicada: **v0.9.15**, code 43, paquete `com.devdiavlo.supercursedpool`).
 
 ## Qué es
 Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias", con estilo cel-shading (contornos de tinta, halftone).
@@ -322,6 +322,23 @@ Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias
   quedaba en 0 y la Mesa Chueca las tapaba). Su altura = `Arena.tilt_height(xz)` absoluta, en cada foto y en cada paso de
   la inclinación (`_on_tilt_moved`). La piñata guarda su tamaño en `_size_mult` = 1.55 (antes el invitado la regresaba a 1
   al refrescar la canica) y en el host ahora va apoyada en el tapete (y = 1.55 R).
+
+## Idiomas (inglés con memes) — `locale/`
+- Español es el texto del código (msgid). Inglés en `locale/en.po`, que se ARMA con `python tools/merge_po.py`
+  juntando `locale/parts/*.po` (avisa choques: un mismo texto no puede tener dos traducciones).
+- Cómo agregar otro idioma y reglas de `tr()`: `locale/LEEME.md`. Términos fijos y tono: `locale/GLOSARIO.md`
+  (CANICAS moneda = MARBUX, TAZO = CAP, ADRENALINA = HYPE, JAJA = LMAO…).
+- Label/Button/Label3D se traducen solos si el texto COMPLETO es un msgid; lo armado con `%`, `+`, `.to_upper()` o
+  `draw_string` va con `tr("…%d…") % x`. Fallback "es" + `es.po` vacío a propósito.
+- Ajustes: botones ESPAÑOL / ENGLISH (`GameConfig.language`, "auto" = idioma del teléfono, si no hay → inglés).
+- En línea: los avisos armados viajan como plantilla (`_flash_fmt` → "tpl"/"args") y cada teléfono los arma en
+  su idioma. Lo que manda el servidor (ideas del Megáfono) y los nombres de jugador no se traducen.
+- Pendiente: "LISTO" = READY en todos lados (botón de guardar nombre también); "MINION" sin traducir (es IP ajena).
+
+## Efectos en pool (sin crear/borrar nodos por tiro)
+- ShotTrail (se esconde y se reusa: `_busy`/`_retire`), KABOOM de ImpactFX (`_booms`), ovni del festejo (vista 3D
+  guardada en el nodo "UfoPool" del HUD), aro "carga" y globo ¡PAM! de ShotFX (nodos FxCargaRing / FxComicBurst).
+- JuiceManager e ImpactFX burst/polvo ya eran pools. Shader del KABOOM en EffectWarmup.
 
 ## Ideas de mesas (pendientes; los modelos 3D los hace un amigo del usuario)
 - **Sartén:** el mapa es una sartén.

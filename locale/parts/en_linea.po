@@ -1,0 +1,365 @@
+# Parte: en línea / LAN (NetBilliardMatch, LanLobby, MegafonoPanel, ReturnPrompt)
+
+# --- ReturnPrompt.gd
+msgid "SALISTE DE LA PARTIDA"
+msgstr "YOU LEFT THE MATCH"
+
+msgid "%s AÚN TE ESPERA"
+msgstr "%s IS STILL WAITING"
+
+msgid "TU AMIGO"
+msgstr "YOUR FRIEND"
+
+msgid "NO"
+msgstr "NO"
+
+msgid "ENTRAR"
+msgstr "JOIN"
+
+msgid "ENTRANDO"
+msgstr "JOINING"
+
+msgid "LA MESA SIGUE COMO LA DEJASTE · %d S"
+msgstr "TABLE'S JUST HOW YOU LEFT IT · %d S"
+
+msgid "YA NO SE PUDO VOLVER: LA PARTIDA SE ACABÓ"
+msgstr "COULDN'T REJOIN: THE MATCH IS OVER"
+
+# --- LanLobby.gd
+msgid "NO SE PUDO CONECTAR"
+msgstr "COULDN'T CONNECT"
+
+msgid "ACTUALICEN LOS DOS EL JUEGO"
+msgstr "YOU BOTH NEED TO UPDATE THE GAME"
+
+msgid "ESA SALA YA ESTÁ LLENA"
+msgstr "THAT ROOM IS FULL"
+
+msgid "NO SE PUDO ABRIR LA SALA"
+msgstr "COULDN'T OPEN THE ROOM"
+
+msgid "ESA SALA NO EXISTE"
+msgstr "THAT ROOM DOESN'T EXIST"
+
+msgid "EL SERVIDOR ESTÁ LLENO, INTENTA EN UN RATO"
+msgstr "SERVER IS FULL, TRY AGAIN SOON"
+
+msgid "ESPERA UN MINUTO Y VUELVE A INTENTAR"
+msgstr "WAIT A MINUTE AND TRY AGAIN"
+
+msgid "VS AMIGO"
+msgstr "VS FRIEND"
+
+msgid "Por internet desde donde sea, o en la misma Wi-Fi sin internet"
+msgstr "Online from anywhere, or on the same Wi-Fi with no internet"
+
+msgid "CREAR SALA"
+msgstr "CREATE ROOM"
+
+msgid "Te sale un código de 5 letras: pásaselo a tu amigo y entra desde donde esté."
+msgstr "You get a 5-letter code: send it to your friend so they can join from anywhere."
+
+msgid "SIN INTERNET: SALA EN LA WI-FI"
+msgstr "NO INTERNET: WI-FI ROOM"
+
+msgid "SALAS CERCA (MISMA WI-FI)"
+msgstr "NEARBY ROOMS (SAME WI-FI)"
+
+msgid "ENTRAR CON CÓDIGO"
+msgstr "JOIN WITH CODE"
+
+msgid "CÓDIGO"
+msgstr "CODE"
+
+msgid "No se pueden buscar salas en este teléfono. Entra con el código que le sale a tu amigo."
+msgstr "Can't search for rooms on this phone. Join with the code your friend gets."
+
+msgid "BUSCANDO SALAS"
+msgstr "SEARCHING FOR ROOMS"
+
+msgid "SALA DE %s"
+msgstr "%s'S ROOM"
+
+msgid "Ocupada"
+msgstr "Busy"
+
+msgid "Tiene otra versión del juego"
+msgstr "Different game version"
+
+msgid "Esperando rival"
+msgstr "Waiting for opponent"
+
+msgid "ESE CÓDIGO NO EXISTE"
+msgstr "THAT CODE DOESN'T EXIST"
+
+msgid "ENTRANDO A LA SALA DE %s"
+msgstr "JOINING %s'S ROOM"
+
+msgid "ENTRANDO A LA SALA"
+msgstr "JOINING ROOM"
+
+msgid "CANCELAR"
+msgstr "CANCEL"
+
+msgid "CÓDIGO DE TU SALA"
+msgstr "YOUR ROOM CODE"
+
+msgid "CREANDO SALA..."
+msgstr "CREATING ROOM..."
+
+msgid "SIN WI-FI"
+msgstr "NO WI-FI"
+
+msgid "Pásale este código a tu amigo: lo escribe en ENTRAR CON CÓDIGO, desde donde esté."
+msgstr "Send this code to your friend: they type it in JOIN WITH CODE, from anywhere."
+
+msgid "Tu amigo verá tu sala en su lista. Si no le sale, que escriba este código."
+msgstr "Your friend will see your room in their list. If not, they can type this code."
+
+msgid "COPIAR CÓDIGO"
+msgstr "COPY CODE"
+
+msgid "CÓDIGO COPIADO"
+msgstr "CODE COPIED"
+
+msgid "TÚ"
+msgstr "YOU"
+
+msgid "RIVAL"
+msgstr "RIVAL"
+
+msgid "EMPEZAR"
+msgstr "START"
+
+msgid "ESPERANDO A TU AMIGO"
+msgstr "WAITING FOR YOUR FRIEND"
+
+msgid "ESPERANDO A QUE %s EMPIECE"
+msgstr "WAITING FOR %s TO START"
+
+msgid "SALIR DE LA SALA"
+msgstr "LEAVE ROOM"
+
+msgid "%s · %d PTS"
+msgstr "%s · %d PTS"
+
+msgid "%s  NV.%d"
+msgstr "%s  LV.%d"
+
+msgid "TU AMIGO SALIÓ DE LA SALA"
+msgstr "YOUR FRIEND LEFT THE ROOM"
+
+msgid "SE CERRÓ LA SALA"
+msgstr "THE ROOM GOT CLOSED"
+
+# --- MegafonoPanel.gd
+msgid "FESTEJO"
+msgstr "CELEBRATION"
+
+msgid "SONIDO"
+msgstr "SOUND"
+
+msgid "EVENTO"
+msgstr "WORLD EVENT"
+
+msgid "MEGÁFONO"
+msgstr "MEGAPHONE"
+
+msgid "Tus ideas pueden salir en el juego"
+msgstr "Your ideas could end up in the game"
+
+msgid "TABLERO"
+msgstr "BOARD"
+
+msgid "TU IDEA"
+msgstr "YOUR IDEA"
+
+msgid "REINTENTAR"
+msgstr "RETRY"
+
+msgid "CARGANDO..."
+msgstr "LOADING..."
+
+msgid "SIN CONEXIÓN\nRevisa tu internet"
+msgstr "NO CONNECTION\nCheck your internet"
+
+msgid "¡YA VOTASTE ESTA SEMANA! GRACIAS"
+msgstr "ALREADY VOTED THIS WEEK! THANKS"
+
+msgid "AÚN NO HAY TABLERO"
+msgstr "NO BOARD YET"
+
+msgid "VOTA TU FAVORITA Y GANA"
+msgstr "VOTE YOUR FAVE AND GET"
+
+msgid "Cada semana publicamos aquí las mejores ideas que nos mandan.\n¡Manda la tuya en TU IDEA!"
+msgstr "Every week we post the best ideas you send us right here.\nSend yours in YOUR IDEA!"
+
+msgid "MANDAR MI IDEA"
+msgstr "SEND MY IDEA"
+
+msgid "de %s"
+msgstr "by %s"
+
+msgid "VOTOS"
+msgstr "VOTES"
+
+msgid "TU VOTO"
+msgstr "YOUR VOTE"
+
+msgid "VOTAR"
+msgstr "VOTE"
+
+msgid "¡GRACIAS!  +%d CANICAS  +%d MONEDA"
+msgstr "THANKS!  +%d MARBUX  +%d COIN"
+
+msgid "YA VOTASTE ESTA SEMANA"
+msgstr "ALREADY VOTED THIS WEEK"
+
+msgid "SIN CONEXIÓN, INTENTA OTRA VEZ"
+msgstr "NO CONNECTION, TRY AGAIN"
+
+msgid "ESE TABLERO YA CAMBIÓ"
+msgstr "THAT BOARD ALREADY CHANGED"
+
+msgid "¿DE QUÉ ES TU IDEA?"
+msgstr "WHAT'S YOUR IDEA FOR?"
+
+msgid "CUÉNTANOS TU IDEA"
+msgstr "TELL US YOUR IDEA"
+
+msgid "Ej: que salga un pollo gritando cuando metes 3 seguidas"
+msgstr "Ex: a screaming chicken pops up when you sink 3 in a row"
+
+msgid "TU NOMBRE O APODO (SALE EN LOS CRÉDITOS)"
+msgstr "YOUR NAME OR NICKNAME (GOES IN THE CREDITS)"
+
+msgid "Tu apodo"
+msgstr "Your nickname"
+
+msgid "ENVIAR IDEA"
+msgstr "SEND IDEA"
+
+msgid "Una idea por semana. Las mejores salen en el TABLERO para que todos voten."
+msgstr "One idea per week. The best ones go on the BOARD for everyone to vote on."
+
+msgid "Elige de qué es tu idea"
+msgstr "Pick what your idea is for"
+
+msgid "Escribe tu idea"
+msgstr "Write your idea"
+
+msgid "Pon tu nombre o apodo"
+msgstr "Add your name or nickname"
+
+msgid "ENVIANDO..."
+msgstr "SENDING..."
+
+msgid "¡IDEA ENVIADA!"
+msgstr "IDEA SENT!"
+
+msgid "YA MANDASTE TU IDEA ESTA SEMANA"
+msgstr "ALREADY SENT YOUR IDEA THIS WEEK"
+
+msgid "REVISA TU IDEA"
+msgstr "CHECK YOUR IDEA"
+
+msgid "TU IDEA DE ESTA SEMANA"
+msgstr "YOUR IDEA THIS WEEK"
+
+msgid "EN REVISIÓN"
+msgstr "IN REVIEW"
+
+msgid "¡ESTÁ EN EL TABLERO!"
+msgstr "IT'S ON THE BOARD!"
+
+msgid "NO PASÓ ESTA VEZ"
+msgstr "DIDN'T MAKE IT THIS TIME"
+
+msgid "mañana"
+msgstr "tomorrow"
+
+msgid "en %d días"
+msgstr "in %d days"
+
+msgid "Puedes mandar otra idea %s (el lunes)."
+msgstr "You can send another idea %s (on Monday)."
+
+msgid "VER EL TABLERO"
+msgstr "SEE THE BOARD"
+
+# --- NetBilliardMatch.gd
+msgid "REVANCHA"
+msgstr "REMATCH"
+
+msgid "SALIR"
+msgstr "EXIT"
+
+msgid "VOLVIENDO A LA MESA CON %s..."
+msgstr "REJOINING %s..."
+
+msgid "CONECTANDO CON %s..."
+msgstr "CONNECTING TO %s..."
+
+msgid "ESPERANDO A %s..."
+msgstr "WAITING FOR %s..."
+
+msgid "EMPIEZA %s"
+msgstr "%s GOES FIRST"
+
+msgid "CANICAS · TIENES %d"
+msgstr "MARBUX · YOU HAVE %d"
+
+msgid "EN LÍNEA"
+msgstr "ONLINE"
+
+msgid "PRONTO CONTARÁ PARA TU ARENA"
+msgstr "WILL COUNT FOR YOUR ARENA SOON"
+
+msgid "AMISTOSA"
+msgstr "FRIENDLY"
+
+msgid "NO CUENTA PARA TU ARENA"
+msgstr "DOESN'T COUNT FOR YOUR ARENA"
+
+msgid "¡GANASTE!"
+msgstr "BIG W!"
+
+msgid "¡PERDISTE!"
+msgstr "TOOK THE L!"
+
+msgid "ESPERANDO..."
+msgstr "WAITING..."
+
+msgid "TU AMIGO SE DESCONECTÓ"
+msgstr "YOUR FRIEND DISCONNECTED"
+
+msgid "%s SE FUE"
+msgstr "%s LEFT"
+
+msgid "TU AMIGO SALIÓ DE LA PARTIDA"
+msgstr "YOUR FRIEND LEFT THE MATCH"
+
+msgid "¡ACEPTAR REVANCHA!"
+msgstr "ACCEPT REMATCH!"
+
+msgid "%d SEG"
+msgstr "%d SEC"
+
+msgid "ARMANDO LA MESA..."
+msgstr "SETTING UP THE TABLE..."
+
+msgid "+3 CANICAS"
+msgstr "+3 MARBUX"
+
+msgid "%s SALIÓ DE LA PARTIDA"
+msgstr "%s LEFT THE MATCH"
+
+msgid "%s SALIÓ DE LA APP"
+msgstr "%s LEFT THE APP"
+
+msgid "RECONECTANDO CON %s..."
+msgstr "RECONNECTING TO %s..."
+
+msgid "LA PARTIDA SIGUE CUANDO VUELVA · %d S"
+msgstr "MATCH RESUMES WHEN THEY'RE BACK · %d S"

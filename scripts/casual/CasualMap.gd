@@ -38,7 +38,7 @@ func _ready() -> void:
 	var total := 0
 	for k in GameConfig.casual_stars:
 		total += int(GameConfig.casual_stars[k])
-	var tot := UiKit.label("%d ESTRELLAS" % total, 22, Color.WHITE, 7)
+	var tot := UiKit.label(tr("%d ESTRELLAS") % total, 22, Color.WHITE, 7)
 	tot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	top.add_child(tot)
 

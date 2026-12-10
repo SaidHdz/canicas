@@ -116,7 +116,7 @@ func _process(delta: float) -> void:
 	var secs := int(ceil(maxf(time_left, 0.0)))
 	if secs != _shown_secs:
 		_shown_secs = secs
-		floating_hud.set_card_text(1, "TIEMPO %d" % secs)
+		floating_hud.set_card_text(1, tr("TIEMPO %d") % secs)
 		if secs <= 10 and secs > 0:
 			juice.haptic(8)
 			_pop_card(1)
@@ -178,11 +178,11 @@ func _streak_fx(mult: int, pts: int, secs: float, own_in: int) -> void:
 	_flash_status("+%d s" % int(secs), UiKit.GREEN)
 	juice.play_combo_clack(clampf(0.4 + mult * 0.12, 0.4, 1.0), 2 + mult * 2)
 	if mult >= 2:
-		var txt := "RACHA x%d" % mult
+		var txt := tr("RACHA x%d") % mult
 		if streak >= 6:
-			txt = "¡EN LLAMAS! x%d" % mult
+			txt = tr("¡EN LLAMAS! x%d") % mult
 		elif own_in >= 3:
-			txt = "¡TRIPLE! x%d" % mult
+			txt = tr("¡TRIPLE! x%d") % mult
 		juice.spawn_callout(hud, get_viewport().get_visible_rect().size * Vector2(0.5, 0.36), txt, col)
 		camera_rig.add_trauma(0.12 + mult * 0.05, 0.5, Vector3.ZERO)
 		juice.haptic(15 + mult * 8)
@@ -215,11 +215,11 @@ func _finish_rush() -> void:
 	GameConfig.save_economy()
 	winner_label.text = "¡NUEVO RÉCORD!" if record and rush_points > 0 else "¡SE ACABÓ EL TIEMPO!"
 	var lines: Array[String] = []
-	lines.append("%d PUNTOS · %d CANICAS METIDAS" % [rush_points, rush_score])
-	lines.append("MEJOR RACHA: x%d · RÉCORD: %d" % [best_streak, GameConfig.rush_best])
-	lines.append("+%d CANICAS" % canicas)
+	lines.append(tr("%d PUNTOS · %d CANICAS METIDAS") % [rush_points, rush_score])
+	lines.append(tr("MEJOR RACHA: x%d · RÉCORD: %d") % [best_streak, GameConfig.rush_best])
+	lines.append(tr("+%d CANICAS") % canicas)
 	if coins > 0:
-		lines.append("+%d MONEDAS" % coins)
+		lines.append(tr("+%d MONEDAS") % coins)
 	economy_label.text = "\n".join(lines)
 	modal_restart_button.text = "OTRA VEZ"
 	game_over_modal.visible = true
@@ -231,8 +231,8 @@ func _update_hud() -> void:
 	if shooters.size() < 2:
 		return
 	var mult := mini(maxi(streak, 1), MAX_MULT)
-	floating_hud.set_card_text(0, ("%d  x%d" % [rush_points, mult]) if streak >= 2 else "PTS %d" % rush_points)
-	floating_hud.set_card_text(1, "TIEMPO %d" % int(ceil(maxf(time_left, 0.0))))
+	floating_hud.set_card_text(0, ("%d  x%d" % [rush_points, mult]) if streak >= 2 else tr("PTS %d") % rush_points)
+	floating_hud.set_card_text(1, tr("TIEMPO %d") % int(ceil(maxf(time_left, 0.0))))
 
 
 func _wants_coin_flip() -> bool:

@@ -12,6 +12,7 @@ const WARM_SPATIAL := [
 	preload("res://assets/shaders/vfx/vfx_estela_cabeza.gdshader"),
 	preload("res://assets/shaders/vfx/ovni_rayo.gdshader"),
 	preload("res://assets/shaders/vfx/ovni_piso.gdshader"),
+	preload("res://assets/shaders/vfx/vfx_kaboom_3d.gdshader"),
 ]
 const WARM_CANVAS := [
 	preload("res://assets/shaders/explosion_fire.gdshader"),

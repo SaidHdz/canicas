@@ -146,7 +146,7 @@ func refresh() -> void:
 	var vs_ai := GameConfig.game_mode == GameConfig.GameMode.VS_AI
 	_mode_btn.text = "VS IA" if vs_ai else "MISMO CEL"
 	_mode_btn.icon = UiKit.icon("vs_ia" if vs_ai else "jugadores")
-	_count_btn.text = "%d JUG." % GameConfig.player_count
+	_count_btn.text = tr("%d JUG.") % GameConfig.player_count
 	var mt := GameConfig.match_type
 	for k in _mode_tabs:
 		var b: Button = _mode_tabs[k]
@@ -156,12 +156,12 @@ func refresh() -> void:
 		b.modulate = Color.WHITE if on else Color(0.8, 0.78, 0.82)
 	var lvl := ""
 	if mt == "casual":
-		lvl = "  ·  VAS EN EL NIVEL %d" % GameConfig.casual_unlocked
+		lvl = "  ·  " + tr("VAS EN EL NIVEL %d") % GameConfig.casual_unlocked
 	elif mt == "rush" and GameConfig.rush_best > 0:
-		lvl = "  ·  RÉCORD: %d" % GameConfig.rush_best
+		lvl = "  ·  " + tr("RÉCORD: %d") % GameConfig.rush_best
 	elif mt == "reto":
-		lvl = "  ·  HOY YA LO GANASTE" if GameConfig.reto_done_day == GameConfig.today_key() else "  ·  PREMIO: 4 MONEDAS, 60 CANICAS Y BOLSA"
-	_mode_desc.text = String(MODE_DESC.get(mt, "")) + lvl
+		lvl = "  ·  " + (tr("HOY YA LO GANASTE") if GameConfig.reto_done_day == GameConfig.today_key() else tr("PREMIO: 4 MONEDAS, 60 CANICAS Y BOLSA"))
+	_mode_desc.text = tr(String(MODE_DESC.get(mt, ""))) + lvl
 	var solo := mt in ["casual", "rush", "reto"]
 	_count_btn.visible = false
 	_mode_btn.visible = not solo
@@ -305,9 +305,9 @@ func _overlay_parent() -> Control:
 
 func _refresh_arena() -> void:
 	var nxt := GameConfig.get_next_arena_min()
-	var txt := "%s · %d PTS" % [GameConfig.get_arena_name(), GameConfig.arena_points]
+	var txt := tr("%s · %d PTS") % [tr(GameConfig.get_arena_name()), GameConfig.arena_points]
 	if nxt > 0:
-		txt += "  (SIGUIENTE: %d)" % nxt
+		txt += "  " + tr("(SIGUIENTE: %d)") % nxt
 	_arena_label.text = txt
 
 

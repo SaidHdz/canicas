@@ -283,7 +283,7 @@ func _show_step() -> void:
 	var card: Control
 	if _step < tazos.size():
 		card = _tazo_card(tazos[_step])
-		_hint.text = "TOCA PARA SEGUIR  (%d/%d)" % [_step + 1, tazos.size() + _extra()]
+		_hint.text = tr("TOCA PARA SEGUIR  (%d/%d)") % [_step + 1, tazos.size() + _extra()]
 	elif _extra() > 0 and _step == tazos.size():
 		card = _skin_card(String(_result["skin"]))
 		_hint.text = "TOCA PARA SEGUIR"
@@ -314,7 +314,7 @@ func _tazo_card(t: Dictionary) -> Control:
 	p.add_child(v)
 
 	var res := String(t["result"])
-	var res_txt := "¡NUEVO!" if res == "nuevo" else ("¡MEJORA!" if res == "mejora" else "REPETIDO  +%d CANICAS" % int(t["canicas"]))
+	var res_txt := "¡NUEVO!" if res == "nuevo" else ("¡MEJORA!" if res == "mejora" else tr("REPETIDO  +%d CANICAS") % int(t["canicas"]))
 	var res_l := UiKit.label(res_txt, 34 if res != "repetido" else 26, UiKit.YELLOW if res != "repetido" else Color.WHITE, 9)
 	res_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(res_l)
@@ -357,9 +357,9 @@ func _summary_card() -> Control:
 	var t := UiKit.label("¡LISTO!", 44, UiKit.YELLOW, 10)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	v.add_child(_reward_row("canica", "+%d CANICAS" % int(_result.get("canicas", 0))))
+	v.add_child(_reward_row("canica", tr("+%d CANICAS") % int(_result.get("canicas", 0))))
 	if int(_result.get("monedas", 0)) > 0:
-		v.add_child(_reward_row("moneda", "+%d MONEDAS" % int(_result.get("monedas", 0))))
+		v.add_child(_reward_row("moneda", tr("+%d MONEDAS") % int(_result.get("monedas", 0))))
 	if _result.has("shot_fx"):
 		v.add_child(UiKit.label("EFECTO DE DISPARO NUEVO", 26, UiKit.YELLOW, 7))
 		var fl := UiKit.label(String((GameConfig.SHOT_FX.get(String(_result["shot_fx"]), {}) as Dictionary).get("name", "")), 32, Color.WHITE, 8)

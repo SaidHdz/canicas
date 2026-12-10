@@ -24,6 +24,7 @@ static func make(p_text: String, px: int = 24) -> EmoteBubble:
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text = tr(text)   # se mide abajo: traducir antes de medir
 	_lbl = Label.new()
 	_lbl.text = text
 	_lbl.add_theme_font_override("font", UiKit.FONT)

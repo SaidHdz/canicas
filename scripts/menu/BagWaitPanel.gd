@@ -106,7 +106,7 @@ func _refresh() -> void:
 		var opening := GameConfig.bag_state(slot) == "abriendo"
 		_ad.visible = opening
 		_ad.disabled = left <= 0
-		_ad.text = ("-30 MIN GRATIS (%d)" if GameConfig.no_ads else "VER ANUNCIO: -30 MIN (%d)") % left if left > 0 else "YA NO HAY MÁS ANUNCIOS PARA ESTA"
+		_ad.text = (tr("-30 MIN GRATIS (%d)") if GameConfig.no_ads else tr("VER ANUNCIO: -30 MIN (%d)")) % left if left > 0 else "YA NO HAY MÁS ANUNCIOS PARA ESTA"
 		UiKit.style_button(_ad, UiKit.PURPLE if left > 0 else UiKit.GREY)
 	if GameConfig.bag_state(slot) == "lista":
 		_time_l.text = "¡LISTA!"
@@ -118,9 +118,9 @@ func _refresh() -> void:
 	_time_l.text = HomeScreen._fmt_time(GameConfig.bag_remaining(slot))
 	var cost := GameConfig.bag_speedup_cost(slot)
 	var afford := GameConfig.monedas >= cost
-	_buy.text = "ABRIR YA  %d" % cost
+	_buy.text = tr("ABRIR YA  %d") % cost
 	UiKit.style_button(_buy, UiKit.GREEN if afford else UiKit.GREY)
-	_note.text = "" if afford else "TIENES %d MONEDAS" % GameConfig.monedas
+	_note.text = "" if afford else tr("TIENES %d MONEDAS") % GameConfig.monedas
 
 
 func _on_buy() -> void:
@@ -128,7 +128,7 @@ func _on_buy() -> void:
 		open_now.emit()
 		queue_free()
 		return
-	UiKit.toast(self, "TE FALTAN %d MONEDAS" % (GameConfig.bag_speedup_cost(slot) - GameConfig.monedas))
+	UiKit.toast(self, tr("TE FALTAN %d MONEDAS") % (GameConfig.bag_speedup_cost(slot) - GameConfig.monedas))
 
 
 func _on_ad() -> void:

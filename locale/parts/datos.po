@@ -1,0 +1,779 @@
+# TazoDB: nombres y descripciones de Tazos (CAPS)
+msgid "BOMBOCHA"
+msgstr "CHONK"
+
+msgid "Tu tiradora crece 40% en tamaño y peso este tiro"
+msgstr "Your shooter gets 40% bigger and heavier this shot"
+
+msgid "RAYO"
+msgstr "ZAP"
+
+msgid "Si tu tiradora toca una canica rival, el rival pierde su turno. 2 veces por partida"
+msgstr "If your shooter touches a rival marble, the rival loses their turn. 2 uses per match"
+
+msgid "FRENO"
+msgstr "SKRRT"
+
+msgid "Toca la pantalla mientras ruedas para frenar en seco"
+msgstr "Tap the screen while rolling to stop dead"
+
+msgid "IMAN"
+msgstr "POCKET RIZZ"
+
+msgid "Los hoyos jalan tus canicas este tiro"
+msgstr "Pockets pull your marbles in this shot"
+
+msgid "FANTASMA"
+msgstr "GHOSTED"
+
+msgid "Atraviesas las canicas rivales este tiro"
+msgstr "You phase right through rival marbles this shot"
+
+msgid "ONDA"
+msgstr "VIBE CHECK"
+
+msgid "Explosión que empuja todo en tu primer choque fuerte"
+msgstr "A blast that shoves everything on your first hard hit"
+
+msgid "BARRICADA"
+msgstr "GATEKEEP"
+
+msgid "Tapa el hoyo que más le sirve al rival por 2 turnos"
+msgstr "Blocks the rival's best pocket for 2 turns"
+
+msgid "PUAS"
+msgstr "SPIKY BOI"
+
+msgid "Hasta tu turno, si el rival mete tus canicas, regresan"
+msgstr "Until your turn, if the rival sinks your marbles, they come back"
+
+msgid "TERREMOTO"
+msgstr "TABLE FLIP"
+
+msgid "Sacude la mesa y revuelve todas las canicas"
+msgstr "Shakes the table and scrambles every marble"
+
+msgid "PORTALITO"
+msgstr "LIL PORTAL"
+
+msgid "Abre dos portales: uno a media mesa y otro junto a un hoyo"
+msgstr "Opens two portals: one mid-table and one next to a pocket"
+
+msgid "HOYO TRAICIONERO"
+msgstr "SUS POCKET"
+
+msgid "Abre un hoyo extra junto a una de tus canicas este tiro"
+msgstr "Opens an extra pocket next to one of your marbles this shot"
+
+msgid "HIDRA"
+msgstr "TRIPLE THREAT"
+
+msgid "Tu tiro se divide en 3 canicas"
+msgstr "Your shot splits into 3 marbles"
+
+msgid "BOMBA DE TIEMPO"
+msgstr "TIME BOMB"
+
+msgid "2.5 s después de tirar, tu tiradora explota y empuja todo"
+msgstr "2.5 s after you shoot, your shooter explodes and shoves everything"
+
+msgid "CAMBIAZO"
+msgstr "SWITCHEROO"
+
+msgid "Tus canicas cambian de lugar con las del rival"
+msgstr "Your marbles swap places with the rival's"
+
+msgid "ABDUCCIÓN"
+msgstr "ALIEN TAXI"
+
+msgid "Un ovni se lleva 2 de tus canicas y las deja junto a los hoyos"
+msgstr "A UFO picks up 2 of your marbles and drops them next to pockets"
+
+msgid "RELEVO"
+msgstr "TAG IN"
+
+msgid "Cambias de lugar con cualquiera de tus canicas"
+msgstr "Swap places with any of your marbles"
+
+msgid "DADOS"
+msgstr "PURE RNG"
+
+msgid "Un dado dice hacia dónde y otro cuántos segundos se mueven tus canicas"
+msgstr "One die picks the direction, the other how many seconds your marbles move"
+
+msgid "HOYO PORTÁTIL"
+msgstr "TO-GO POCKET"
+
+msgid "Suelta un hoyo extra en medio de la mesa durante tu tiro"
+msgstr "Drops an extra pocket mid-table during your shot"
+
+msgid "BOMBA DE HUMO"
+msgstr "SMOKE BOMB"
+
+msgid "Tapa media mesa con humo en el turno del rival: apunta a ciegas"
+msgstr "Smokes out half the table on the rival's turn: they aim blind"
+
+msgid "CHIRAS PELAS"
+msgstr "52 PICKUP"
+
+msgid "Teletransporta y revuelve al azar todas las canicas de la mesa"
+msgstr "Teleports and randomly scrambles every marble on the table"
+
+msgid "FRANCOTIRADOR"
+msgstr "AIMBOT"
+
+msgid "Tu guía se vuelve larguísima y te enseña hasta 3 rebotes"
+msgstr "Your aim line gets super long and shows up to 3 bounces"
+
+msgid "BOTELLAZO"
+msgstr "BOTTLE BONK"
+
+msgid "Zape a la botella del rival: una de sus canicas regresa a la mesa. 1 vez por partida"
+msgstr "Bonk the rival's bottle: one of their marbles goes back on the table. 1 use per match"
+
+msgid "CHANFLE"
+msgstr "CURVEBALL"
+
+msgid "Mientras ruedas, desliza el dedo a un lado y tu tiradora hace curva"
+msgstr "While rolling, swipe to one side and your shooter curves"
+
+msgid "MIRA CHUECA"
+msgstr "GASLIGHT"
+
+msgid "En su próximo turno la mira del rival miente unos grados"
+msgstr "On their next turn, the rival's aim lies by a few degrees"
+
+msgid "HOYO TÍMIDO"
+msgstr "INTROVERT POCKET"
+
+msgid "El hoyo que más le sirve al rival se encoge en su próximo turno"
+msgstr "The rival's best pocket shrinks on their next turn"
+
+msgid "PEGAMENTO"
+msgstr "CLINGY"
+
+msgid "La primera canica rival que toques se queda pegada hasta que acabe el turno del rival"
+msgstr "The first rival marble you touch stays stuck until the rival's turn ends"
+
+
+# TazoDB: Tazos retirados (por si salen en guardados viejos)
+msgid "MESA CHUECA"
+msgstr "TILTED"
+
+msgid "La mesa se inclina hacia un lado durante tu tiro y todo rueda para allá"
+msgstr "The table tilts to one side during your shot and everything rolls that way"
+
+msgid "TAPETE NUEVO"
+msgstr "FRESH FELT"
+
+msgid "Sin lodo, hielo, aceite ni bandas de flechas durante tu tiro"
+msgstr "No mud, ice, oil or arrow belts during your shot"
+
+msgid "HOYOS LOCOS"
+msgstr "POCKET ZOOMIES"
+
+msgid "Los hoyos cambian de lugar cada turno durante 4 turnos"
+msgstr "Pockets move to a new spot every turn for 4 turns"
+
+msgid "TORMENTA DE CORCHOLATAS"
+msgstr "SODA CAP STORM"
+
+msgid "Caen 3 corcholatas-bumper en la mesa y se quedan 2 turnos"
+msgstr "3 bumper soda caps drop on the table and stay for 2 turns"
+
+msgid "DIVIDIDO"
+msgstr "SPLIT"
+
+msgid "Lanzas un clon fantasma en ángulo abierto"
+msgstr "Launches a ghost clone at a wide angle"
+
+msgid "TRUEQUE"
+msgstr "TRADE OFFER"
+
+msgid "Cambias de lugar con la primera canica que golpees"
+msgstr "Swap places with the first marble you hit"
+
+msgid "Las bandas y bumpers rebotan con mucha más fuerza este tiro"
+msgstr "Rails and bumpers bounce way harder this shot"
+
+msgid "PINTURA"
+msgstr "PAINT JOB"
+
+msgid "Cae un bote de pintura: las canicas rivales que pasen por ahí se vuelven tuyas"
+msgstr "A paint can drops: rival marbles that roll through it become yours"
+
+msgid "PETARDO"
+msgstr "FIRECRACKER"
+
+msgid "Te vuelves bomba: al primer choque haces una mini explosión"
+msgstr "You become the bomb: your first hit sets off a mini explosion"
+
+
+# TazoDB: materiales (rareza) y stats extra
+msgid "PLASTICO"
+msgstr "PLASTIC"
+
+msgid "HOLOGRAFICO"
+msgstr "HOLO"
+
+msgid "PELUCHE"
+msgstr "PLUSH"
+
+msgid "+%d%% EMPUJE"
+msgstr "+%d%% PUSH"
+
+msgid "+%d%% ADRENALINA"
+msgstr "+%d%% HYPE"
+
+msgid "+%d%% IMÁN DE HOYO"
+msgstr "+%d%% POCKET PULL"
+
+msgid "+%d%% MONEDAS"
+msgstr "+%d%% COINS"
+
+
+# GameConfig: skins de canica (MARBLE_STYLES)
+msgid "LISA"
+msgstr "VANILLA"
+
+msgid "Brillosa con orilla de color"
+msgstr "Shiny with a colored rim"
+
+msgid "PASTEL"
+msgstr "SPRINKLES"
+
+msgid "Mate con chispitas de colores"
+msgstr "Matte with rainbow sprinkles"
+
+msgid "BOLA DE BILLAR"
+msgstr "POOL BALL"
+
+msgid "Círculo blanco con estrella"
+msgstr "White circle with a star"
+
+msgid "OJO DE GATO"
+msgstr "CAT'S EYE"
+
+msgid "Vidrio con su veta de color adentro"
+msgstr "Glass with a streak of color inside"
+
+msgid "REMOLINO"
+msgstr "SWIRLY"
+
+msgid "Caramelo de tres colores que gira"
+msgstr "Three-color candy that spins"
+
+msgid "GALAXIA"
+msgstr "GALAXY BRAIN"
+
+msgid "Nebulosa que se mueve y estrellas que titilan"
+msgstr "Drifting nebula and twinkling stars"
+
+msgid "GIS"
+msgstr "SIDEWALK CHALK"
+
+msgid "Gis de colores con rayones"
+msgstr "Colored chalk with scribbles"
+
+msgid "RAYADA"
+msgstr "STRIPES"
+
+msgid "Franja con estrella, como de billar"
+msgstr "A stripe and a star, pool-style"
+
+msgid "CUADROS"
+msgstr "CHECKERED"
+
+msgid "Cuadros de dos colores"
+msgstr "Two-color checkerboard"
+
+msgid "LUNARES"
+msgstr "POLKA DOTS"
+
+msgid "Lunares grandes y chiquitos"
+msgstr "Big dots and tiny dots"
+
+msgid "BOLA OCHO"
+msgstr "8 BALL"
+
+msgid "La negra de la suerte, con su 8"
+msgstr "Signs point to yes. Black, with its 8"
+
+msgid "AGÜITA"
+msgstr "FIZZY"
+
+msgid "Vidrio con burbujitas que suben"
+msgstr "Glass with tiny rising bubbles"
+
+msgid "PERLA"
+msgstr "PEARL"
+
+msgid "Nácar que brilla de colores"
+msgstr "Mother-of-pearl that shimmers in colors"
+
+msgid "CEBOLLA"
+msgstr "ONION"
+
+msgid "Listones de color torcidos en el vidrio"
+msgstr "Twisted color ribbons in the glass. It has layers"
+
+msgid "MÁRMOL"
+msgstr "MARBLE MARBLE"
+
+msgid "Piedra con vetas de oro que destellan"
+msgstr "Stone with sparkly gold veins"
+
+msgid "LECHOSA"
+msgstr "MILKY"
+
+msgid "Blanca como leche con flamas de color"
+msgstr "Milk white with colored flames"
+
+msgid "TREBOLITO"
+msgstr "LUCKY CLOVER"
+
+msgid "Vidrio con un trébol de verdad adentro"
+msgstr "Glass with a real clover inside"
+
+msgid "HOLOGRÁFICA"
+msgstr "HOLO"
+
+msgid "Foil de figuritas que brillan de colores"
+msgstr "Rare-card foil that shines in every color"
+
+msgid "METÁLICA"
+msgstr "CHROME"
+
+msgid "Cromo con reflejo y destellos"
+msgstr "Chrome with reflections and glints"
+
+msgid "Peludita con costura de pelota"
+msgstr "Fuzzy, with ball stitching"
+
+msgid "MOSCA"
+msgstr "FLY"
+
+msgid "Dálmata: blanca con manchas negras"
+msgstr "Looking fly: white with black spots, Dalmatian-style"
+
+msgid "JARABE"
+msgstr "SYRUP"
+
+msgid "Líquido espeso que se revuelve, con burbujas"
+msgstr "Thick goo that swirls, with bubbles"
+
+msgid "FRESAS CON CREMA"
+msgstr "STRAWBERRY CREAM"
+
+msgid "Crema y manchas de color que se mueven"
+msgstr "Cream and color blobs that move"
+
+msgid "MANGO CON CHILE"
+msgstr "SPICY MANGO"
+
+msgid "Pinceladas que dan vueltas"
+msgstr "Brushstrokes that spin around"
+
+msgid "LUMBRE"
+msgstr "LIT"
+
+msgid "Fuego por dentro que siempre sube"
+msgstr "Fire inside that always rises"
+
+msgid "PECERA"
+msgstr "FISHBOWL"
+
+msgid "Agua a nivel con pececitos nadando"
+msgstr "Water inside with tiny fish swimming"
+
+msgid "FUEGO FATUO"
+msgstr "WILL-O'-WISP"
+
+msgid "Una flama le da vueltas"
+msgstr "A flame circles around it"
+
+msgid "OJOTES"
+msgstr "GOOGLY EYES"
+
+msgid "Nudo de listones con ojos que miran para todos lados"
+msgstr "Ribbon knot with eyes looking every which way"
+
+msgid "PLANETA OJO"
+msgstr "EYE PLANET"
+
+msgid "Un planeta que te sigue con la mirada"
+msgstr "A planet that won't stop staring at you"
+
+msgid "La X de cromo verde flotando en vidrio negro"
+msgstr "The green chrome X floating in black glass"
+
+msgid "Tentáculos adentro y el símbolo chorreando"
+msgstr "Tentacles inside and the symbol dripping"
+
+
+# GameConfig: colores
+msgid "CARMESI"
+msgstr "CRIMSON"
+
+msgid "COBALTO"
+msgstr "COBALT"
+
+msgid "ESMERALDA"
+msgstr "EMERALD"
+
+msgid "ORO SOLAR"
+msgstr "SOLAR GOLD"
+
+msgid "AMATISTA"
+msgstr "AMETHYST"
+
+msgid "TURQUESA"
+msgstr "TURQUOISE"
+
+msgid "PLATA"
+msgstr "SILVER"
+
+msgid "OBSIDIANA"
+msgstr "OBSIDIAN"
+
+
+# GameConfig: arenas
+msgid "EL PATIO"
+msgstr "THE BACKYARD"
+
+msgid "LA BANQUETA"
+msgstr "THE SIDEWALK"
+
+msgid "EL TIANGUIS"
+msgstr "THE SWAP MEET"
+
+msgid "LA CANCHA"
+msgstr "THE COURT"
+
+msgid "EL PARQUE"
+msgstr "THE PARK"
+
+msgid "LA FERIA"
+msgstr "THE STATE FAIR"
+
+
+# GameConfig: bolsas (la tienda les quita 'BOLSA ')
+msgid "BOLSA CHICA"
+msgstr "SNACK SIZE BAG"
+
+msgid "BOLSA MEDIANA"
+msgstr "REGULAR BAG"
+
+msgid "BOLSA FAMILIAR"
+msgstr "PARTY SIZE BAG"
+
+msgid "CHICA"
+msgstr "SNACK SIZE"
+
+msgid "MEDIANA"
+msgstr "REGULAR"
+
+msgid "FAMILIAR"
+msgstr "PARTY SIZE"
+
+
+# GameConfig: envases (botellas)
+msgid "REFRESCO"
+msgstr "SODA"
+
+msgid "CAGUAMA"
+msgstr "TWO-LITER"
+
+msgid "GARRAFÓN"
+msgstr "WATER COOLER"
+
+msgid "MEZCALITO"
+msgstr "MASON JAR"
+
+msgid "ROSA MEXICANO"
+msgstr "HOT PINK"
+
+msgid "ORO RANCIO"
+msgstr "CURSED GOLD"
+
+
+# GameConfig: festejos
+msgid "AL AZAR"
+msgstr "RANDOM"
+
+msgid "EXPLOSIÓN"
+msgstr "KABOOM"
+
+msgid "HONGO NUCLEAR"
+msgstr "MUSHROOM CLOUD"
+
+msgid "OVNI GATO"
+msgstr "UFO CAT"
+
+msgid "NINGUNO"
+msgstr "NONE"
+
+
+# GameConfig: efectos de disparo
+msgid "RESORTERA"
+msgstr "SLINGSHOT"
+
+msgid "Toma vuelo como liga estirada"
+msgstr "Winds up like a stretched rubber band"
+
+msgid "COMETA"
+msgstr "COMET"
+
+msgid "Sale echando lumbre con chispitas"
+msgstr "Blasts off spitting fire and sparks"
+
+msgid "Abanico de púas de energía verde"
+msgstr "A fan of green energy spikes"
+
+msgid "CHISPA"
+msgstr "SPARK"
+
+msgid "Dos rayos del color de tu canica"
+msgstr "Two lightning bolts in your marble's color"
+
+msgid "NUBE"
+msgstr "POOF"
+
+msgid "Bocanadas de caricatura detrás de la canica"
+msgstr "Cartoon puffs trailing the marble"
+
+msgid "Sale forrada de magma y va goteando"
+msgstr "Launches coated in magma, dripping all the way"
+
+msgid "ESTRELLA FUGAZ"
+msgstr "SHOOTING STAR"
+
+msgid "Se vuelve una luz con su raya dorada"
+msgstr "Turns into a light with a golden streak"
+
+msgid "TÓXICO"
+msgstr "TOXIC"
+
+msgid "Aro verde neón y humo oscuro"
+msgstr "Neon green ring and dark smoke"
+
+
+# GameConfig: fotos de perfil
+msgid "GATITO"
+msgstr "KITTY"
+
+msgid "CARAJO"
+msgstr "BRUH"
+
+msgid "EL ABUELO"
+msgstr "GRANDPA"
+
+msgid "EL DEL YOGA"
+msgstr "YOGA GUY"
+
+msgid "TIGRE PENSANTE"
+msgstr "THINKING TIGER"
+
+msgid "MICHI TRISTE"
+msgstr "SAD KITTY"
+
+msgid "EL ASUSTADO"
+msgstr "SHOOK"
+
+msgid "Gana 3 partidas"
+msgstr "Win 3 matches"
+
+msgid "Juega 10 partidas"
+msgstr "Play 10 matches"
+
+msgid "Pierde 5 partidas"
+msgstr "Take 5 L's"
+
+msgid "Llega al nivel 10 de Carrera"
+msgstr "Reach level 10 in Career"
+
+msgid "Haz 300 puntos en Contrarreloj"
+msgstr "Score 300 points in Rush"
+
+
+# GameConfig: frases (emotes)
+msgid "+10,000 de aura"
+msgstr "+10,000 aura"
+
+msgid "Déjenlo cocinar"
+msgstr "Let him cook"
+
+msgid "Cine 🚬"
+msgstr "Cinema 🚬"
+
+msgid "Bro tiró con los pies 💀"
+msgstr "Bro shot with his feet 💀"
+
+msgid "¿Y ese tiro de NPC?"
+msgstr "What was that NPC shot?"
+
+msgid "Desinstala pls"
+msgstr "Uninstall pls"
+
+msgid "Se me resbaló el dedo"
+msgstr "My finger slipped"
+
+msgid "Puro RNG bro"
+msgstr "Pure RNG bro"
+
+msgid "Domadito"
+msgstr "Get rekt"
+
+msgid "Pura suerte"
+msgstr "Lucky shot"
+
+msgid "Nomás ganando ganan"
+msgstr "Can't lose if you win"
+
+msgid "Mi abuelita tira mejor"
+msgstr "My grandma shoots better"
+
+msgid "Tas de aguas"
+msgstr "You're mid"
+
+
+# GameConfig: nombres de jugador
+msgid "TÚ"
+msgstr "YOU"
+
+msgid "TU (J1)"
+msgstr "YOU (P1)"
+
+msgid "J%d"
+msgstr "P%d"
+
+msgid "J1"
+msgstr "P1"
+
+msgid "J2"
+msgstr "P2"
+
+msgid "J3"
+msgstr "P3"
+
+msgid "J4"
+msgstr "P4"
+
+
+# NewsPanel: novedades de la mesa
+msgid "¡NOVEDAD!"
+msgstr "NEW!"
+
+msgid "¡NOVEDADES!"
+msgstr "WHAT'S NEW!"
+
+msgid "¡VA!"
+msgstr "GOT IT!"
+
+msgid "HIELO"
+msgstr "ICE"
+
+msgid "Las canicas patinan: casi no frenan encima."
+msgstr "Marbles skate on it and barely slow down."
+
+msgid "ACEITE"
+msgstr "OIL"
+
+msgid "Resbaloso: la canica sigue de largo y no se para."
+msgstr "Slippery: the marble just keeps going and won't stop."
+
+msgid "BANDA"
+msgstr "CONVEYOR"
+
+msgid "Empuja las canicas hacia donde apuntan las flechas."
+msgstr "Pushes marbles the way the arrows point."
+
+msgid "HOYO QUE SE TAPA"
+msgstr "BLINKING POCKET"
+
+msgid "Se cierra unos turnos y luego se abre. Fíjate en el letrero."
+msgstr "Closes for a few turns, then opens again. Check the sign."
+
+msgid "PORTALES"
+msgstr "PORTALS"
+
+msgid "Entras por uno y sales por el otro del mismo color."
+msgstr "Go in one, come out the other one of the same color."
+
+msgid "LA DONA"
+msgstr "THE DONUT"
+
+msgid "Isla gigante en medio: hay que rodearla con rebotes."
+msgstr "Giant island in the middle: bank your shots around it."
+
+msgid "EL RELOJ"
+msgstr "THE CLOCK"
+
+msgid "La manecilla barre la mesa mientras ruedan las canicas y brinca una hora cada turno."
+msgstr "The clock hand sweeps the table while marbles roll, and jumps an hour every turn."
+
+msgid "LA ESTUFA"
+msgstr "THE STOVE"
+
+msgid "Cada turno se prenden hornillas: si una canica pasa encima, sale disparada."
+msgstr "Burners light up each turn: any marble that rolls over one gets launched."
+
+msgid "LA RULETA"
+msgstr "THE ROULETTE"
+
+msgid "Al tirar, arrastra en círculo lo que pasa encima. Si una canica se queda parada en ella, gira: verde = directo a tu botella, roja = +20 de adrenalina, negra = la escupe."
+msgstr "When you shoot, it drags whatever rolls over it in a circle. If a marble stops on it, it spins: green = straight to your bottle, red = +20 hype, black = it spits it out."
+
+msgid "LA PORTERÍA"
+msgstr "THE GOAL"
+
+msgid "No hay hoyos en las esquinas: mete gol en las porterías de las cabeceras."
+msgstr "No corner pockets: score goals in the nets at each end."
+
+msgid "PAREDES"
+msgstr "WALLS"
+
+msgid "Bloques en medio de la mesa: rebotan como banda."
+msgstr "Blocks in the middle of the table: they bounce like rails."
+
+msgid "TRIANGULITOS"
+msgstr "TRIANGLES"
+
+msgid "Rebotan las canicas mucho más fuerte, como pinball."
+msgstr "Marbles bounce off them way harder, pinball-style."
+
+msgid "BOMBA"
+msgstr "BOMB"
+
+msgid "Pégale 3 veces y explota empujando todo. Si la metes al hoyo: +50 de adrenalina."
+msgstr "Hit it 3 times and it explodes, shoving everything. Sink it: +50 hype."
+
+msgid "CHICLE"
+msgstr "GUM"
+
+msgid "Pegajosa: la canica que la toca se queda pegada en seco."
+msgstr "Sticky: any marble that touches it gets stuck on the spot."
+
+msgid "Grandota: cada golpe fuerte te da 1 moneda; a los 3 suelta canicas para los dos."
+msgstr "Big boi: every hard hit gives you 1 coin; after 3 it drops marbles for both of you."
+
+msgid "IMÁN"
+msgstr "MAGNET"
+
+msgid "Jala hacia ella las canicas que pasan cerca."
+msgstr "Pulls in any marbles that roll nearby."
+
+msgid "LA DORADA"
+msgstr "GOLDEN MARBLE"
+
+msgid "Métela cuando ya no te queden canicas para ganar. Si la metes antes, ¡pierdes!"
+msgstr "Sink it once you're out of marbles to win. Sink it too early and you lose!"
+
+
+# Ads: anuncio de prueba
+msgid "ANUNCIO CON PREMIO (PRUEBA)"
+msgstr "REWARDED AD (TEST)"
+
+msgid "ANUNCIO (PRUEBA)"
+msgstr "AD (TEST)"
+

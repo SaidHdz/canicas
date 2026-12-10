@@ -78,9 +78,9 @@ func _show_gifts(gifts: Array) -> void:
 			msg = m
 	var items: Array = []
 	if mon > 0:
-		items.append(["+%d MONEDAS" % mon, msg if msg != "" else "Ya están en tu cartera.", UiKit.YELLOW, UiKit.icon("monedas_pila")])
+		items.append([tr("+%d MONEDAS") % mon, msg if msg != "" else "Ya están en tu cartera.", UiKit.YELLOW, UiKit.icon("monedas_pila")])
 	if can > 0:
-		items.append(["+%d CANICAS" % can, msg if msg != "" and mon == 0 else "Ya están en tu bolsa.", UiKit.CREAM, UiKit.icon("canica")])
+		items.append([tr("+%d CANICAS") % can, msg if msg != "" and mon == 0 else "Ya están en tu bolsa.", UiKit.CREAM, UiKit.icon("canica")])
 	if not items.is_empty() and _ui and _ui.is_inside_tree():
 		await NewsPanel.show_items(_ui, "¡TE LLEGÓ UN REGALO!", items)
 
@@ -490,6 +490,7 @@ class ProfileChip extends Button:
 		_pic.size = Vector2(92, 92)
 		add_child(_pic)
 		_name = UiKit.label("", 30, Color.WHITE, 8)
+		_name.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # nombre del jugador: no se traduce
 		_name.position = Vector2(116, 14)
 		_name.size = Vector2(180, 44)
 		_name.clip_text = true
@@ -506,8 +507,8 @@ class ProfileChip extends Button:
 	func refresh() -> void:
 		_pic.tex = GameConfig.avatar_tex(GameConfig.avatar_id)
 		_pic.queue_redraw()
-		_name.text = GameConfig.user_name if GameConfig.user_name != "" else "SIN NOMBRE"
-		_pts.text = "%d PTS · %s" % [GameConfig.arena_points, GameConfig.get_arena_name()]
+		_name.text = GameConfig.user_name if GameConfig.user_name != "" else tr("SIN NOMBRE")
+		_pts.text = tr("%d PTS · %s") % [GameConfig.arena_points, tr(GameConfig.get_arena_name())]
 
 
 ## Engrane dibujado (ícono de ajustes).

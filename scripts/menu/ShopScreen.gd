@@ -54,7 +54,7 @@ func _rebuild() -> void:
 		c.queue_free()
 
 	# Regalo diario: carta destacada
-	_list.add_child(_banner("REGALO DEL DÍA", "UNO CADA DÍA", SEC_GIFT))
+	_list.add_child(_banner(tr("REGALO DEL DÍA"), tr("UNO CADA DÍA"), SEC_GIFT))
 	_list.add_child(_featured_gift())
 	# Anuncios (solo con anuncios activos): monedas por anuncio y Sin anuncios
 	if Ads.rewarded_on():
@@ -63,20 +63,20 @@ func _rebuild() -> void:
 		_list.add_child(_no_ads_card())
 
 	# Bolsas de Botana
-	_list.add_child(_banner("BOLSAS DE BOTANA", "SE ABREN AL COMPRARLAS", SEC_BAGS))
+	_list.add_child(_banner(tr("BOLSAS DE BOTANA"), tr("SE ABREN AL COMPRARLAS"), SEC_BAGS))
 	var bags_row := _grid(3)
 	for kind in ["chica", "mediana", "familiar"]:
 		var info: Dictionary = GameConfig.BAG_KINDS[kind]
 		var k := String(kind)
 		bags_row.add_child(_tile(String(info["name"]).replace("BOLSA ", ""), Thumb3D.bag(k, 128),
-			"%d TAZOS" % int(info["tazos"]), int(info["price"]), String(info["currency"]), false, SEC_BAGS,
+			tr("%d TAZOS") % int(info["tazos"]), int(info["price"]), String(info["currency"]), false, SEC_BAGS,
 			func() -> void: _confirm_bag(k)))
 	_list.add_child(bags_row)
 
 	# Canicas (skins): solo 6 y cambian cada 3 días
 	var left := GameConfig.shop_rotation_left()
 	var when := ("%dD %dH" % [left / 86400, (left % 86400) / 3600]) if left >= 86400 else ("%dH %dM" % [left / 3600, (left % 3600) / 60])
-	_list.add_child(_banner("CANICAS", "CAMBIAN EN %s" % when, SEC_SKINS))
+	_list.add_child(_banner(tr("CANICAS"), tr("CAMBIAN EN %s") % when, SEC_SKINS))
 	var st_row := _grid(3)
 	for sid in GameConfig.shop_rotation():
 		var id := String(sid)
@@ -90,7 +90,7 @@ func _rebuild() -> void:
 	_list.add_child(st_row)
 
 	# Festejos (al meter canica): los sencillos son gratis
-	_list.add_child(_banner("FESTEJOS", "AL METER UNA CANICA", SEC_FEST))
+	_list.add_child(_banner(tr("FESTEJOS"), tr("AL METER UNA CANICA"), SEC_FEST))
 	var fe_row := _grid(2)
 	for fid in GameConfig.SHOP_FESTEJOS.keys():
 		var id := String(fid)
@@ -101,7 +101,7 @@ func _rebuild() -> void:
 	_list.add_child(fe_row)
 
 	# Efectos de disparo (estelas y demás)
-	_list.add_child(_banner("EFECTOS", "AL SOLTAR TU TIRO", SEC_FX))
+	_list.add_child(_banner(tr("EFECTOS"), tr("AL SOLTAR TU TIRO"), SEC_FX))
 	var fx_row := _grid(3)
 	for fid in GameConfig.SHOP_FX.keys():
 		var id := String(fid)
@@ -113,7 +113,7 @@ func _rebuild() -> void:
 	_list.add_child(fx_row)
 
 	# Envases (skins del recipiente): próximamente
-	_list.add_child(_banner("ENVASES", "PRÓXIMAMENTE", SEC_ENV))
+	_list.add_child(_banner(tr("ENVASES"), tr("PRÓXIMAMENTE"), SEC_ENV))
 	var soon := PanelContainer.new()
 	soon.add_theme_stylebox_override("panel", UiKit.box(WINDOW, 16, 18, 3, UiKit.NAVY))
 	var sl := UiKit.label("¡MUY PRONTO!", 28, UiKit.CREAM, 8)
@@ -122,7 +122,7 @@ func _rebuild() -> void:
 	_list.add_child(soon)
 
 	# Monedas (dinero real: pendiente)
-	_list.add_child(_banner("MONEDAS", "PAGOS PRÓXIMAMENTE", SEC_COINS))
+	_list.add_child(_banner(tr("MONEDAS"), tr("PAGOS PRÓXIMAMENTE"), SEC_COINS))
 	var c_row := _grid(3)
 	for pack in COIN_PACKS:
 		var t := _tile("%d" % int(pack["amount"]), _icon(String(pack["icon"]), 120), "MONEDAS", 0, "", false, SEC_COINS,
@@ -219,7 +219,7 @@ func _featured_gift() -> Control:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(v)
-	v.add_child(UiKit.label("%d CANICAS + %d MONEDAS" % [GameConfig.DAILY_GIFT, GameConfig.DAILY_GIFT_MONEDAS], 26, Color.WHITE, 8))
+	v.add_child(UiKit.label(tr("%d CANICAS + %d MONEDAS") % [GameConfig.DAILY_GIFT, GameConfig.DAILY_GIFT_MONEDAS], 26, Color.WHITE, 8))
 	var sub := UiKit.label("¡TÓMALAS!" if can else "VUELVE MAÑANA", 18, UiKit.CREAM, 5)
 	v.add_child(sub)
 	var pill := _price_pill("GRATIS" if can else "MAÑANA", "", UiKit.GREEN if can else UiKit.GREY)
@@ -228,7 +228,7 @@ func _featured_gift() -> Control:
 	h.add_child(pill)
 	b.pressed.connect(func() -> void:
 		if GameConfig.claim_gift() > 0:
-			UiKit.toast(_overlay_parent(), "+%d CANICAS  +%d MONEDAS" % [GameConfig.DAILY_GIFT, GameConfig.DAILY_GIFT_MONEDAS])
+			UiKit.toast(_overlay_parent(), tr("+%d CANICAS  +%d MONEDAS") % [GameConfig.DAILY_GIFT, GameConfig.DAILY_GIFT_MONEDAS])
 		else:
 			UiKit.toast(_overlay_parent(), "VUELVE MAÑANA POR OTRO REGALO"))
 	return b
@@ -257,8 +257,8 @@ func _ad_coins_card() -> Control:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(v)
-	v.add_child(UiKit.label("+%d MONEDA" % Ads.COINS_PER_AD, 26, Color.WHITE, 8))
-	v.add_child(UiKit.label(("TE QUEDAN %d HOY" % left) if left > 0 else "VUELVE MAÑANA", 18, UiKit.CREAM, 5))
+	v.add_child(UiKit.label(tr("+%d MONEDA") % Ads.COINS_PER_AD, 26, Color.WHITE, 8))
+	v.add_child(UiKit.label((tr("TE QUEDAN %d HOY") % left) if left > 0 else "VUELVE MAÑANA", 18, UiKit.CREAM, 5))
 	var pill := _price_pill(("GRATIS" if GameConfig.no_ads else "VER ANUNCIO") if left > 0 else "MAÑANA", "", UiKit.PURPLE if left > 0 else UiKit.GREY)
 	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pill.custom_minimum_size = Vector2(170, 58)
@@ -268,7 +268,7 @@ func _ad_coins_card() -> Control:
 			UiKit.toast(_overlay_parent(), "VUELVE MAÑANA POR MÁS")
 			return
 		Ads.watch_for_coins(func() -> void:
-			UiKit.toast(_overlay_parent(), "+%d MONEDA" % Ads.COINS_PER_AD)
+			UiKit.toast(_overlay_parent(), tr("+%d MONEDA") % Ads.COINS_PER_AD)
 			_rebuild(),
 			func() -> void: UiKit.toast(_overlay_parent(), "NO HAY ANUNCIO AHORITA, INTENTA EN UN RATO")))
 	return b
@@ -476,9 +476,9 @@ func _open_buy(title: String, art: Control, lines: Array, extra: Control, price:
 		buy = UiKit.button("YA LA TIENES", UiKit.GREY, 22, 76, "check")
 		buy.disabled = true
 	elif afford:
-		buy = UiKit.button("COMPRAR  %d" % price, UiKit.GREEN, 24, 76, icn)
+		buy = UiKit.button(tr("COMPRAR  %d") % price, UiKit.GREEN, 24, 76, icn)
 	else:
-		buy = UiKit.button("FALTAN %d" % (price - GameConfig.get_currency(currency)), UiKit.GREY, 22, 76, icn)
+		buy = UiKit.button(tr("FALTAN %d") % (price - GameConfig.get_currency(currency)), UiKit.GREY, 22, 76, icn)
 	buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buy.pressed.connect(func() -> void:
 		if not afford:
@@ -504,8 +504,8 @@ func _confirm_bag(kind: String) -> void:
 	var info: Dictionary = GameConfig.BAG_KINDS[kind]
 	var c: Array = info["canicas"]
 	var m: Array = info["monedas"]
-	var lines := ["TRAE %d TAZOS" % int(info["tazos"]),
-		"%d A %d CANICAS  ·  %d A %d MONEDAS" % [int(c[0]), int(c[1]), int(m[0]), int(m[1])]]
+	var lines := [tr("TRAE %d TAZOS") % int(info["tazos"]),
+		tr("%d A %d CANICAS  ·  %d A %d MONEDAS") % [int(c[0]), int(c[1]), int(m[0]), int(m[1])]]
 	_open_buy(String(info["name"]), Thumb3D.bag(kind, 220), lines, _odds_row(info["weights"]),
 		int(info["price"]), String(info["currency"]), SEC_BAGS, func() -> void: _buy_bag(kind))
 
@@ -527,7 +527,7 @@ func _odds_row(weights: Array) -> Control:
 	for i in RARITY_ORDER.size():
 		var r := String(RARITY_ORDER[i])
 		var pct := roundi(100.0 * float(weights[i]) / float(maxi(1, total)))
-		h.add_child(UiKit.tag("%s %d%%" % [String(DeckScreen.RARITY_LABEL.get(r, r)), pct], UiKit.RARITY_COLORS[r], 16))
+		h.add_child(UiKit.tag("%s %d%%" % [tr(String(DeckScreen.RARITY_LABEL.get(r, r))), pct], UiKit.RARITY_COLORS[r], 16))
 	return v
 
 
@@ -569,7 +569,7 @@ func _buy_bag(kind: String) -> void:
 	var cur := String(info["currency"])
 	var price := int(info["price"])
 	if not GameConfig.spend(cur, price):
-		UiKit.toast(_overlay_parent(), "FALTAN %d %s" % [price - GameConfig.get_currency(cur), cur.to_upper()])
+		UiKit.toast(_overlay_parent(), _missing_text(price - GameConfig.get_currency(cur), cur))
 		return
 	var result := GameConfig.open_bag(kind)
 	BagOpener.open(_overlay_parent(), result)
@@ -578,11 +578,11 @@ func _buy_bag(kind: String) -> void:
 func _buy_envase(eid: String) -> void:
 	var info: Dictionary = GameConfig.ENVASES[eid]
 	if GameConfig.buy_envase(eid):
-		UiKit.toast(_overlay_parent(), "¡%s! YA ES TU ENVASE" % String(info["name"]))
+		UiKit.toast(_overlay_parent(), tr("¡%s! YA ES TU ENVASE") % tr(String(info["name"])))
 		_rebuild()
 	else:
 		var cur := String(info["currency"])
-		UiKit.toast(_overlay_parent(), "FALTAN %d %s" % [int(info["price"]) - GameConfig.get_currency(cur), cur.to_upper()])
+		UiKit.toast(_overlay_parent(), _missing_text(int(info["price"]) - GameConfig.get_currency(cur), cur))
 
 
 ## Botellita dibujada para la tienda (silueta con el color del envase).
@@ -658,7 +658,7 @@ func _buy_festejo(id: String) -> void:
 	if GameConfig.buy_festejo(id):
 		UiKit.toast(_overlay_parent(), "¡FESTEJO NUEVO! YA LO TRAES PUESTO")
 	else:
-		UiKit.toast(_overlay_parent(), "FALTAN %d %s" % [int(offer["price"]) - GameConfig.get_currency(cur), cur.to_upper()])
+		UiKit.toast(_overlay_parent(), _missing_text(int(offer["price"]) - GameConfig.get_currency(cur), cur))
 
 
 func _rebuild_keep_scroll() -> void:
@@ -684,7 +684,7 @@ func _buy_fx(id: String) -> void:
 		GameConfig.set_shot_fx(id)
 		UiKit.toast(_overlay_parent(), "¡EFECTO NUEVO! YA LO TRAES PUESTO")
 	else:
-		UiKit.toast(_overlay_parent(), "FALTAN %d %s" % [int(offer["price"]) - GameConfig.get_currency(cur), cur.to_upper()])
+		UiKit.toast(_overlay_parent(), _missing_text(int(offer["price"]) - GameConfig.get_currency(cur), cur))
 
 
 func _buy_style(sid: String) -> void:
@@ -693,7 +693,16 @@ func _buy_style(sid: String) -> void:
 	if GameConfig.buy_style(sid):
 		UiKit.toast(_overlay_parent(), "¡CANICA NUEVA! PÓNTELA EN MAZO")
 	else:
-		UiKit.toast(_overlay_parent(), "FALTAN %d %s" % [int(offer["price"]) - GameConfig.get_currency(cur), cur.to_upper()])
+		UiKit.toast(_overlay_parent(), _missing_text(int(offer["price"]) - GameConfig.get_currency(cur), cur))
+
+
+## "FALTAN 5 CANICAS" / "FALTAN 5 MONEDAS": una plantilla por moneda (así se traduce entera).
+func _missing_text(n: int, cur: String) -> String:
+	if cur == "canicas":
+		return tr("FALTAN %d CANICAS") % n
+	if cur == "monedas":
+		return tr("FALTAN %d MONEDAS") % n
+	return "FALTAN %d %s" % [n, cur.to_upper()]
 
 
 ## La capa de UI completa del menú (para que la pantalla de abrir bolsa tape todo).

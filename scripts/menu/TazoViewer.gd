@@ -96,8 +96,8 @@ func _ready() -> void:
 	tags.add_theme_constant_override("separation", 8)
 	tags.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(tags)
-	tags.add_child(UiKit.tag("%s · %s" % [String(mat["name"]), String(DeckScreen.RARITY_LABEL.get(String(mat["rarity"]), ""))], _col, 20))
-	tags.add_child(UiKit.tag("NIVEL %d" % GameConfig.get_tazo_level(_id), UiKit.BLUE, 20))
+	tags.add_child(UiKit.tag("%s · %s" % [tr(String(mat["name"])), tr(String(DeckScreen.RARITY_LABEL.get(String(mat["rarity"]), "")))], _col, 20))
+	tags.add_child(UiKit.tag(tr("NIVEL %d") % GameConfig.get_tazo_level(_id), UiKit.BLUE, 20))
 
 	# abajo: pista y cerrar
 	var bot := VBoxContainer.new()

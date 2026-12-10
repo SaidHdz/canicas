@@ -77,7 +77,7 @@ func _ready() -> void:
 	_show_name_status(Api.name_status)
 	Api.name_status_changed.connect(_show_name_status)
 	Api.sync_name()
-	v.add_child(UiKit.label("%d PTS  ·  %d GANADAS  ·  %d JUGADAS" % [GameConfig.arena_points, int(GameConfig.stats.get("wins", 0)), int(GameConfig.stats.get("games", 0))], 20, Color.WHITE, 6))
+	v.add_child(UiKit.label(tr("%d PTS  ·  %d GANADAS  ·  %d JUGADAS") % [GameConfig.arena_points, int(GameConfig.stats.get("wins", 0)), int(GameConfig.stats.get("games", 0))], 20, Color.WHITE, 6))
 
 	v.add_child(UiKit.label("TU FOTO", 28, UiKit.YELLOW, 8))
 	var pics := GridContainer.new()
@@ -101,7 +101,7 @@ func _ready() -> void:
 					_refresh_pics()
 				else:
 					var req: Array = GameConfig.AVATAR_UNLOCKS[id]
-					UiKit.toast(self, "%s (%d/%d)" % [String(req[2]).to_upper(), GameConfig.avatar_progress(id), int(req[1])]))
+					UiKit.toast(self, "%s (%d/%d)" % [tr(String(req[2])).to_upper(), GameConfig.avatar_progress(id), int(req[1])]))
 		pics.add_child(pic)
 		_pics[id] = pic
 	_refresh_pics()
@@ -251,7 +251,7 @@ func _open_picker() -> void:
 	var close := UiKit.button("X", UiKit.CORAL, 30, 64)
 	close.pressed.connect(_close_picker)
 	head.add_child(close)
-	var now := UiKit.label("HUECO %d:  %s" % [_sel + 1, GameConfig.emote_text(String(GameConfig.equipped_emotes[_sel]))], 20, UiKit.CREAM, 5)
+	var now := UiKit.label(tr("HUECO %d:  %s") % [_sel + 1, tr(GameConfig.emote_text(String(GameConfig.equipped_emotes[_sel])))], 20, UiKit.CREAM, 5)
 	now.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(now)
 	var sc := ScrollContainer.new()
@@ -312,7 +312,7 @@ func _fill_picker() -> void:
 					_close_picker())
 		else:
 			var price := int(GameConfig.EMOTES[eid].get("price", 50))
-			btn = UiKit.button("%d CANICAS" % price, UiKit.BLUE if GameConfig.marbles_bank >= price else UiKit.GREY, 18, 52)
+			btn = UiKit.button(tr("%d CANICAS") % price, UiKit.BLUE if GameConfig.marbles_bank >= price else UiKit.GREY, 18, 52)
 			btn.pressed.connect(func() -> void:
 				if GameConfig.buy_emote(eid):
 					UiKit.toast(self, "¡FRASE NUEVA!")

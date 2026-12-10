@@ -258,7 +258,7 @@ func _idea_card(idea: Dictionary, rank: int, has_vote: bool, voted: Variant) -> 
 	top.add_theme_constant_override("separation", 8)
 	mid.add_child(top)
 	top.add_child(UiKit.tag(String(CAT_NAME.get(cat, cat.to_upper())), col, 16))
-	var by := UiKit.label("de " + String(idea.get("credito", "")), 17, UiKit.CREAM, 4)
+	var by := UiKit.label(tr("de %s") % String(idea.get("credito", "")), 17, UiKit.CREAM, 4)
 	by.clip_text = true
 	by.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	by.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -299,7 +299,7 @@ func _vote(id: int, b: Button) -> void:
 		if not is_inside_tree():
 			return
 		if d.get("ok", false):
-			UiKit.toast(self, "¡GRACIAS!  +%d CANICAS  +%d MONEDA" % [Api.VOTE_CANICAS, Api.VOTE_MONEDAS], 0.42)
+			UiKit.toast(self, tr("¡GRACIAS!  +%d CANICAS  +%d MONEDA") % [Api.VOTE_CANICAS, Api.VOTE_MONEDAS], 0.42)
 		elif String(d.get("error", "")) == "ya_votaste":
 			UiKit.toast(self, "YA VOTASTE ESTA SEMANA", 0.42)
 		elif String(d.get("error", "")) == "sin_conexion":
@@ -339,7 +339,7 @@ func _build_idea() -> void:
 	_text = TextEdit.new()
 	_text.custom_minimum_size.y = 150
 	_text.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	_text.placeholder_text = "Ej: que salga un pollo gritando cuando metes 3 seguidas"
+	_text.placeholder_text = tr("Ej: que salga un pollo gritando cuando metes 3 seguidas")
 	_style_field(_text)
 	_text.text_changed.connect(_on_text)
 	pv.add_child(_text)
@@ -351,7 +351,7 @@ func _build_idea() -> void:
 	_credit = LineEdit.new()
 	_credit.max_length = MAX_CREDIT
 	_credit.custom_minimum_size.y = 64
-	_credit.placeholder_text = "Tu apodo"
+	_credit.placeholder_text = tr("Tu apodo")
 	var dn := GameConfig.user_name.strip_edges()
 	_credit.text = dn
 	_style_field(_credit)
@@ -424,11 +424,11 @@ func _on_text() -> void:
 
 func _missing() -> String:
 	if _cat == "":
-		return "Elige de qué es tu idea"
+		return tr("Elige de qué es tu idea")
 	if _text.text.strip_edges().length() < 3:
-		return "Escribe tu idea"
+		return tr("Escribe tu idea")
 	if _credit.text.strip_edges() == "":
-		return "Pon tu nombre o apodo"
+		return tr("Pon tu nombre o apodo")
 	return ""
 
 
@@ -499,8 +499,8 @@ func _build_sent(pv: VBoxContainer) -> void:
 		v.add_child(tx)
 	var secs := int(_data.get("siguiente", 0)) - int(Time.get_unix_time_from_system())
 	var days := ceili(maxf(0.0, float(secs)) / 86400.0)
-	var when := "mañana" if days <= 1 else "en %d días" % days
-	var l := UiKit.label("Puedes mandar otra idea %s (el lunes)." % when, 21, UiKit.CREAM, 5)
+	var when := tr("mañana") if days <= 1 else tr("en %d días") % days
+	var l := UiKit.label(tr("Puedes mandar otra idea %s (el lunes).") % when, 21, UiKit.CREAM, 5)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pv.add_child(l)

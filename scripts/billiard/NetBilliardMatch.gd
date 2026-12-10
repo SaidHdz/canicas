@@ -111,12 +111,12 @@ func start_round() -> void:
 		# el invitado espera a que el host le diga cómo es la mesa
 		_has_setup = false
 		state = State.INTRO
-		_status_persist(("VOLVIENDO A LA MESA CON %s..." if Lan.resume else "CONECTANDO CON %s...") % _name(1), Color.WHITE)
+		_status_persist((tr("VOLVIENDO A LA MESA CON %s...") if Lan.resume else tr("CONECTANDO CON %s...")) % _name(1), Color.WHITE)
 		_ready_t = 0.0
 		return
 	if not _peer_ready:
 		state = State.INTRO
-		_status_persist("ESPERANDO A %s..." % _name(1), Color.WHITE)
+		_status_persist(tr("ESPERANDO A %s...") % _name(1), Color.WHITE)
 		return
 	_table_seed = randi()
 	_auto_nid = false
@@ -240,7 +240,7 @@ func _build_from_setup(st: Dictionary) -> void:
 		_resume_from(st)
 	else:
 		# las especiales no se acomodan con las demás (en el host salen después, con su propio "pop" y tamaño)
-		_toss_in(balls.filter(func(x): return x.player_id >= 0), "EMPIEZA %s" % _name(current))
+		_toss_in(balls.filter(func(x): return x.player_id >= 0), tr("EMPIEZA %s") % _name(current))
 	_hide_cover()
 
 
@@ -679,7 +679,11 @@ func _rattle_fx(m: Marble, pos: Vector3) -> void:
 func _flash_status(text: String, col: Color) -> void:
 	super._flash_status(text, col)
 	if _host and state != State.INTRO and not _applying:
-		Lan.send({"t": "status", "ms": _now(), "text": text, "col": col.to_html()})
+		var sm := {"t": "status", "ms": _now(), "text": text, "col": col.to_html()}
+		if not _status_fmt.is_empty():
+			sm["tpl"] = _status_fmt[0]   # el invitado lo arma en su idioma (versiones viejas usan "text")
+			sm["args"] = _status_fmt[1]
+		Lan.send(sm)
 
 
 func _respawn_shooter(p: int, xz: Vector2) -> void:
@@ -801,7 +805,7 @@ func _finish(winner: int) -> void:
 	# partida amistosa: solo canicas (sin monedas, puntos ni bolsa, para que no se regalen)
 	var reward := GameConfig.match_canicas(place)
 	GameConfig.add_won_marbles(reward)
-	var rows: Array = [["canica", "+%d" % reward, "CANICAS · TIENES %d" % GameConfig.marbles_bank, UiKit.CREAM]]
+	var rows: Array = [["canica", "+%d" % reward, tr("CANICAS · TIENES %d") % GameConfig.marbles_bank, UiKit.CREAM]]
 	_double_amt = reward
 	Ads.match_ended()
 	if Lan.quick:
@@ -847,7 +851,7 @@ func _friend_gone(text: String) -> void:
 	if state == State.GAME_OVER and game_over_modal.visible:
 		# ya hay resultado: no se tapa; solo ya no hay revancha
 		_show_wait(false)
-		modal_restart_button.text = "%s SE FUE" % _name(1).left(10)
+		modal_restart_button.text = tr("%s SE FUE") % _name(1).left(10)
 		modal_restart_button.disabled = true
 		_gone = true
 		return
@@ -1191,7 +1195,10 @@ func _apply(msg: Dictionary) -> void:
 			for h: Array in msg.get("h", []):
 				_hit_fx(h)
 		"status":
-			super._flash_status(String(msg.get("text", "")), Color.html(String(msg.get("col", "ffffff"))))
+			var stxt := String(msg.get("text", ""))
+			if msg.has("tpl") and msg.get("args") is Array:
+				stxt = tr(String(msg["tpl"])) % (msg["args"] as Array)
+			super._flash_status(stxt, Color.html(String(msg.get("col", "ffffff"))))
 		"stun":
 			_rayo_stun(1 - int(msg.get("q", 0)))
 		"rbolt":
@@ -1622,7 +1629,7 @@ func _guest_dice_end(secs: int) -> void:
 	_dice_nodes.clear()
 	_dice_frames.clear()
 	if dice.size() > 1 and is_instance_valid(dice[1]):
-		juice.spawn_callout(hud, camera.unproject_position((dice[1] as Node3D).global_position + Vector3(0, 1.8, 0)), "%d SEG" % secs, TazoDB.get_color("dados"))
+		juice.spawn_callout(hud, camera.unproject_position((dice[1] as Node3D).global_position + Vector3(0, 1.8, 0)), tr("%d SEG") % secs, TazoDB.get_color("dados"))
 	juice.haptic(15)
 	await get_tree().create_timer(0.75).timeout
 	for d in dice:
@@ -1950,14 +1957,14 @@ func _show_wait(on: bool) -> void:
 		_modals_on_top()
 	var who := _name(1)
 	if _left:
-		_wait_label.text = "%s SALIÓ DE LA PARTIDA" % who
+		_wait_label.text = tr("%s SALIÓ DE LA PARTIDA") % who
 	elif _away:
-		_wait_label.text = "%s SALIÓ DE LA APP" % who
+		_wait_label.text = tr("%s SALIÓ DE LA APP") % who
 	elif not Lan.link_up:
-		_wait_label.text = "RECONECTANDO CON %s..." % who
+		_wait_label.text = tr("RECONECTANDO CON %s...") % who
 	else:
-		_wait_label.text = "ESPERANDO A %s..." % who
-	_wait_sub.text = "LA PARTIDA SIGUE CUANDO VUELVA · %d S" % maxi(0, int(ceil(GIVE_UP - _bad_t)))
+		_wait_label.text = tr("ESPERANDO A %s...") % who
+	_wait_sub.text = tr("LA PARTIDA SIGUE CUANDO VUELVA · %d S") % maxi(0, int(ceil(GIVE_UP - _bad_t)))
 
 
 ## Esta app se va a segundo plano o regresa (Android/iOS): se le avisa al amigo.

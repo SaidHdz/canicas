@@ -88,15 +88,22 @@ func _ready() -> void:
 	var langs := HBoxContainer.new()
 	langs.add_theme_constant_override("separation", 10)
 	v.add_child(langs)
-	var es := UiKit.button("ESPAÑOL", UiKit.YELLOW, 24, 68)
-	es.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	es.add_theme_color_override("font_color", UiBox.INK)
-	es.add_theme_constant_override("outline_size", 0)
-	langs.add_child(es)
-	var en := UiKit.button("ENGLISH (PRONTO)", UiKit.GREY, 20, 68)
-	en.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	en.pressed.connect(func() -> void: UiKit.toast(self, "LA TRADUCCIÓN LLEGA PRONTO"))
-	langs.add_child(en)
+	var cur := GameConfig.current_language()
+	for l in GameConfig.LANGUAGES:
+		var code := String(l["code"])
+		var on := code == cur
+		var lb := UiKit.button(String(l["name"]), UiKit.YELLOW if on else UiKit.GREY, 24, 68)
+		lb.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # el nombre de cada idioma va en su idioma
+		lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if on:
+			lb.add_theme_color_override("font_color", UiBox.INK)
+			lb.add_theme_constant_override("outline_size", 0)
+		else:
+			lb.pressed.connect(func() -> void:
+				GameConfig.set_language(code)
+				# rearma el menú para que los textos armados en código salgan en el idioma nuevo
+				get_tree().reload_current_scene())
+		langs.add_child(lb)
 
 	var sep := Control.new()
 	sep.custom_minimum_size.y = 10

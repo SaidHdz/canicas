@@ -328,7 +328,12 @@ var stats := {"wins": 0, "losses": 0, "games": 0}
 var seen: Array = []             # novedades que ya se le enseñaron al jugador
 var sound_on := true
 var music_volume := 0.7          # 0..1 (0 = sin música)
-var language := "es"
+var language := "auto"           # "auto" = el del teléfono; o un código de LANGUAGES
+## Idiomas del juego. Para agregar uno: ver locale/LEEME.md (un .po por idioma).
+const LANGUAGES := [
+	{"code": "es", "name": "ESPAÑOL"},
+	{"code": "en", "name": "ENGLISH"},
+]
 var reto_done_day: int = 0      # último Reto Diario ganado (aaaammdd)
 var casual_stars: Dictionary = {}
 ## Al volver de una partida Casual, el menú abre directo el mapa de niveles
@@ -374,6 +379,30 @@ func _ready() -> void:
 	if players.is_empty():
 		reset_default_players()
 	load_economy()
+	apply_language()
+
+
+## Idioma en uso (código). "auto": el del teléfono si lo tenemos; si no, inglés.
+func current_language() -> String:
+	var want := language
+	if want == "auto":
+		want = OS.get_locale_language()
+	for l in LANGUAGES:
+		if String(l["code"]) == want:
+			return want
+	return "en"
+
+
+## Todos los Label, Button y Label3D se traducen solos (sus textos están en locale/<código>.po);
+## los textos armados en código usan tr("…").
+func apply_language() -> void:
+	TranslationServer.set_locale(current_language())
+
+
+func set_language(code: String) -> void:
+	language = code
+	save_economy()
+	apply_language()
 
 
 func load_economy() -> void:
@@ -439,7 +468,7 @@ func load_economy() -> void:
 	seen = cfg.get_value("economy", "seen", [])
 	sound_on = bool(cfg.get_value("settings", "sound_on", true))
 	music_volume = float(cfg.get_value("settings", "music_volume", 0.7))
-	language = String(cfg.get_value("settings", "language", "es"))
+	language = String(cfg.get_value("settings", "language", "auto"))
 	apply_sound()
 	if not AVATARS.has(avatar_id):
 		avatar_id = "gatito"
@@ -779,10 +808,10 @@ func _sync_control_types() -> void:
 	for i in range(players.size()):
 		if game_mode == GameMode.LOCAL_MULTIPLAYER:
 			players[i]["control"] = ControlType.HUMAN
-			players[i]["name"] = "J%d" % (i + 1)
+			players[i]["name"] = tr("J%d") % (i + 1)
 		else:
 			players[i]["control"] = ControlType.HUMAN if i == 0 else ControlType.AI
-			players[i]["name"] = "TU (J1)" if i == 0 else "BOT %d" % i
+			players[i]["name"] = tr("TU (J1)") if i == 0 else tr("BOT %d") % i
 
 
 func set_player_style(slot_idx: int, style_id: String) -> void:
@@ -1175,7 +1204,7 @@ func grant_win_bag() -> String:
 func style_name(style_id: String) -> String:
 	for s in MARBLE_STYLES:
 		if s["id"] == style_id:
-			return String(s["name"])
+			return tr(String(s["name"]))
 	return style_id.to_upper()
 
 
@@ -1198,7 +1227,7 @@ func _fix_emotes() -> void:
 
 
 func emote_text(id: String) -> String:
-	return String(EMOTES.get(id, {}).get("text", id))
+	return tr(String(EMOTES.get(id, {}).get("text", id)))
 
 
 func owns_emote(id: String) -> bool:

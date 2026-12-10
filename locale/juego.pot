@@ -1,0 +1,2335 @@
+msgid ""
+msgstr ""
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "%+d PUNTOS · %s (%d)"
+msgstr ""
+
+msgid "%d A %d CANICAS  ·  %d A %d MONEDAS"
+msgstr ""
+
+msgid "%d ADRENALINA"
+msgstr ""
+
+msgid "%d CANICAS"
+msgstr ""
+
+msgid "%d CANICAS + %d MONEDAS"
+msgstr ""
+
+msgid "%d ESTRELLAS"
+msgstr ""
+
+msgid "%d JUG."
+msgstr ""
+
+msgid "%d PTS  ·  %d GANADAS  ·  %d JUGADAS"
+msgstr ""
+
+msgid "%d PTS · %s"
+msgstr ""
+
+msgid "%d PUNTOS · %d CANICAS METIDAS"
+msgstr ""
+
+msgid "%d SEG"
+msgstr ""
+
+msgid "%d TAZOS"
+msgstr ""
+
+msgid "%d buscando partida"
+msgstr ""
+
+msgid "%s  NV.%d"
+msgstr ""
+
+msgid "%s AÚN TE ESPERA"
+msgstr ""
+
+msgid "%s NV%d: %s"
+msgstr ""
+
+msgid "%s SALIÓ DE LA APP"
+msgstr ""
+
+msgid "%s SALIÓ DE LA PARTIDA"
+msgstr ""
+
+msgid "%s SE FUE"
+msgstr ""
+
+msgid "%s · %d PTS"
+msgstr ""
+
+msgid "(SIGUIENTE: %d)"
+msgstr ""
+
+msgid "(solo billar)"
+msgstr ""
+
+msgid "+%d CANICAS"
+msgstr ""
+
+msgid "+%d CANICAS  +%d MONEDAS"
+msgstr ""
+
+msgid "+%d CANICAS (TOTAL: %d)"
+msgstr ""
+
+msgid "+%d MONEDA"
+msgstr ""
+
+msgid "+%d MONEDAS"
+msgstr ""
+
+msgid "+%d MONEDAS (ESTRELLAS NUEVAS)"
+msgstr ""
+
+msgid "+%d%% ADRENALINA"
+msgstr ""
+
+msgid "+%d%% EMPUJE"
+msgstr ""
+
+msgid "+%d%% IMÁN DE HOYO"
+msgstr ""
+
+msgid "+%d%% MONEDAS"
+msgstr ""
+
+msgid "+0 CANICAS (TOTAL: 12)"
+msgstr ""
+
+msgid "+1 MONEDA"
+msgstr ""
+
+msgid "+10,000 de aura"
+msgstr ""
+
+msgid "+3 CANICAS"
+msgstr ""
+
+msgid "+4 MONEDAS · +60 CANICAS"
+msgstr ""
+
+msgid "-30 MIN GRATIS (%d)"
+msgstr ""
+
+msgid "1 TIRO"
+msgstr ""
+
+msgid "1 contra 1: mete tus canicas antes que el rival"
+msgstr ""
+
+msgid "2.5 s después de tirar, tu tiradora explota y empuja todo"
+msgstr ""
+
+msgid "60 segundos: mete seguido para subir la racha (hasta x5) y gana canicas"
+msgstr ""
+
+msgid "ABDUCCIÓN"
+msgstr ""
+
+msgid "ABRE EN %d"
+msgstr ""
+
+msgid "ABRIR YA  %d"
+msgstr ""
+
+msgid "ACEITE"
+msgstr ""
+
+msgid "ACTUALICEN LOS DOS EL JUEGO"
+msgstr ""
+
+msgid "ADRENALINA"
+msgstr ""
+
+msgid "ADRENALINA %d"
+msgstr ""
+
+msgid "AGÜITA"
+msgstr ""
+
+msgid "AHÍ NO CABE"
+msgstr ""
+
+msgid "AJUSTES"
+msgstr ""
+
+msgid "AL AZAR"
+msgstr ""
+
+msgid "AL METER UNA CANICA"
+msgstr ""
+
+msgid "AL SOLTAR TU TIRO"
+msgstr ""
+
+msgid "AMATISTA"
+msgstr ""
+
+msgid "AMISTOSA"
+msgstr ""
+
+msgid "ANUNCIO (PRUEBA)"
+msgstr ""
+
+msgid "ANUNCIO CON PREMIO (PRUEBA)"
+msgstr ""
+
+msgid "APAGADO"
+msgstr ""
+
+msgid "AQUÍ"
+msgstr ""
+
+msgid "ARMANDO LA MESA..."
+msgstr ""
+
+msgid "Abanico de púas de energía verde"
+msgstr ""
+
+msgid "Abre dos portales: uno a media mesa y otro junto a un hoyo"
+msgstr ""
+
+msgid "Abre un hoyo extra junto a una de tus canicas este tiro"
+msgstr ""
+
+msgid "Agua a nivel con pececitos nadando"
+msgstr ""
+
+msgid "Al tirar, arrastra en círculo lo que pasa encima. Si una canica se queda parada en ella, gira: verde = directo a tu botella, roja = +20 de adrenalina, negra = la escupe."
+msgstr ""
+
+msgid "Algo falló. Vuelve a intentar."
+msgstr ""
+
+msgid "Aro verde neón y humo oscuro"
+msgstr ""
+
+msgid "Atraviesas las canicas rivales este tiro"
+msgstr ""
+
+msgid "AÚN NO HAY TABLERO"
+msgstr ""
+
+msgid "BANDA"
+msgstr ""
+
+msgid "BARRICADA"
+msgstr ""
+
+msgid "BILLAR 1V1"
+msgstr ""
+
+msgid "BOLA DE BILLAR"
+msgstr ""
+
+msgid "BOLA EN MANO: %s ACOMODA SU TIRADORA"
+msgstr ""
+
+msgid "BOLA EN MANO: ARRASTRA Y SUELTA TU TIRADORA"
+msgstr ""
+
+msgid "BOLA OCHO"
+msgstr ""
+
+msgid "BOLSA"
+msgstr ""
+
+msgid "BOLSA CHICA"
+msgstr ""
+
+msgid "BOLSA FAMILIAR"
+msgstr ""
+
+msgid "BOLSA MEDIANA"
+msgstr ""
+
+msgid "BOLSAS DE BOTANA"
+msgstr ""
+
+msgid "BOMBA"
+msgstr ""
+
+msgid "BOMBA DE HUMO"
+msgstr ""
+
+msgid "BOMBA DE TIEMPO"
+msgstr ""
+
+msgid "BOMBOCHA"
+msgstr ""
+
+msgid "BOTELLAZO"
+msgstr ""
+
+msgid "BUSCANDO RIVAL"
+msgstr ""
+
+msgid "BUSCANDO SALAS"
+msgstr ""
+
+msgid "Billar loco: mesas raras, hielo, aceite, bombas y Tazos a cada rato"
+msgstr ""
+
+msgid "Blanca como leche con flamas de color"
+msgstr ""
+
+msgid "Bloques en medio de la mesa: rebotan como banda."
+msgstr ""
+
+msgid "Bocanadas de caricatura detrás de la canica"
+msgstr ""
+
+msgid "Brillosa con orilla de color"
+msgstr ""
+
+msgid "Bro tiró con los pies 💀"
+msgstr ""
+
+msgid "BÁSICO"
+msgstr ""
+
+msgid "CAGUAMA"
+msgstr ""
+
+msgid "CAMBIAN EN %s"
+msgstr ""
+
+msgid "CAMBIAR"
+msgstr ""
+
+msgid "CAMBIAZO"
+msgstr ""
+
+msgid "CAMBIO DE PAPELES"
+msgstr ""
+
+msgid "CANCELAR"
+msgstr ""
+
+msgid "CANICA"
+msgstr ""
+
+msgid "CANICAS"
+msgstr ""
+
+msgid "CANICAS x2 · TIENES %d"
+msgstr ""
+
+msgid "CANICAS · TIENES %d"
+msgstr ""
+
+msgid "CAOS"
+msgstr ""
+
+msgid "CARAJO"
+msgstr ""
+
+msgid "CARGANDO..."
+msgstr ""
+
+msgid "CARMESI"
+msgstr ""
+
+msgid "CARRERA"
+msgstr ""
+
+msgid "CEBOLLA"
+msgstr ""
+
+msgid "CERRAR"
+msgstr ""
+
+msgid "CHANFLE"
+msgstr ""
+
+msgid "CHICA"
+msgstr ""
+
+msgid "CHICLE"
+msgstr ""
+
+msgid "CHIRAS PELAS"
+msgstr ""
+
+msgid "CHISPA"
+msgstr ""
+
+msgid "CIERRA EN %d"
+msgstr ""
+
+msgid "COBALTO"
+msgstr ""
+
+msgid "COLECCIÓN"
+msgstr ""
+
+msgid "COLECCIÓN  %d/%d"
+msgstr ""
+
+msgid "COMETA"
+msgstr ""
+
+msgid "COMPRAR  %d"
+msgstr ""
+
+msgid "CONECTANDO CON %s..."
+msgstr ""
+
+msgid "CONSÍGUELO EN LA TIENDA"
+msgstr ""
+
+msgid "CONSÍGUELO EN LAS BOLSAS DE BOTANA"
+msgstr ""
+
+msgid "CONTINUAR"
+msgstr ""
+
+msgid "CONTRARRELOJ"
+msgstr ""
+
+msgid "COPIAR CÓDIGO"
+msgstr ""
+
+msgid "CREANDO SALA..."
+msgstr ""
+
+msgid "CREAR SALA"
+msgstr ""
+
+msgid "CRÉDITOS"
+msgstr ""
+
+msgid "CUADROS"
+msgstr ""
+
+msgid "CUÉNTANOS TU IDEA"
+msgstr ""
+
+msgid "Cada semana publicamos aquí las mejores ideas que nos mandan.\n¡Manda la tuya en TU IDEA!"
+msgstr ""
+
+msgid "Cada turno se prenden hornillas: si una canica pasa encima, sale disparada."
+msgstr ""
+
+msgid "Cae un bote de pintura: las canicas rivales que pasen por ahí se vuelven tuyas"
+msgstr ""
+
+msgid "Caen 3 corcholatas-bumper en la mesa y se quedan 2 turnos"
+msgstr ""
+
+msgid "Cambias de lugar con cualquiera de tus canicas"
+msgstr ""
+
+msgid "Cambias de lugar con la primera canica que golpees"
+msgstr ""
+
+msgid "Caramelo de tres colores que gira"
+msgstr ""
+
+msgid "Cine 🚬"
+msgstr ""
+
+msgid "Conectando..."
+msgstr ""
+
+msgid "Crema y manchas de color que se mueven"
+msgstr ""
+
+msgid "Cromo con reflejo y destellos"
+msgstr ""
+
+msgid "Cuadros de dos colores"
+msgstr ""
+
+msgid "CÓDIGO"
+msgstr ""
+
+msgid "CÓDIGO COPIADO"
+msgstr ""
+
+msgid "CÓDIGO DE TU SALA"
+msgstr ""
+
+msgid "Círculo blanco con estrella"
+msgstr ""
+
+msgid "DADOS"
+msgstr ""
+
+msgid "DESLIZA PARA GIRARLO · DOBLE TOQUE LO ENDEREZA"
+msgstr ""
+
+msgid "DIVIDIDO"
+msgstr ""
+
+msgid "Desinstala pls"
+msgstr ""
+
+msgid "Domadito"
+msgstr ""
+
+msgid "Dos rayos del color de tu canica"
+msgstr ""
+
+msgid "Dálmata: blanca con manchas negras"
+msgstr ""
+
+msgid "Déjenlo cocinar"
+msgstr ""
+
+msgid "EDITAR"
+msgstr ""
+
+msgid "EFECTO DE DISPARO"
+msgstr ""
+
+msgid "EFECTO DE DISPARO NUEVO"
+msgstr ""
+
+msgid "EFECTOS"
+msgstr ""
+
+msgid "EL ABUELO"
+msgstr ""
+
+msgid "EL ASUSTADO"
+msgstr ""
+
+msgid "EL DEL YOGA"
+msgstr ""
+
+msgid "EL NOMBRE NECESITA AL MENOS 2 LETRAS"
+msgstr ""
+
+msgid "EL PARQUE"
+msgstr ""
+
+msgid "EL PATIO"
+msgstr ""
+
+msgid "EL RELOJ"
+msgstr ""
+
+msgid "EL RIVAL NO TIENE CANICAS"
+msgstr ""
+
+msgid "EL SERVIDOR ESTÁ LLENO, INTENTA EN UN RATO"
+msgstr ""
+
+msgid "EL TIANGUIS"
+msgstr ""
+
+msgid "ELIGE FRASE"
+msgstr ""
+
+msgid "ELIGE QUÉ TAZO ENTRA EN LUGAR DE %s"
+msgstr ""
+
+msgid "EMPEZAR"
+msgstr ""
+
+msgid "EMPIEZA %s"
+msgstr ""
+
+msgid "EN FILA"
+msgstr ""
+
+msgid "EN FILA: SE ABRE SOLA CUANDO ACABE LA OTRA"
+msgstr ""
+
+msgid "EN LÍNEA"
+msgstr ""
+
+msgid "EN REVISIÓN"
+msgstr ""
+
+msgid "ENCENDIDO"
+msgstr ""
+
+msgid "ENTRANDO"
+msgstr ""
+
+msgid "ENTRANDO A LA MESA..."
+msgstr ""
+
+msgid "ENTRANDO A LA SALA"
+msgstr ""
+
+msgid "ENTRANDO A LA SALA DE %s"
+msgstr ""
+
+msgid "ENTRAR"
+msgstr ""
+
+msgid "ENTRAR CON CÓDIGO"
+msgstr ""
+
+msgid "ENVASES"
+msgstr ""
+
+msgid "ENVIANDO..."
+msgstr ""
+
+msgid "ENVIAR IDEA"
+msgstr ""
+
+msgid "ESA SALA NO EXISTE"
+msgstr ""
+
+msgid "ESA SALA YA ESTÁ LLENA"
+msgstr ""
+
+msgid "ESCRIBE TU NOMBRE"
+msgstr ""
+
+msgid "ESE CÓDIGO NO EXISTE"
+msgstr ""
+
+msgid "ESE NOMBRE YA LO TIENE OTRO JUGADOR: ELIGE OTRO"
+msgstr ""
+
+msgid "ESE TABLERO YA CAMBIÓ"
+msgstr ""
+
+msgid "ESMERALDA"
+msgstr ""
+
+msgid "ESPERA TU TURNO"
+msgstr ""
+
+msgid "ESPERA UN MINUTO Y VUELVE A INTENTAR"
+msgstr ""
+
+msgid "ESPERANDO A %s..."
+msgstr ""
+
+msgid "ESPERANDO A QUE %s EMPIECE"
+msgstr ""
+
+msgid "ESPERANDO A TU AMIGO"
+msgstr ""
+
+msgid "ESPERANDO..."
+msgstr ""
+
+msgid "ESPERAR"
+msgstr ""
+
+msgid "ESTRELLA FUGAZ"
+msgstr ""
+
+msgid "EVENTO"
+msgstr ""
+
+msgid "EXPLOSIÓN"
+msgstr ""
+
+msgid "EXTRAS POR SER %s: %d"
+msgstr ""
+
+msgid "Ej: que salga un pollo gritando cuando metes 3 seguidas"
+msgstr ""
+
+msgid "El hoyo que más le sirve al rival se encoge en su próximo turno"
+msgstr ""
+
+msgid "El servidor está lleno, intenta en un rato."
+msgstr ""
+
+msgid "Elige de qué es tu idea"
+msgstr ""
+
+msgid "Empuja las canicas hacia donde apuntan las flechas."
+msgstr ""
+
+msgid "En su próximo turno la mira del rival miente unos grados"
+msgstr ""
+
+msgid "Entras por uno y sales por el otro del mismo color."
+msgstr ""
+
+msgid "Escribe tu idea"
+msgstr ""
+
+msgid "Espera un minuto y vuelve a intentar."
+msgstr ""
+
+msgid "Esperando rival"
+msgstr ""
+
+msgid "Explosión que empuja todo en tu primer choque fuerte"
+msgstr ""
+
+msgid "FAAAHHH"
+msgstr ""
+
+msgid "FALTA: BOLA EN MANO PARA %s"
+msgstr ""
+
+msgid "FALTA: PUNTO PARA %s"
+msgstr ""
+
+msgid "FALTAN"
+msgstr ""
+
+msgid "FALTAN %d"
+msgstr ""
+
+msgid "FALTAN %d CANICAS"
+msgstr ""
+
+msgid "FALTAN %d MONEDAS"
+msgstr ""
+
+msgid "FAMILIAR"
+msgstr ""
+
+msgid "FANTASMA"
+msgstr ""
+
+msgid "FESTEJO"
+msgstr ""
+
+msgid "FESTEJO NUEVO"
+msgstr ""
+
+msgid "FESTEJOS"
+msgstr ""
+
+msgid "FIN DE LA PARTIDA"
+msgstr ""
+
+msgid "FIN DE LA RONDA"
+msgstr ""
+
+msgid "FRANCOTIRADOR"
+msgstr ""
+
+msgid "FRASE NUEVA"
+msgstr ""
+
+msgid "FRENO"
+msgstr ""
+
+msgid "FRESAS CON CREMA"
+msgstr ""
+
+msgid "FUEGO FATUO"
+msgstr ""
+
+msgid "Foil de figuritas que brillan de colores"
+msgstr ""
+
+msgid "Foto de perfil nueva: póntela en tu perfil."
+msgstr ""
+
+msgid "Franja con estrella, como de billar"
+msgstr ""
+
+msgid "Fuego por dentro que siempre sube"
+msgstr ""
+
+msgid "GALAXIA"
+msgstr ""
+
+msgid "GANA PARTIDAS PARA CONSEGUIR BOLSAS"
+msgstr ""
+
+msgid "GARRAFÓN"
+msgstr ""
+
+msgid "GATITO"
+msgstr ""
+
+msgid "GIS"
+msgstr ""
+
+msgid "GRATIS"
+msgstr ""
+
+msgid "Gana 3 partidas"
+msgstr ""
+
+msgid "Gis de colores con rayones"
+msgstr ""
+
+msgid "Grandota: cada golpe fuerte te da 1 moneda; a los 3 suelta canicas para los dos."
+msgstr ""
+
+msgid "HIDRA"
+msgstr ""
+
+msgid "HIELO"
+msgstr ""
+
+msgid "HOLOGRAFICO"
+msgstr ""
+
+msgid "HOLOGRÁFICA"
+msgstr ""
+
+msgid "HONGO NUCLEAR"
+msgstr ""
+
+msgid "HOY YA LO GANASTE"
+msgstr ""
+
+msgid "HOYO PORTÁTIL"
+msgstr ""
+
+msgid "HOYO QUE SE TAPA"
+msgstr ""
+
+msgid "HOYO TRAICIONERO"
+msgstr ""
+
+msgid "HOYO TÍMIDO"
+msgstr ""
+
+msgid "HOYOS LOCOS"
+msgstr ""
+
+msgid "HUECO %d:  %s"
+msgstr ""
+
+msgid "Hasta tu turno, si el rival mete tus canicas, regresan"
+msgstr ""
+
+msgid "Hay poca gente buscando ahorita. Puedes seguir esperando o jugar contra la IA."
+msgstr ""
+
+msgid "Haz 300 puntos en Contrarreloj"
+msgstr ""
+
+msgid "IA %d"
+msgstr ""
+
+msgid "IDIOMA"
+msgstr ""
+
+msgid "IMAN"
+msgstr ""
+
+msgid "IMÁN"
+msgstr ""
+
+msgid "INICIO"
+msgstr ""
+
+msgid "Isla gigante en medio: hay que rodearla con rebotes."
+msgstr ""
+
+msgid "J%d"
+msgstr ""
+
+msgid "J1"
+msgstr ""
+
+msgid "J2"
+msgstr ""
+
+msgid "J3"
+msgstr ""
+
+msgid "J4"
+msgstr ""
+
+msgid "JAJA"
+msgstr ""
+
+msgid "JARABE"
+msgstr ""
+
+msgid "JUEGA PARTIDAS PARA GANAR MÁS"
+msgstr ""
+
+msgid "JUGAR"
+msgstr ""
+
+msgid "Jala hacia ella las canicas que pasan cerca."
+msgstr ""
+
+msgid "Juega 10 partidas"
+msgstr ""
+
+msgid "LA BANQUETA"
+msgstr ""
+
+msgid "LA CANCHA"
+msgstr ""
+
+msgid "LA DONA"
+msgstr ""
+
+msgid "LA DORADA"
+msgstr ""
+
+msgid "LA ESTUFA"
+msgstr ""
+
+msgid "LA FERIA"
+msgstr ""
+
+msgid "LA IA"
+msgstr ""
+
+msgid "LA MESA SIGUE COMO LA DEJASTE · %d S"
+msgstr ""
+
+msgid "LA PARTIDA SIGUE CUANDO VUELVA · %d S"
+msgstr ""
+
+msgid "LA PORTERÍA"
+msgstr ""
+
+msgid "LA REVANCHA ES TUYA"
+msgstr ""
+
+msgid "LA RULETA"
+msgstr ""
+
+msgid "LECHOSA"
+msgstr ""
+
+msgid "LISA"
+msgstr ""
+
+msgid "LISTO"
+msgstr ""
+
+msgid "LLENO"
+msgstr ""
+
+msgid "LUMBRE"
+msgstr ""
+
+msgid "LUNARES"
+msgstr ""
+
+msgid "La X de cromo verde flotando en vidrio negro"
+msgstr ""
+
+msgid "La manecilla barre la mesa mientras ruedan las canicas y brinca una hora cada turno."
+msgstr ""
+
+msgid "La mesa se inclina hacia un lado durante tu tiro y todo rueda para allá"
+msgstr ""
+
+msgid "La mesa tiembla a media tirada en los próximos 3 tiros"
+msgstr ""
+
+msgid "La moneda revienta el triángulo"
+msgstr ""
+
+msgid "La negra de la suerte, con su 8"
+msgstr ""
+
+msgid "La primera canica rival que toques se queda pegada hasta que acabe el turno del rival"
+msgstr ""
+
+msgid "Lanzas un clon fantasma en ángulo abierto"
+msgstr ""
+
+msgid "Las bandas y bumpers rebotan con mucha más fuerza este tiro"
+msgstr ""
+
+msgid "Las canicas patinan: casi no frenan encima."
+msgstr ""
+
+msgid "Las tiradoras cambian de lugar"
+msgstr ""
+
+msgid "Listones de color torcidos en el vidrio"
+msgstr ""
+
+msgid "Llega al nivel 10 de Carrera"
+msgstr ""
+
+msgid "Los hoyos cambian de lugar cada turno durante 4 turnos"
+msgstr ""
+
+msgid "Los hoyos jalan tus canicas este tiro"
+msgstr ""
+
+msgid "Lunares grandes y chiquitos"
+msgstr ""
+
+msgid "Líquido espeso que se revuelve, con burbujas"
+msgstr ""
+
+msgid "MANDAR MI IDEA"
+msgstr ""
+
+msgid "MANGO CON CHILE"
+msgstr ""
+
+msgid "MAZO"
+msgstr ""
+
+msgid "MAÑANA"
+msgstr ""
+
+msgid "MAÑANA HAY OTRO"
+msgstr ""
+
+msgid "MEDIANA"
+msgstr ""
+
+msgid "MEGÁFONO"
+msgstr ""
+
+msgid "MEJOR RACHA: x%d · RÉCORD: %d"
+msgstr ""
+
+msgid "MEJOR VS IA"
+msgstr ""
+
+msgid "MEJORAR  %d"
+msgstr ""
+
+msgid "MEJORAR A NIVEL %d: -2 DE COSTO Y +8%% A SUS EXTRAS"
+msgstr ""
+
+msgid "MENÚ"
+msgstr ""
+
+msgid "MESA CHUECA"
+msgstr ""
+
+msgid "MESA RESBALOSA"
+msgstr ""
+
+msgid "METIDAS %d/%d"
+msgstr ""
+
+msgid "METISTE %d DE %d"
+msgstr ""
+
+msgid "METÁLICA"
+msgstr ""
+
+msgid "MEZCALITO"
+msgstr ""
+
+msgid "MICHI TRISTE"
+msgstr ""
+
+msgid "MIRA CHUECA"
+msgstr ""
+
+msgid "MISMO CEL"
+msgstr ""
+
+msgid "MODO CARRERA"
+msgstr ""
+
+msgid "MONEDA PESADA"
+msgstr ""
+
+msgid "MONEDAS"
+msgstr ""
+
+msgid "MOSCA"
+msgstr ""
+
+msgid "Mate con chispitas de colores"
+msgstr ""
+
+msgid "Mi abuelita tira mejor"
+msgstr ""
+
+msgid "Mientras ruedas, desliza el dedo a un lado y tu tiradora hace curva"
+msgstr ""
+
+msgid "MÁRMOL"
+msgstr ""
+
+msgid "MÚSICA"
+msgstr ""
+
+msgid "MÚSICA DE PARTIDA"
+msgstr ""
+
+msgid "MÚSICA DEL MENÚ"
+msgstr ""
+
+msgid "Métela cuando ya no te queden canicas para ganar. Si la metes antes, ¡pierdes!"
+msgstr ""
+
+msgid "NADIE ROMPE, LO HAGO YO"
+msgstr ""
+
+msgid "NINGUNO"
+msgstr ""
+
+msgid "NIVEL %d"
+msgstr ""
+
+msgid "NIVEL %d · METE %d EN %d TIROS"
+msgstr ""
+
+msgid "NIVEL MÁXIMO"
+msgstr ""
+
+msgid "NO"
+msgstr ""
+
+msgid "NO CABE OTRO HOYO"
+msgstr ""
+
+msgid "NO CUENTA PARA TU ARENA"
+msgstr ""
+
+msgid "NO DISPONIBLE"
+msgstr ""
+
+msgid "NO HAY ANUNCIO AHORITA, INTENTA EN UN RATO"
+msgstr ""
+
+msgid "NO HAY ESPACIO"
+msgstr ""
+
+msgid "NO HAY HOYO QUE ENCOGER"
+msgstr ""
+
+msgid "NO HAY HOYO QUE TAPAR"
+msgstr ""
+
+msgid "NO PASÓ ESTA VEZ"
+msgstr ""
+
+msgid "NO SE PUDO ABRIR LA SALA"
+msgstr ""
+
+msgid "NO SE PUDO BUSCAR"
+msgstr ""
+
+msgid "NO SE PUDO CONECTAR"
+msgstr ""
+
+msgid "NOMBRE REGISTRADO: NADIE MÁS PUEDE USARLO"
+msgstr ""
+
+msgid "NUBE"
+msgstr ""
+
+msgid "NUEVA"
+msgstr ""
+
+msgid "NV MÁX"
+msgstr ""
+
+msgid "NV%d · %d/%d"
+msgstr ""
+
+msgid "Nebulosa que se mueve y estrellas que titilan"
+msgstr ""
+
+msgid "Niveles sin fin: limpia la mesa con pocos tiros y gana estrellas"
+msgstr ""
+
+msgid "No hay conexión con el servidor. Revisa tu internet."
+msgstr ""
+
+msgid "No hay hoyos en las esquinas: mete gol en las porterías de las cabeceras."
+msgstr ""
+
+msgid "No se pueden buscar salas en este teléfono. Entra con el código que le sale a tu amigo."
+msgstr ""
+
+msgid "Nomás ganando ganan"
+msgstr ""
+
+msgid "Nudo de listones con ojos que miran para todos lados"
+msgstr ""
+
+msgid "Nácar que brilla de colores"
+msgstr ""
+
+msgid "OBSIDIANA"
+msgstr ""
+
+msgid "OJO DE GATO"
+msgstr ""
+
+msgid "OJOTES"
+msgstr ""
+
+msgid "ONDA"
+msgstr ""
+
+msgid "ORO RANCIO"
+msgstr ""
+
+msgid "ORO SOLAR"
+msgstr ""
+
+msgid "OTRA PARTIDA"
+msgstr ""
+
+msgid "OTRA RONDA"
+msgstr ""
+
+msgid "OTRA VEZ"
+msgstr ""
+
+msgid "OVNI GATO"
+msgstr ""
+
+msgid "Ocupada"
+msgstr ""
+
+msgid "PAGOS PRÓXIMAMENTE"
+msgstr ""
+
+msgid "PAGOS: PRÓXIMAMENTE"
+msgstr ""
+
+msgid "PAREDES"
+msgstr ""
+
+msgid "PASTEL"
+msgstr ""
+
+msgid "PAUSA"
+msgstr ""
+
+msgid "PECERA"
+msgstr ""
+
+msgid "PEGAMENTO"
+msgstr ""
+
+msgid "PELUCHE"
+msgstr ""
+
+msgid "PERFIL"
+msgstr ""
+
+msgid "PERLA"
+msgstr ""
+
+msgid "PETARDO"
+msgstr ""
+
+msgid "PINTURA"
+msgstr ""
+
+msgid "PISTA: USA EL TAZO %s"
+msgstr ""
+
+msgid "PLANETA OJO"
+msgstr ""
+
+msgid "PLASTICO"
+msgstr ""
+
+msgid "PLATA"
+msgstr ""
+
+msgid "PLÁSTICO: SIN EXTRAS (LAS RAREZAS ALTAS TRAEN MÁS)"
+msgstr ""
+
+msgid "PONER"
+msgstr ""
+
+msgid "PONTE UN NOMBRE: ASÍ TE ENCUENTRAN TUS AMIGOS"
+msgstr ""
+
+msgid "POR CONSEGUIR · SALEN EN BOLSAS"
+msgstr ""
+
+msgid "PORTALES"
+msgstr ""
+
+msgid "PORTALITO"
+msgstr ""
+
+msgid "PREMIO: 4 MONEDAS, 60 CANICAS Y BOLSA"
+msgstr ""
+
+msgid "PRIVACIDAD DE ANUNCIOS"
+msgstr ""
+
+msgid "PROBABILIDAD POR TAZO"
+msgstr ""
+
+msgid "PROMEDIO"
+msgstr ""
+
+msgid "PRONTO CONTARÁ PARA TU ARENA"
+msgstr ""
+
+msgid "PRÓXIMAMENTE"
+msgstr ""
+
+msgid "PTS %d"
+msgstr ""
+
+msgid "PUAS"
+msgstr ""
+
+msgid "PUNTOS · %s (%d)"
+msgstr ""
+
+msgid "Pegajosa: la canica que la toca se queda pegada en seco."
+msgstr ""
+
+msgid "Peludita con costura de pelota"
+msgstr ""
+
+msgid "Piedra con vetas de oro que destellan"
+msgstr ""
+
+msgid "Pierde 5 partidas"
+msgstr ""
+
+msgid "Pinceladas que dan vueltas"
+msgstr ""
+
+msgid "Pon tu nombre o apodo"
+msgstr ""
+
+msgid "Por internet desde donde sea, o en la misma Wi-Fi sin internet"
+msgstr ""
+
+msgid "Puedes mandar otra idea %s (el lunes)."
+msgstr ""
+
+msgid "Pura suerte"
+msgstr ""
+
+msgid "Puro RNG bro"
+msgstr ""
+
+msgid "Pásale este código a tu amigo: lo escribe en ENTRAR CON CÓDIGO, desde donde esté."
+msgstr ""
+
+msgid "Pégale 3 veces y explota empujando todo. Si la metes al hoyo: +50 de adrenalina."
+msgstr ""
+
+msgid "Póntela en MAZO"
+msgstr ""
+
+msgid "QUITAR ANUNCIOS  %s"
+msgstr ""
+
+msgid "RACHA ROTA"
+msgstr ""
+
+msgid "RACHA x%d"
+msgstr ""
+
+msgid "RANURAS DE BOLSA LLENAS"
+msgstr ""
+
+msgid "RARO"
+msgstr ""
+
+msgid "RAYADA"
+msgstr ""
+
+msgid "RAYO"
+msgstr ""
+
+msgid "RECOMPENSAS"
+msgstr ""
+
+msgid "RECONECTANDO CON %s..."
+msgstr ""
+
+msgid "REFRESCO"
+msgstr ""
+
+msgid "REGALO DEL DÍA"
+msgstr ""
+
+msgid "REINICIAR"
+msgstr ""
+
+msgid "REINTENTAR"
+msgstr ""
+
+msgid "RELEVO"
+msgstr ""
+
+msgid "RELEVO: %s ESCOGE UNA CANICA"
+msgstr ""
+
+msgid "REMOLINO"
+msgstr ""
+
+msgid "REPETIDO  +%d CANICAS"
+msgstr ""
+
+msgid "RESORTERA"
+msgstr ""
+
+msgid "RETO DIARIO"
+msgstr ""
+
+msgid "RETO: METE %d DE UN TIRO · USA EL TAZO %s"
+msgstr ""
+
+msgid "REVANCHA"
+msgstr ""
+
+msgid "REVISA TU IDEA"
+msgstr ""
+
+msgid "REVISANDO TU NOMBRE..."
+msgstr ""
+
+msgid "RIVAL"
+msgstr ""
+
+msgid "ROSA MEXICANO"
+msgstr ""
+
+msgid "Rebotan las canicas mucho más fuerte, como pinball."
+msgstr ""
+
+msgid "Resbaloso: la canica sigue de largo y no se para."
+msgstr ""
+
+msgid "RÉCORD: %d"
+msgstr ""
+
+msgid "SALA DE %s"
+msgstr ""
+
+msgid "SALAS CERCA (MISMA WI-FI)"
+msgstr ""
+
+msgid "SALE CUANDO METES UNA CANICA"
+msgstr ""
+
+msgid "SALIR"
+msgstr ""
+
+msgid "SALIR DE LA SALA"
+msgstr ""
+
+msgid "SALISTE DE LA PARTIDA"
+msgstr ""
+
+msgid "SE ABREN AL COMPRARLAS"
+msgstr ""
+
+msgid "SE CERRÓ LA SALA"
+msgstr ""
+
+msgid "SE ESCOGE EN TU PERFIL"
+msgstr ""
+
+msgid "SE PONE EN MAZO › CANICA"
+msgstr ""
+
+msgid "SE SECÓ LA MESA"
+msgstr ""
+
+msgid "SIGUIENTE"
+msgstr ""
+
+msgid "SIN ANUNCIOS"
+msgstr ""
+
+msgid "SIN CONEXIÓN\nRevisa tu internet"
+msgstr ""
+
+msgid "SIN CONEXIÓN, INTENTA OTRA VEZ"
+msgstr ""
+
+msgid "SIN INTERNET: SALA EN LA WI-FI"
+msgstr ""
+
+msgid "SIN INTERNET: TU NOMBRE SE REGISTRA AL CONECTARTE"
+msgstr ""
+
+msgid "SIN MÚSICA"
+msgstr ""
+
+msgid "SIN NOMBRE"
+msgstr ""
+
+msgid "SIN STATS EXTRA"
+msgstr ""
+
+msgid "SIN WI-FI"
+msgstr ""
+
+msgid "SOLO %d VECES POR PARTIDA"
+msgstr ""
+
+msgid "SOLO 1 VEZ POR PARTIDA"
+msgstr ""
+
+msgid "SOLO EN BILLAR"
+msgstr ""
+
+msgid "SONIDO"
+msgstr ""
+
+msgid "SU BOTELLA ESTÁ VACÍA"
+msgstr ""
+
+msgid "SUBIR A NV%d · %d CANICAS · %d/%d REPETIDOS"
+msgstr ""
+
+msgid "SUBIR NIVEL"
+msgstr ""
+
+msgid "Sacude la mesa y revuelve todas las canicas"
+msgstr ""
+
+msgid "Sale echando lumbre con chispitas"
+msgstr ""
+
+msgid "Sale forrada de magma y va goteando"
+msgstr ""
+
+msgid "Se cierra unos turnos y luego se abre. Fíjate en el letrero."
+msgstr ""
+
+msgid "Se me resbaló el dedo"
+msgstr ""
+
+msgid "Se queda en la mesa como bumper toda la partida"
+msgstr ""
+
+msgid "Se vuelve una luz con su raya dorada"
+msgstr ""
+
+msgid "Si tu tiradora toca una canica rival, el rival pierde su turno. 2 veces por partida"
+msgstr ""
+
+msgid "Sin lodo, hielo, aceite ni bandas de flechas durante tu tiro"
+msgstr ""
+
+msgid "Solo tú buscando ahorita"
+msgstr ""
+
+msgid "Sopla hacia un lado durante 3 tiros de cada uno"
+msgstr ""
+
+msgid "Suelta un hoyo extra en medio de la mesa durante tu tiro"
+msgstr ""
+
+msgid "TABLERO"
+msgstr ""
+
+msgid "TAPETE NUEVO"
+msgstr ""
+
+msgid "TAZOS"
+msgstr ""
+
+msgid "TE FALTAN %d MONEDAS"
+msgstr ""
+
+msgid "TE FALTAN CANICAS"
+msgstr ""
+
+msgid "TE FALTARON %d CANICAS"
+msgstr ""
+
+msgid "TE QUEDAN %d HOY"
+msgstr ""
+
+msgid "TE SOBRARON %d TIROS"
+msgstr ""
+
+msgid "TEMBLOR"
+msgstr ""
+
+msgid "TERREMOTO"
+msgstr ""
+
+msgid "TIEMPO %d"
+msgstr ""
+
+msgid "TIEMPO 0"
+msgstr ""
+
+msgid "TIENDA"
+msgstr ""
+
+msgid "TIENES"
+msgstr ""
+
+msgid "TIENES %d MONEDAS"
+msgstr ""
+
+msgid "TIGRE PENSANTE"
+msgstr ""
+
+msgid "TIROS %d"
+msgstr ""
+
+msgid "TOCA EL TAZO DE TU MAZO QUE QUIERES CAMBIAR POR %s"
+msgstr ""
+
+msgid "TOCA PARA SEGUIR"
+msgstr ""
+
+msgid "TOCA PARA SEGUIR  (%d/%d)"
+msgstr ""
+
+msgid "TOCA PARA TERMINAR"
+msgstr ""
+
+msgid "TOCA UNA DE TUS CANICAS"
+msgstr ""
+
+msgid "TODOS"
+msgstr ""
+
+msgid "TORMENTA DE CORCHOLATAS"
+msgstr ""
+
+msgid "TRAE %d TAZOS"
+msgstr ""
+
+msgid "TREBOLITO"
+msgstr ""
+
+msgid "TRIANGULITOS"
+msgstr ""
+
+msgid "TRUEQUE"
+msgstr ""
+
+msgid "TU"
+msgstr ""
+
+msgid "TU (J1)"
+msgstr ""
+
+msgid "TU AMIGO"
+msgstr ""
+
+msgid "TU AMIGO SALIÓ DE LA PARTIDA"
+msgstr ""
+
+msgid "TU AMIGO SALIÓ DE LA SALA"
+msgstr ""
+
+msgid "TU AMIGO SE DESCONECTÓ"
+msgstr ""
+
+msgid "TU FESTEJO"
+msgstr ""
+
+msgid "TU FOTO"
+msgstr ""
+
+msgid "TU IDEA"
+msgstr ""
+
+msgid "TU IDEA DE ESTA SEMANA"
+msgstr ""
+
+msgid "TU MAZO"
+msgstr ""
+
+msgid "TU NOMBRE O APODO (SALE EN LOS CRÉDITOS)"
+msgstr ""
+
+msgid "TU RIVAL SE FUE, BUSCANDO OTRO"
+msgstr ""
+
+msgid "TU VOTO"
+msgstr ""
+
+msgid "TURNO DOBLE GRATIS"
+msgstr ""
+
+msgid "TURQUESA"
+msgstr ""
+
+msgid "TUS FRASES"
+msgstr ""
+
+msgid "Tapa el hoyo que más le sirve al rival por 2 turnos"
+msgstr ""
+
+msgid "Tapa media mesa con humo en el turno del rival: apunta a ciegas"
+msgstr ""
+
+msgid "Tas de aguas"
+msgstr ""
+
+msgid "Te sale un código de 5 letras: pásaselo a tu amigo y entra desde donde esté."
+msgstr ""
+
+msgid "Te vuelves bomba: al primer choque haces una mini explosión"
+msgstr ""
+
+msgid "Teletransporta y revuelve al azar todas las canicas de la mesa"
+msgstr ""
+
+msgid "Tentáculos adentro y el símbolo chorreando"
+msgstr ""
+
+msgid "Tiene otra versión del juego"
+msgstr ""
+
+msgid "Toca la pantalla mientras ruedas para frenar en seco"
+msgstr ""
+
+msgid "Toca un Tazo para ver qué hace o usarlo"
+msgstr ""
+
+msgid "Toca una frase para cambiarla"
+msgstr ""
+
+msgid "Todo resbala los primeros 2 turnos"
+msgstr ""
+
+msgid "Toma vuelo como liga estirada"
+msgstr ""
+
+msgid "Tu amigo verá tu sala en su lista. Si no le sale, que escriba este código."
+msgstr ""
+
+msgid "Tu apodo"
+msgstr ""
+
+msgid "Tu guía se vuelve larguísima y te enseña hasta 3 rebotes"
+msgstr ""
+
+msgid "Tu juego es de otra versión. Actualízalo para jugar en línea."
+msgstr ""
+
+msgid "Tu primer turno tiras 2 veces y +50 de adrenalina"
+msgstr ""
+
+msgid "Tu tiradora crece 40% en tamaño y peso este tiro"
+msgstr ""
+
+msgid "Tu tiro se divide en 3 canicas"
+msgstr ""
+
+msgid "Tus canicas cambian de lugar con las del rival"
+msgstr ""
+
+msgid "Tus ideas pueden salir en el juego"
+msgstr ""
+
+msgid "TÓXICO"
+msgstr ""
+
+msgid "TÚ"
+msgstr ""
+
+msgid "UNO CADA DÍA"
+msgstr ""
+
+msgid "USADO"
+msgstr ""
+
+msgid "USAR"
+msgstr ""
+
+msgid "Un dado dice hacia dónde y otro cuántos segundos se mueven tus canicas"
+msgstr ""
+
+msgid "Un ovni se lleva 2 de tus canicas y las deja junto a los hoyos"
+msgstr ""
+
+msgid "Un planeta que te sigue con la mirada"
+msgstr ""
+
+msgid "Un solo tiro y un Tazo: mete 3 canicas de un golpe"
+msgstr ""
+
+msgid "Una flama le da vueltas"
+msgstr ""
+
+msgid "Una idea por semana. Las mejores salen en el TABLERO para que todos voten."
+msgstr ""
+
+msgid "Una mosca se para en una canica: no entra hasta que una tiradora le pegue"
+msgstr ""
+
+msgid "VAS EN EL NIVEL %d"
+msgstr ""
+
+msgid "VER"
+msgstr ""
+
+msgid "VER ANUNCIO"
+msgstr ""
+
+msgid "VER ANUNCIO: -30 MIN (%d)"
+msgstr ""
+
+msgid "VER ANUNCIO: x2 CANICAS"
+msgstr ""
+
+msgid "VER EL TABLERO"
+msgstr ""
+
+msgid "VER EN 3D"
+msgstr ""
+
+msgid "VIENTO"
+msgstr ""
+
+msgid "VOLVIENDO A LA MESA CON %s..."
+msgstr ""
+
+msgid "VOTA TU FAVORITA Y GANA"
+msgstr ""
+
+msgid "VOTAR"
+msgstr ""
+
+msgid "VOTOS"
+msgstr ""
+
+msgid "VS AMIGO"
+msgstr ""
+
+msgid "VS IA"
+msgstr ""
+
+msgid "VUELVE MAÑANA"
+msgstr ""
+
+msgid "VUELVE MAÑANA POR MÁS"
+msgstr ""
+
+msgid "VUELVE MAÑANA POR OTRO REGALO"
+msgstr ""
+
+msgid "Vidrio con burbujitas que suben"
+msgstr ""
+
+msgid "Vidrio con su veta de color adentro"
+msgstr ""
+
+msgid "Vidrio con un trébol de verdad adentro"
+msgstr ""
+
+msgid "Y LOS PREMIOS DE ANUNCIO TE SALEN GRATIS"
+msgstr ""
+
+msgid "YA COBRASTE EL PREMIO DE HOY"
+msgstr ""
+
+msgid "YA LA TIENES"
+msgstr ""
+
+msgid "YA MANDASTE TU IDEA ESTA SEMANA"
+msgstr ""
+
+msgid "YA NO HAY MÁS ANUNCIOS PARA ESTA"
+msgstr ""
+
+msgid "YA NO SE PUDO VOLVER: LA PARTIDA SE ACABÓ"
+msgstr ""
+
+msgid "YA NO TIENES CANICAS"
+msgstr ""
+
+msgid "YA NO VES ANUNCIOS. ¡GRACIAS!"
+msgstr ""
+
+msgid "YA USASTE UN TAZO"
+msgstr ""
+
+msgid "YA VOTASTE ESTA SEMANA"
+msgstr ""
+
+msgid "Ya están en tu bolsa."
+msgstr ""
+
+msgid "Ya están en tu cartera."
+msgstr ""
+
+msgid "Zape a la botella del rival: una de sus canicas regresa a la mesa. 1 vez por partida"
+msgstr ""
+
+msgid "bola bomba"
+msgstr ""
+
+msgid "bola chicle"
+msgstr ""
+
+msgid "bola imán"
+msgstr ""
+
+msgid "de %s"
+msgstr ""
+
+msgid "en %d días"
+msgstr ""
+
+msgid "mañana"
+msgstr ""
+
+msgid "piñata"
+msgstr ""
+
+msgid "x2 CANICAS (GRATIS)"
+msgstr ""
+
+msgid "¡%s SUBIÓ A NIVEL %d!"
+msgstr ""
+
+msgid "¡%s!"
+msgstr ""
+
+msgid "¡%s! YA ES TU ENVASE"
+msgstr ""
+
+msgid "¡+0123456789 ROMPES TÚ!"
+msgstr ""
+
+msgid "¡-30 MINUTOS!"
+msgstr ""
+
+msgid "¡60 SEGUNDOS! MÉTELE"
+msgstr ""
+
+msgid "¡ABRIR!"
+msgstr ""
+
+msgid "¡ACEPTAR REVANCHA!"
+msgstr ""
+
+msgid "¡AL HOYO!"
+msgstr ""
+
+msgid "¡ATURDIDO!"
+msgstr ""
+
+msgid "¡BLANQUEADA!"
+msgstr ""
+
+msgid "¡BOLA EN MANO!"
+msgstr ""
+
+msgid "¡BOMBA AL HOYO! +50"
+msgstr ""
+
+msgid "¡BOMBA DE HUMO!"
+msgstr ""
+
+msgid "¡BOMBOCHA!"
+msgstr ""
+
+msgid "¡BUM!"
+msgstr ""
+
+msgid "¡BUUM!"
+msgstr ""
+
+msgid "¡BZZZ!"
+msgstr ""
+
+msgid "¡CANICA NUEVA! PÓNTELA EN MAZO"
+msgstr ""
+
+msgid "¡CARAMBOLA KO!"
+msgstr ""
+
+msgid "¡CARAMBOLA!"
+msgstr ""
+
+msgid "¡CARAMBOLA! +1"
+msgstr ""
+
+msgid "¡CASI!"
+msgstr ""
+
+msgid "¡CASI! TE FALTÓ UNA"
+msgstr ""
+
+msgid "¡CHANFLE!"
+msgstr ""
+
+msgid "¡CHIRAS PELAS!"
+msgstr ""
+
+msgid "¡CLINK!"
+msgstr ""
+
+msgid "¡COMBO x%d!"
+msgstr ""
+
+msgid "¡COMBO x%d! OTRA VEZ"
+msgstr ""
+
+msgid "¡CORCHOLATA!"
+msgstr ""
+
+msgid "¡CRAC!"
+msgstr ""
+
+msgid "¡CRACK!"
+msgstr ""
+
+msgid "¡DE PANZAZO!"
+msgstr ""
+
+msgid "¡DOBLE PISO x2!"
+msgstr ""
+
+msgid "¡DORADA ANTES DE TIEMPO! PIERDE %s"
+msgstr ""
+
+msgid "¡DORADA!"
+msgstr ""
+
+msgid "¡DORADA! GANA QUIEN LA META SIN CANICAS PROPIAS"
+msgstr ""
+
+msgid "¡DUPLICADAS!"
+msgstr ""
+
+msgid "¡EFECTO NUEVO! YA LO TRAES PUESTO"
+msgstr ""
+
+msgid "¡EL POZO CRECE!"
+msgstr ""
+
+msgid "¡EMPATE!"
+msgstr ""
+
+msgid "¡EN LLAMAS!"
+msgstr ""
+
+msgid "¡EN LLAMAS! x%d"
+msgstr ""
+
+msgid "¡ERA DEL RIVAL!"
+msgstr ""
+
+msgid "¡ESCUDO ROTO!"
+msgstr ""
+
+msgid "¡ESCUDO!"
+msgstr ""
+
+msgid "¡ESCUPIDA!"
+msgstr ""
+
+msgid "¡ESTÁ EN EL TABLERO!"
+msgstr ""
+
+msgid "¡FESTEJO NUEVO! YA LO TRAES PUESTO"
+msgstr ""
+
+msgid "¡FOTO NUEVA!"
+msgstr ""
+
+msgid "¡FOTOS NUEVAS!"
+msgstr ""
+
+msgid "¡FRASE NUEVA!"
+msgstr ""
+
+msgid "¡FRENO DE MANO!"
+msgstr ""
+
+msgid "¡FRENO!"
+msgstr ""
+
+msgid "¡FUERA %s!"
+msgstr ""
+
+msgid "¡GANA %s!"
+msgstr ""
+
+msgid "¡GANA J1!"
+msgstr ""
+
+msgid "¡GANASTE!"
+msgstr ""
+
+msgid "¡GOLPE AVISA!"
+msgstr ""
+
+msgid "¡GRACIAS!  +%d CANICAS  +%d MONEDA"
+msgstr ""
+
+msgid "¡HOYO ABIERTO!"
+msgstr ""
+
+msgid "¡HOYO CERRADO!"
+msgstr ""
+
+msgid "¡HOYO PORTÁTIL!"
+msgstr ""
+
+msgid "¡HOYO TÍMIDO!"
+msgstr ""
+
+msgid "¡IDEA ENVIADA!"
+msgstr ""
+
+msgid "¡JUEGA!"
+msgstr ""
+
+msgid "¡KABOOM!"
+msgstr ""
+
+msgid "¡KO!"
+msgstr ""
+
+msgid "¡LAS TIRADORAS CAMBIARON DE LADO!"
+msgstr ""
+
+msgid "¡LAS TIRADORAS SE METIERON AL TRIÁNGULO!"
+msgstr ""
+
+msgid "¡LISTA!"
+msgstr ""
+
+msgid "¡LISTO!"
+msgstr ""
+
+msgid "¡LISTO! YA NO VERÁS ANUNCIOS"
+msgstr ""
+
+msgid "¡LLUVIA DE METEORITOS!"
+msgstr ""
+
+msgid "¡MATONA EXPRESS!"
+msgstr ""
+
+msgid "¡MATONA!"
+msgstr ""
+
+msgid "¡MEJORA!"
+msgstr ""
+
+msgid "¡MESA CHUECA!"
+msgstr ""
+
+msgid "¡MOSCA!"
+msgstr ""
+
+msgid "¡MUERTE SÚBITA!"
+msgstr ""
+
+msgid "¡MUY PRONTO!"
+msgstr ""
+
+msgid "¡NEGRO! LA RULETA LA ESCUPE"
+msgstr ""
+
+msgid "¡NIVEL %d SUPERADO!"
+msgstr ""
+
+msgid "¡NOMBRE GUARDADO!"
+msgstr ""
+
+msgid "¡NOVEDAD!"
+msgstr ""
+
+msgid "¡NOVEDADES!"
+msgstr ""
+
+msgid "¡NUEVO RÉCORD!"
+msgstr ""
+
+msgid "¡NUEVO!"
+msgstr ""
+
+msgid "¡ONDA EXPANSIVA!"
+msgstr ""
+
+msgid "¡ONDA!"
+msgstr ""
+
+msgid "¡OTRA VEZ!"
+msgstr ""
+
+msgid "¡PAF! ¡CLACK!"
+msgstr ""
+
+msgid "¡PAM!"
+msgstr ""
+
+msgid "¡PEGADA!"
+msgstr ""
+
+msgid "¡PERDISTE!"
+msgstr ""
+
+msgid "¡PIERDE TURNO!"
+msgstr ""
+
+msgid "¡PIÑATA!"
+msgstr ""
+
+msgid "¡PLAF!"
+msgstr ""
+
+msgid "¡PLENO!"
+msgstr ""
+
+msgid "¡PLOP!"
+msgstr ""
+
+msgid "¡PUM!"
+msgstr ""
+
+msgid "¡PÚAS! LAS CANICAS REGRESAN"
+msgstr ""
+
+msgid "¡PÚAS! SIN FLAMA"
+msgstr ""
+
+msgid "¡QUÉ PRO!"
+msgstr ""
+
+msgid "¡RASCA PARA ABRIR!"
+msgstr ""
+
+msgid "¡RAYO!"
+msgstr ""
+
+msgid "¡RAYO! %s PIERDE SU TURNO"
+msgstr ""
+
+msgid "¡RETO SUPERADO!"
+msgstr ""
+
+msgid "¡RIVAL ENCONTRADO!"
+msgstr ""
+
+msgid "¡ROJO! +%d ADRENALINA"
+msgstr ""
+
+msgid "¡ROMPE %s!"
+msgstr ""
+
+msgid "¡ROMPES TÚ!"
+msgstr ""
+
+msgid "¡ROTO!"
+msgstr ""
+
+msgid "¡SALIERON TENTÁCULOS DE LOS HOYOS!"
+msgstr ""
+
+msgid "¡SE ACABÓ EL TIEMPO!"
+msgstr ""
+
+msgid "¡SE CHUECEÓ LA MESA!"
+msgstr ""
+
+msgid "¡SE VOLVIERON LOCOS LOS HOYOS!"
+msgstr ""
+
+msgid "¡SIN MATONA!"
+msgstr ""
+
+msgid "¡SIN TIROS!"
+msgstr ""
+
+msgid "¡SKIN NUEVA!"
+msgstr ""
+
+msgid "¡SPLASH!"
+msgstr ""
+
+msgid "¡TAPETE NUEVO!"
+msgstr ""
+
+msgid "¡TE ELIMINARON!"
+msgstr ""
+
+msgid "¡TE LLEGÓ UN REGALO!"
+msgstr ""
+
+msgid "¡TE METISTE CON LA DORADA! PIERDES"
+msgstr ""
+
+msgid "¡TEMBLOR!"
+msgstr ""
+
+msgid "¡TIC! %d"
+msgstr ""
+
+msgid "¡TIEMPO!"
+msgstr ""
+
+msgid "¡TIEMPO! PIERDES EL TURNO"
+msgstr ""
+
+msgid "¡TIRADORA AL HOYO! -3 s"
+msgstr ""
+
+msgid "¡TIRADORA AL HOYO! VUELVE A SU LUGAR"
+msgstr ""
+
+msgid "¡TIRADORA!"
+msgstr ""
+
+msgid "¡TOC!"
+msgstr ""
+
+msgid "¡TORMENTA DE CORCHOLATAS!"
+msgstr ""
+
+msgid "¡TORMENTA!"
+msgstr ""
+
+msgid "¡TRIPLE! x%d"
+msgstr ""
+
+msgid "¡TRUEQUE!"
+msgstr ""
+
+msgid "¡TURBO ESCUDO!"
+msgstr ""
+
+msgid "¡TURNO DOBLE! TIRA OTRA VEZ"
+msgstr ""
+
+msgid "¡TÓMALAS!"
+msgstr ""
+
+msgid "¡VA!"
+msgstr ""
+
+msgid "¡VERDE! DIRECTO A LA BOTELLA"
+msgstr ""
+
+msgid "¡YA VOTASTE ESTA SEMANA! GRACIAS"
+msgstr ""
+
+msgid "¡ZAPE!"
+msgstr ""
+
+msgid "¡ZAS!"
+msgstr ""
+
+msgid "¿DE QUÉ ES TU IDEA?"
+msgstr ""
+
+msgid "¿SEGURO?"
+msgstr ""
+
+msgid "¿Y ese tiro de NPC?"
+msgstr ""
+
+msgid "ÉPICO"
+msgstr ""
+
+msgid "▲ NV%d"
+msgstr ""
+

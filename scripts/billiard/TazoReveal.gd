@@ -90,7 +90,7 @@ func _run(id: String, from: Vector2, to: Vector2) -> void:
 	_banner = PanelContainer.new()
 	_banner.add_theme_stylebox_override("panel", UiBox.make(_col.darkened(0.15), 14, 6, 4))
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var lbl := UiKit.label("¡%s!" % TazoDB.get_display_name(id), 40, Color.WHITE, 10)
+	var lbl := UiKit.label(tr("¡%s!") % tr(TazoDB.get_display_name(id)), 40, Color.WHITE, 10)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.add_child(lbl)
 	add_child(_banner)

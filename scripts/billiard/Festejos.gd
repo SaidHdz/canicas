@@ -104,7 +104,7 @@ func _start() -> void:
 				if _done.is_valid():
 					_done.call())
 			tw.tween_property(self, "_ufo", Vector2(-200, -200), 0.35).set_ease(Tween.EASE_IN)
-			tw.tween_callback(queue_free)
+			tw.tween_callback(_finish_ufo)
 		"kaboom":
 			# bola de fuego con shader (como el video de pantalla verde)
 			var cr := ColorRect.new()
@@ -284,9 +284,47 @@ func _draw_ovni() -> void:
 		draw_circle(u + Vector2(-40 + i * 20, 8), 4.5, Color(1, 0.85, 0.2) if on else Color(1, 0.35, 0.4))
 
 
+## Pool del ovni: al acabar, su vista (mundo 3D con el gato) se esconde en un nodo "UfoPool" del padre y
+## el siguiente festejo la reusa (no se arma otro mundo 3D ni se instancia el modelo cada vez).
+func _ufo_pool(create: bool) -> Control:
+	var par := get_parent()
+	if par == null:
+		return null
+	var pool := par.get_node_or_null("UfoPool") as Control
+	if pool == null and create:
+		pool = Control.new()
+		pool.name = "UfoPool"
+		pool.visible = false
+		pool.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		par.add_child(pool)
+	return pool
+
+
+func _finish_ufo() -> void:
+	var pool := _ufo_pool(true)
+	if pool and _ufo_view and is_instance_valid(_ufo_view):
+		_beam3d.visible = false
+		_spot3d.visible = false
+		(_ufo_view.get_child(0) as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_ufo_view.reparent(pool, false)
+		_ufo_view = null
+	queue_free()
+
+
 ## El ovni de verdad (modelo 3D del gato alien) en su propio mundo, dibujado en un recuadro transparente.
 func _make_ufo_view() -> void:
 	if not ResourceLoader.exists(UFO_MODEL):
+		return
+	var pool := _ufo_pool(false)
+	if pool and pool.get_child_count() > 0:
+		var spare := pool.get_child(0) as SubViewportContainer
+		spare.reparent(self, false)
+		(spare.get_child(0) as SubViewport).render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		_ufo_view = spare
+		_ufo_model = spare.get_meta("model")
+		_ufo_cam = spare.get_meta("cam")
+		_beam3d = spare.get_meta("beam")
+		_spot3d = spare.get_meta("spot")
 		return
 	var c := SubViewportContainer.new()
 	c.stretch = true
@@ -352,6 +390,10 @@ func _make_ufo_view() -> void:
 	_spot3d.visible = false
 	vp.add_child(_spot3d)
 	add_child(c)
+	c.set_meta("model", model)
+	c.set_meta("cam", cam)
+	c.set_meta("beam", _beam3d)
+	c.set_meta("spot", _spot3d)
 	_ufo_view = c
 	_ufo_model = model
 	_ufo_cam = cam
@@ -406,7 +448,7 @@ func _draw_faahhh() -> void:
 	# Sale del hoyo chiquito y crece hacia la cámara hasta "atravesar" la pantalla
 	var k := _t
 	var font := ThemeDB.fallback_font
-	var txt := "FAAAHHH"
+	var txt := tr("FAAAHHH")
 	var sc := 0.05 * exp(k * 4.4)                 # 0.05 → ~4x
 	var vs := get_viewport_rect().size
 	var c := _a.lerp(vs * 0.5, smoothstep(0.0, 0.8, k))

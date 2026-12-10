@@ -11,6 +11,7 @@ const HEAD_R := 2.6   # el cuadro de la cabeza mide 2*HEAD_R radios de canica
 const SECS := 2.6   # dura mientras la tiradora va rápido (se apaga antes si frena)
 
 var m: Marble
+var _busy := false   # en uso (si no, está escondida esperando el siguiente tiro)
 var _sm: ShaderMaterial
 var _t := 0.0
 var _dir := Vector3.FORWARD
@@ -28,30 +29,57 @@ static func is_trail(fx_id: String) -> bool:
 	return STYLES.has(fx_id)
 
 
+## Pool: las estelas que ya se apagaron se quedan escondidas en `parent` y se reusan en el siguiente tiro
+## (no se crean ni se borran nodos en cada tiro).
 static func spawn(parent: Node, marble: Marble, fx_id: String, dir: Vector3) -> void:
-	if not STYLES.has(fx_id) or not is_instance_valid(marble):
+	if not STYLES.has(fx_id) or not is_instance_valid(marble) or not is_instance_valid(parent):
 		return
-	var s := ShotTrail.new()
+	var s: ShotTrail = null
+	for c in parent.get_children():
+		if c is ShotTrail and not (c as ShotTrail)._busy:
+			s = c
+			break
+	if s == null:
+		s = ShotTrail.new()
+		s._im = ImmediateMesh.new()
+		s.mesh = s._im
+		s.top_level = true
+		s._sm = ShaderMaterial.new()
+		s._sm.shader = SHADER
+		s.material_override = s._sm
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		s.extra_cull_margin = 6.0
+		parent.add_child(s)
+		s._head = make_head(fx_id, marble.marble_color)
+		s._head_sm = s._head.material_override
+		s._head.top_level = true
+		s.add_child(s._head)
 	s.m = marble
+	s._busy = true
+	s._t = 0.0
+	s._len = 0.0
+	s._path.clear()
 	s._dir = Vector3(dir.x, 0, dir.z).normalized() if dir.length_squared() > 0.0001 else Vector3.FORWARD
-	s._im = ImmediateMesh.new()
-	s.mesh = s._im
-	s.top_level = true
-	s._sm = ShaderMaterial.new()
-	s._sm.shader = SHADER
-	s._sm.set_shader_parameter("style", int(STYLES[fx_id]))
-	s._sm.set_shader_parameter("seed", randf() * 30.0)
-	s._sm.set_shader_parameter("tint", marble.marble_color)
-	s.material_override = s._sm
-	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	s.extra_cull_margin = 6.0
-	parent.add_child(s)
-	s._head = make_head(fx_id, marble.marble_color)
-	s._head_sm = s._head.material_override
-	s._head.top_level = true
-	s.add_child(s._head)
+	var st := int(STYLES[fx_id])
+	for sm: ShaderMaterial in [s._sm, s._head_sm]:
+		sm.set_shader_parameter("style", st)
+		sm.set_shader_parameter("seed", randf() * 30.0)
+		sm.set_shader_parameter("tint", marble.marble_color)
+		sm.set_shader_parameter("life", 0.0)
+	s.visible = true
+	s.set_process(true)
 	s._mute_ribbon()
 	s._place()
+
+
+## Se apaga y queda lista para el siguiente tiro (en vez de borrarse).
+func _retire() -> void:
+	_busy = false
+	m = null
+	_path.clear()
+	_im.clear_surfaces()
+	visible = false
+	set_process(false)
 
 
 ## Cuadro acostado que envuelve a la canica (se dibuja encima de ella, el centro queda libre).
@@ -107,7 +135,7 @@ func _process(delta: float) -> void:
 	if _head_sm:
 		_head_sm.set_shader_parameter("life", life * smoothstep(0.0, 0.12, _t))   # la cabeza aparece rápido, no de golpe
 	if (_t > SECS or (_t > 0.15 and life < 0.02)):
-		queue_free()
+		_retire()
 		return
 	_place()
 

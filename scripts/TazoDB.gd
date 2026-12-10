@@ -276,7 +276,7 @@ static func get_color(id: String) -> Color:
 
 
 static func get_display_name(id: String) -> String:
-	return String(get_info(id).get("name", id.to_upper()))
+	return String(TranslationServer.translate(String(get_info(id).get("name", id.to_upper()))))
 
 
 static func random_deck() -> Array:
@@ -332,4 +332,4 @@ static func stat_text(stat: Dictionary, level: int = 1) -> String:
 	t = String(LEGACY_STATS.get(t, t))
 	if not STAT_TYPES.has(t):
 		return ""
-	return String(STAT_TYPES[t]["label"]) % int(round(float(stat.get("value", 0)) * level_stat_mult(level)))
+	return String(TranslationServer.translate(String(STAT_TYPES[t]["label"]))) % int(round(float(stat.get("value", 0)) * level_stat_mult(level)))

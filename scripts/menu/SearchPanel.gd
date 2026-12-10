@@ -152,6 +152,7 @@ func _card(p: Dictionary, col: Color) -> Control:
 	var n := UiKit.label(String(p.get("name", "?")).left(12), 24, Color.WHITE, 6)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	n.custom_minimum_size.x = 200
+	n.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # nombre del jugador: no se traduce
 	v.add_child(n)
 	return box
 
@@ -181,14 +182,14 @@ func _process(delta: float) -> void:
 	if _time_l and is_instance_valid(_time_l):
 		_time_l.text = "%d:%02d" % [int(_t) / 60, int(_t) % 60]
 	if _title and is_instance_valid(_title):
-		_title.text = "BUSCANDO RIVAL" + ".".repeat(int(_dots * 2.5) % 4)
+		_title.text = tr("BUSCANDO RIVAL") + ".".repeat(int(_dots * 2.5) % 4)
 	if _ai_box and is_instance_valid(_ai_box) and not _ai_box.visible and _t >= OFFER_AI_AFTER and on_play_ai.is_valid():
 		_ai_box.visible = true
 
 
 func _on_count(n: int) -> void:
 	if _count_l and is_instance_valid(_count_l):
-		_count_l.text = "Solo tú buscando ahorita" if n <= 1 else "%d buscando partida" % n
+		_count_l.text = "Solo tú buscando ahorita" if n <= 1 else tr("%d buscando partida") % n
 
 
 func _on_lobby() -> void:

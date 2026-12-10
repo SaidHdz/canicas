@@ -30,23 +30,38 @@ func begin() -> void:
 		return
 	match id:
 		"carga":
-			_ring = MeshInstance3D.new()
-			var tm := TorusMesh.new()
-			tm.inner_radius = 0.82
-			tm.outer_radius = 1.0
-			tm.rings = 32
-			_ring.mesh = tm
-			var mat := StandardMaterial3D.new()
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			mat.albedo_color = Color(1.0, 0.92, 0.35, 0.0)
-			_ring.material_override = mat
-			match_node.add_child(_ring)
+			# pool: el aro se queda escondido en la partida y se reusa en cada tiro
+			_ring = match_node.get_node_or_null("FxCargaRing")
+			if _ring == null:
+				_ring = MeshInstance3D.new()
+				_ring.name = "FxCargaRing"
+				var tm := TorusMesh.new()
+				tm.inner_radius = 0.82
+				tm.outer_radius = 1.0
+				tm.rings = 32
+				_ring.mesh = tm
+				var mat := StandardMaterial3D.new()
+				mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				_ring.material_override = mat
+				match_node.add_child(_ring)
+			(_ring.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.92, 0.35, 0.0)
+			_ring.scale = Vector3(3.4, 1.0, 3.4)
+			_ring.visible = true
 			_ring.global_position = m.global_position + Vector3(0, 0.1, 0)
 		"comic":
 			m.hit_flash_white(0.25)
-			_burst = _make_burst()
-			match_node.hud.add_child(_burst)
+			# pool: el globo ¡PAM! se queda escondido en el HUD y se reusa
+			_burst = match_node.hud.get_node_or_null("FxComicBurst")
+			if _burst == null:
+				_burst = _make_burst()
+				_burst.name = "FxComicBurst"
+				match_node.hud.add_child(_burst)
+			var old: Tween = _burst.get_meta("tw", null)
+			if old and old.is_valid():
+				old.kill()
+			_burst.modulate.a = 1.0
+			_burst.visible = true
 			_place_burst()
 			_burst.scale = Vector2.ZERO
 			var tw := _burst.create_tween()
@@ -106,13 +121,17 @@ func _clear() -> void:
 		m.windup_offset = Vector3.ZERO
 		m.clear_aim_charge()
 	if _ring and is_instance_valid(_ring):
-		_ring.queue_free()
+		_ring.visible = false
 	_ring = null
 	if _burst and is_instance_valid(_burst):
 		var b := _burst
+		var old: Tween = b.get_meta("tw", null)
+		if old and old.is_valid():
+			old.kill()
 		var tw := b.create_tween()
 		tw.tween_property(b, "modulate:a", 0.0, 0.18).set_delay(0.08)
-		tw.tween_callback(b.queue_free)
+		tw.tween_callback(func() -> void: b.visible = false)
+		b.set_meta("tw", tw)
 	_burst = null
 
 

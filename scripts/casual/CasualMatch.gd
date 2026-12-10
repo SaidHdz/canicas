@@ -79,7 +79,7 @@ func start_round() -> void:
 		_trays[0].slots = _goal
 		_trays[1].visible = false
 		_place_trays.call_deferred()
-	_toss_in(balls.duplicate(), "NIVEL %d · METE %d EN %d TIROS" % [level, _goal, shots_left])
+	_toss_in(balls.duplicate(), tr("NIVEL %d · METE %d EN %d TIROS") % [level, _goal, shots_left])
 
 
 func _spawn_formation(kind: String, n: int) -> void:
@@ -230,7 +230,7 @@ func _resolve_shot() -> void:
 		_finish_casual(false)
 	else:
 		if own_in >= 2:
-			_flash_status("¡COMBO x%d!" % own_in, UiKit.YELLOW)
+			_flash_status(tr("¡COMBO x%d!") % own_in, UiKit.YELLOW)
 		_begin_turn()
 
 
@@ -260,21 +260,21 @@ func _finish_casual(win: bool) -> void:
 		# canicas siempre; monedas (premium) solo por las estrellas nuevas (no se farmean)
 		var canicas := int(round(float(10 + st * 5) * shooters[0].coin_luck_mult))
 		GameConfig.add_won_marbles(canicas)
-		lines.append("+%d CANICAS" % canicas)
+		lines.append(tr("+%d CANICAS") % canicas)
 		var coins := maxi(st - prev, 0)
 		GameConfig.save_economy()
-		winner_label.text = "¡NIVEL %d SUPERADO!" % level
+		winner_label.text = tr("¡NIVEL %d SUPERADO!") % level
 		_star_row.stars = st
 		if coins > 0:
 			GameConfig.add_monedas(coins)
-			lines.append("+%d MONEDAS (ESTRELLAS NUEVAS)" % coins)
-		lines.append("TE SOBRARON %d TIROS" % maxi(shots_left, 0))
+			lines.append(tr("+%d MONEDAS (ESTRELLAS NUEVAS)") % coins)
+		lines.append(tr("TE SOBRARON %d TIROS") % maxi(shots_left, 0))
 		modal_restart_button.text = "SIGUIENTE"
 		_advance_next = true
 	else:
 		winner_label.text = "¡SIN TIROS!"
 		_star_row.stars = 0
-		lines.append("TE FALTARON %d CANICAS" % _own_left(0))
+		lines.append(tr("TE FALTARON %d CANICAS") % _own_left(0))
 		modal_restart_button.text = "REINTENTAR"
 		_advance_next = false
 	economy_label.text = "\n".join(lines)
@@ -286,8 +286,8 @@ func _update_hud() -> void:
 	super._update_hud()
 	if shooters.size() < 2:
 		return
-	floating_hud.set_card_text(0, "TIROS %d" % maxi(shots_left, 0))
-	floating_hud.set_card_text(1, "NIVEL %d" % level)
+	floating_hud.set_card_text(0, tr("TIROS %d") % maxi(shots_left, 0))
+	floating_hud.set_card_text(1, tr("NIVEL %d") % level)
 
 
 func _wants_coin_flip() -> bool:

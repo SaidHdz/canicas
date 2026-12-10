@@ -99,7 +99,7 @@ func _process(delta: float) -> void:
 	_dots += delta
 	var n := int(_dots * 2.5) % 4
 	if _searching and is_instance_valid(_searching):
-		_searching.text = "BUSCANDO SALAS" + ".".repeat(n)
+		_searching.text = tr("BUSCANDO SALAS") + ".".repeat(n)
 	if _wait_l and is_instance_valid(_wait_l) and _wait_l.has_meta("base"):
 		_wait_l.text = String(_wait_l.get_meta("base")) + ".".repeat(n)
 
@@ -175,7 +175,7 @@ func _show_start() -> void:
 	_code_row.add_theme_constant_override("separation", 10)
 	_body.add_child(_code_row)
 	_code_in = LineEdit.new()
-	_code_in.placeholder_text = "CÓDIGO"
+	_code_in.placeholder_text = tr("CÓDIGO")
 	_code_in.max_length = 9
 	_code_in.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_code_in.custom_minimum_size.y = 68
@@ -222,7 +222,7 @@ func _host_row(h: Dictionary) -> Control:
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mid.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(mid)
-	mid.add_child(UiKit.label("SALA DE " + String(h.get("name", "")), 24, Color.WHITE, 7))
+	mid.add_child(UiKit.label(tr("SALA DE %s") % String(h.get("name", "")), 24, Color.WHITE, 7))
 	var sub := "Ocupada" if h.get("busy", false) else ("Tiene otra versión del juego" if h.get("old", false) else "Esperando rival")
 	mid.add_child(UiKit.label(sub, 17, UiKit.CREAM, 4))
 	var ok: bool = not h.get("busy", false) and not h.get("old", false)
@@ -288,7 +288,7 @@ func _show_connecting(host_name: String) -> void:
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body.add_child(gap)
 	_wait_l = UiKit.label("", 30, UiKit.CREAM, 8)
-	_wait_l.set_meta("base", "ENTRANDO A LA SALA" + (" DE " + host_name if host_name != "" else ""))
+	_wait_l.set_meta("base", tr("ENTRANDO A LA SALA DE %s") % host_name if host_name != "" else tr("ENTRANDO A LA SALA"))
 	_wait_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_wait_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.add_child(_wait_l)
@@ -357,12 +357,12 @@ func _show_room() -> void:
 		_body.add_child(start)
 		if not ready:
 			_wait_l = UiKit.label("", 22, UiKit.CREAM, 6)
-			_wait_l.set_meta("base", "ESPERANDO A TU AMIGO")
+			_wait_l.set_meta("base", tr("ESPERANDO A TU AMIGO"))
 			_wait_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_body.add_child(_wait_l)
 	else:
 		_wait_l = UiKit.label("", 24, UiKit.CREAM, 6)
-		_wait_l.set_meta("base", "ESPERANDO A QUE %s EMPIECE" % String(Lan.friend.get("name", "TU AMIGO")))
+		_wait_l.set_meta("base", tr("ESPERANDO A QUE %s EMPIECE") % String(Lan.friend.get("name", tr("TU AMIGO"))))
 		_wait_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_wait_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_wait_l.custom_minimum_size.y = 70
@@ -403,7 +403,7 @@ func _profile_card(p: Dictionary, tag: String) -> Control:
 	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nl.clip_text = true
 	v.add_child(nl)
-	var al := UiKit.label("%s · %d PTS" % [String(p.get("arena", "")), int(p.get("pts", 0))], 15, UiKit.CREAM, 4)
+	var al := UiKit.label(tr("%s · %d PTS") % [tr(String(p.get("arena", ""))), int(p.get("pts", 0))], 15, UiKit.CREAM, 4)
 	al.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	al.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(al)
@@ -415,7 +415,7 @@ func _profile_card(p: Dictionary, tag: String) -> Control:
 	var levels: Dictionary = p.get("levels", {})
 	for id: String in deck:
 		var info := TazoDB.get_info(id)
-		var t := UiKit.tag("%s  NV.%d" % [String(info.get("name", id)).to_upper(), int(levels.get(id, 1))], TazoDB.get_color(id).darkened(0.15), 14)
+		var t := UiKit.tag(tr("%s  NV.%d") % [tr(String(info.get("name", id))).to_upper(), int(levels.get(id, 1))], TazoDB.get_color(id).darkened(0.15), 14)
 		t.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(t)
 	return card

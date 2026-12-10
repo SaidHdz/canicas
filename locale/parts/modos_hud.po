@@ -1,0 +1,319 @@
+# Parte: modos, HUD, efectos (Main/Arena/HUD/casual/modes/billiard FX/ui)
+msgid "¡CASI!"
+msgstr "SO CLOSE!"
+
+msgid "¡MATONA!"
+msgstr "KILLER!"
+
+msgid "¡SIN MATONA!"
+msgstr "KILLER LOST!"
+
+msgid "¡CLINK!"
+msgstr "CLINK!"
+
+msgid "¡CORCHOLATA!"
+msgstr "SODA CAP!"
+
+msgid "¡FRENO!"
+msgstr "BRAKES!"
+
+msgid "¡TOC!"
+msgstr "TOK!"
+
+msgid "¡ATURDIDO!"
+msgstr "STUNNED!"
+
+msgid "¡CARAMBOLA!"
+msgstr "CAROM!"
+
+msgid "¡ESCUDO ROTO!"
+msgstr "SHIELD BROKE!"
+
+msgid "¡CRACK!"
+msgstr "CRACK!"
+
+msgid "¡CARAMBOLA! +1"
+msgstr "CAROM! +1"
+
+msgid "¡PLENO!"
+msgstr "BULLSEYE!"
+
+msgid "¡CARAMBOLA KO!"
+msgstr "CAROM KO!"
+
+msgid "¡KO!"
+msgstr "KO!"
+
+msgid "¡PUM!"
+msgstr "POW!"
+
+msgid "¡EMPATE!"
+msgstr "IT'S A TIE!"
+
+msgid "¡TE ELIMINARON!"
+msgstr "YOU GOT KO'D!"
+
+msgid "¡GANA %s!"
+msgstr "%s WINS!"
+
+msgid "¡GANA J1!"
+msgstr "P1 WINS!"
+
+msgid "J1"
+msgstr "P1"
+
+msgid "J2"
+msgstr "P2"
+
+msgid "J3"
+msgstr "P3"
+
+msgid "J4"
+msgstr "P4"
+
+msgid "+%d CANICAS (TOTAL: %d)"
+msgstr "+%d MARBUX (TOTAL: %d)"
+
+msgid "+0 CANICAS (TOTAL: 12)"
+msgstr "+0 MARBUX (TOTAL: 12)"
+
+msgid "%+d PUNTOS · %s (%d)"
+msgstr "%+d POINTS · %s (%d)"
+
+msgid "RANURAS DE BOLSA LLENAS"
+msgstr "BAG SLOTS FULL"
+
+msgid "¡PIERDE TURNO!"
+msgstr "TURN SKIPPED!"
+
+msgid "¡MATONA EXPRESS!"
+msgstr "EXPRESS KILLER!"
+
+msgid "¡ESCUDO!"
+msgstr "SHIELD!"
+
+msgid "¡TURBO ESCUDO!"
+msgstr "TURBO SHIELD!"
+
+msgid "¡RAYO!"
+msgstr "ZAP!"
+
+msgid "¡BOMBOCHA!"
+msgstr "KABOMB!"
+
+msgid "SOLO EN BILLAR"
+msgstr "POOL ONLY"
+
+msgid "NO HAY ESPACIO"
+msgstr "NO ROOM"
+
+msgid "¡FRENO DE MANO!"
+msgstr "HANDBRAKE!"
+
+msgid "¡BUUM!"
+msgstr "BOOOM!"
+
+msgid "¡ONDA EXPANSIVA!"
+msgstr "SHOCKWAVE!"
+
+msgid "¡ZAS!"
+msgstr "WHAM!"
+
+msgid "¡PÚAS! SIN FLAMA"
+msgstr "SPIKES! NO FLAME"
+
+msgid "¡TRUEQUE!"
+msgstr "SWAP!"
+
+msgid "¡TIEMPO!"
+msgstr "TIME!"
+
+msgid "¡MUERTE SÚBITA!"
+msgstr "SUDDEN DEATH!"
+
+msgid "¡EL POZO CRECE!"
+msgstr "THE PIT GROWS!"
+
+msgid "¡%s!"
+msgstr "%s!"
+
+msgid "PAUSA"
+msgstr "PAUSED"
+
+msgid "CONTINUAR"
+msgstr "RESUME"
+
+msgid "REINICIAR"
+msgstr "RESTART"
+
+msgid "MENÚ"
+msgstr "MENU"
+
+msgid "OTRA RONDA"
+msgstr "PLAY AGAIN"
+
+msgid "FIN DE LA RONDA"
+msgstr "ROUND OVER"
+
+msgid "J%d"
+msgstr "P%d"
+
+msgid "TU"
+msgstr "YOU"
+
+msgid "IA %d"
+msgstr "BOT %d"
+
+msgid "USADO"
+msgstr "USED"
+
+msgid "LISTO"
+msgstr "READY"
+
+msgid "ADRENALINA %d"
+msgstr "HYPE %d"
+
+msgid "YA USASTE UN TAZO"
+msgstr "CAP ALREADY USED"
+
+msgid "ESPERA TU TURNO"
+msgstr "WAIT YOUR TURN"
+
+msgid "FALTAN %d"
+msgstr "NEED %d"
+
+msgid "NO DISPONIBLE"
+msgstr "UNAVAILABLE"
+
+msgid "MODO CARRERA"
+msgstr "CAREER MODE"
+
+msgid "%d ESTRELLAS"
+msgstr "%d STARS"
+
+msgid "¡JUEGA!"
+msgstr "PLAY!"
+
+msgid "NIVEL %d · METE %d EN %d TIROS"
+msgstr "LEVEL %d · SINK %d IN %d SHOTS"
+
+msgid "¡TIRADORA AL HOYO! VUELVE A SU LUGAR"
+msgstr "SHOOTER POCKETED! BACK TO ITS SPOT"
+
+msgid "¡COMBO x%d!"
+msgstr "COMBO x%d!"
+
+msgid "+%d CANICAS"
+msgstr "+%d MARBUX"
+
+msgid "¡NIVEL %d SUPERADO!"
+msgstr "LEVEL %d CLEARED!"
+
+msgid "+%d MONEDAS (ESTRELLAS NUEVAS)"
+msgstr "+%d COINS (NEW STARS)"
+
+msgid "TE SOBRARON %d TIROS"
+msgstr "%d SHOTS TO SPARE"
+
+msgid "SIGUIENTE"
+msgstr "NEXT"
+
+msgid "¡SIN TIROS!"
+msgstr "OUT OF SHOTS!"
+
+msgid "TE FALTARON %d CANICAS"
+msgstr "%d MARBLES SHORT"
+
+msgid "REINTENTAR"
+msgstr "RETRY"
+
+msgid "TIROS %d"
+msgstr "SHOTS %d"
+
+msgid "NIVEL %d"
+msgstr "LEVEL %d"
+
+msgid "RETO: METE %d DE UN TIRO · USA EL TAZO %s"
+msgstr "CHALLENGE: SINK %d IN 1 SHOT · USE THE %s CAP"
+
+msgid "¡RETO SUPERADO!"
+msgstr "CHALLENGE CLEARED!"
+
+msgid "+4 MONEDAS · +60 CANICAS"
+msgstr "+4 COINS · +60 MARBUX"
+
+msgid "YA COBRASTE EL PREMIO DE HOY"
+msgstr "TODAY'S PRIZE ALREADY CLAIMED"
+
+msgid "MAÑANA HAY OTRO"
+msgstr "NEW ONE TOMORROW"
+
+msgid "OTRA VEZ"
+msgstr "AGAIN"
+
+msgid "METISTE %d DE %d"
+msgstr "SANK %d OF %d"
+
+msgid "PISTA: USA EL TAZO %s"
+msgstr "HINT: USE THE %s CAP"
+
+msgid "METIDAS %d/%d"
+msgstr "SUNK %d/%d"
+
+msgid "1 TIRO"
+msgstr "1 SHOT"
+
+msgid "¡60 SEGUNDOS! MÉTELE"
+msgstr "60 SECONDS! SEND IT"
+
+msgid "TIEMPO %d"
+msgstr "TIME %d"
+
+msgid "TIEMPO 0"
+msgstr "TIME 0"
+
+msgid "¡TIRADORA AL HOYO! -3 s"
+msgstr "SHOOTER POCKETED! -3 s"
+
+msgid "RACHA x%d"
+msgstr "STREAK x%d"
+
+msgid "¡EN LLAMAS! x%d"
+msgstr "ON FIRE! x%d"
+
+msgid "¡TRIPLE! x%d"
+msgstr "TRIPLE! x%d"
+
+msgid "RACHA ROTA"
+msgstr "STREAK LOST"
+
+msgid "¡NUEVO RÉCORD!"
+msgstr "NEW RECORD!"
+
+msgid "¡SE ACABÓ EL TIEMPO!"
+msgstr "TIME'S UP!"
+
+msgid "%d PUNTOS · %d CANICAS METIDAS"
+msgstr "%d POINTS · %d MARBLES SUNK"
+
+msgid "MEJOR RACHA: x%d · RÉCORD: %d"
+msgstr "BEST STREAK: x%d · RECORD: %d"
+
+msgid "+%d MONEDAS"
+msgstr "+%d COINS"
+
+msgid "PTS %d"
+msgstr "PTS %d"
+
+msgid "¡+0123456789 ROMPES TÚ!"
+msgstr "+0123456789 YOU BREAK!"
+
+msgid "¡PAF! ¡CLACK!"
+msgstr "POW! CLACK!"
+
+msgid "FAAAHHH"
+msgstr "FAAAHHH"
+
+msgid "¡PAM!"
+msgstr "BAM!"
+

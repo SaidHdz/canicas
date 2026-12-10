@@ -66,7 +66,7 @@ func start_round() -> void:
 		_trays[0].slots = GOAL
 		_trays[1].visible = false
 	_update_hud()
-	_toss_in(balls.duplicate(), "RETO: METE %d DE UN TIRO · USA EL TAZO %s" % [GOAL, String(TazoDB.TAZOS[reto_tazo]["name"])])
+	_toss_in(balls.duplicate(), tr("RETO: METE %d DE UN TIRO · USA EL TAZO %s") % [GOAL, tr(String(TazoDB.TAZOS[reto_tazo]["name"]))])
 
 
 ## 3 canicas tuyas, cada una junto a un hoyo distinto y dentro del alcance del Imán (pero fuera
@@ -156,19 +156,19 @@ func _finish_reto(win: bool) -> void:
 			GameConfig.reto_done_day = day
 			GameConfig.add_monedas(4)
 			GameConfig.add_won_marbles(60)
-			lines.append("+4 MONEDAS · +60 CANICAS")
+			lines.append(tr("+4 MONEDAS · +60 CANICAS"))
 			var bag := GameConfig.grant_win_bag()
 			if bag != "":
-				lines.append("+1 %s" % String(GameConfig.BAG_KINDS[bag]["name"]))
+				lines.append("+1 %s" % tr(String(GameConfig.BAG_KINDS[bag]["name"])))
 			GameConfig.save_economy()
 		else:
-			lines.append("YA COBRASTE EL PREMIO DE HOY")
-		lines.append("MAÑANA HAY OTRO")
+			lines.append(tr("YA COBRASTE EL PREMIO DE HOY"))
+		lines.append(tr("MAÑANA HAY OTRO"))
 		modal_restart_button.text = "OTRA VEZ"
 	else:
 		winner_label.text = "¡CASI!"
-		lines.append("METISTE %d DE %d" % [_reto_in, GOAL])
-		lines.append("PISTA: USA EL TAZO %s" % String(TazoDB.TAZOS[reto_tazo]["name"]))
+		lines.append(tr("METISTE %d DE %d") % [_reto_in, GOAL])
+		lines.append(tr("PISTA: USA EL TAZO %s") % tr(String(TazoDB.TAZOS[reto_tazo]["name"])))
 		modal_restart_button.text = "REINTENTAR"
 	economy_label.text = "\n".join(lines)
 	game_over_modal.visible = true
@@ -179,7 +179,7 @@ func _update_hud() -> void:
 	super._update_hud()
 	if shooters.size() < 2:
 		return
-	floating_hud.set_card_text(0, "METIDAS %d/%d" % [_reto_in, GOAL])
+	floating_hud.set_card_text(0, tr("METIDAS %d/%d") % [_reto_in, GOAL])
 	floating_hud.set_card_text(1, "1 TIRO")
 
 

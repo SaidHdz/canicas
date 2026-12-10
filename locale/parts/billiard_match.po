@@ -1,0 +1,403 @@
+# scripts/billiard/BilliardMatch.gd
+msgid "EMPIEZA %s"
+msgstr "%s GOES FIRST"
+
+msgid "LA IA"
+msgstr "THE BOT"
+
+msgid "TÚ"
+msgstr "YOU"
+
+msgid "J%d"
+msgstr "P%d"
+
+msgid "¡FRENO!"
+msgstr "BRAKES!"
+
+msgid "¡BUM!"
+msgstr "BOOM!"
+
+msgid "¡PUM!"
+msgstr "POW!"
+
+msgid "¡ONDA!"
+msgstr "SHOCKWAVE!"
+
+msgid "¡AL HOYO!"
+msgstr "IN THE HOLE!"
+
+msgid "¡DORADA!"
+msgstr "GOLDEN!"
+
+msgid "¡BOMBA AL HOYO! +50"
+msgstr "BOMB SUNK! +50"
+
+msgid "¡FUERA %s!"
+msgstr "BYE, %s!"
+
+msgid "bola bomba"
+msgstr "bomb ball"
+
+msgid "bola chicle"
+msgstr "gum ball"
+
+msgid "piñata"
+msgstr "piñata"
+
+msgid "bola imán"
+msgstr "magnet ball"
+
+msgid "¡TIRADORA!"
+msgstr "SCRATCH!"
+
+msgid "¡COMBO x%d!"
+msgstr "COMBO x%d!"
+
+msgid "¡ERA DEL RIVAL!"
+msgstr "THAT WAS THEIRS!"
+
+msgid "¡PÚAS! LAS CANICAS REGRESAN"
+msgstr "SPIKES! THE MARBLES COME BACK"
+
+msgid "¡OTRA VEZ!"
+msgstr "GO AGAIN!"
+
+msgid "¡COMBO x%d! OTRA VEZ"
+msgstr "COMBO x%d! GO AGAIN"
+
+msgid "FALTA: BOLA EN MANO PARA %s"
+msgstr "FOUL: BALL IN HAND FOR %s"
+
+msgid "FALTA: PUNTO PARA %s"
+msgstr "FOUL: POINT FOR %s"
+
+msgid "¡RAYO! %s PIERDE SU TURNO"
+msgstr "ZAPPED! %s LOSES THEIR TURN"
+
+msgid "¡TURNO DOBLE! TIRA OTRA VEZ"
+msgstr "DOUBLE TURN! SHOOT AGAIN"
+
+msgid "¡TE METISTE CON LA DORADA! PIERDES"
+msgstr "YOU MESSED WITH THE GOLD! YOU LOSE"
+
+msgid "¡DORADA ANTES DE TIEMPO! PIERDE %s"
+msgstr "GOLD TOO EARLY! %s LOSES"
+
+msgid "¡DORADA! GANA QUIEN LA META SIN CANICAS PROPIAS"
+msgstr "GOLDEN MARBLE! CLEAR YOURS, THEN SINK IT TO WIN"
+
+msgid "BOLA EN MANO: %s ACOMODA SU TIRADORA"
+msgstr "BALL IN HAND: %s PLACES THEIR SHOOTER"
+
+msgid "BOLA EN MANO: ARRASTRA Y SUELTA TU TIRADORA"
+msgstr "BALL IN HAND: DRAG AND DROP YOUR SHOOTER"
+
+msgid "¡BOLA EN MANO!"
+msgstr "BALL IN HAND!"
+
+msgid "AHÍ NO CABE"
+msgstr "WON'T FIT THERE"
+
+msgid "CANICAS · TIENES %d"
+msgstr "MARBUX · YOU HAVE %d"
+
+msgid "MONEDAS"
+msgstr "COINS"
+
+msgid "PUNTOS · %s (%d)"
+msgstr "POINTS · %s (%d)"
+
+msgid "LLENO"
+msgstr "FULL"
+
+msgid "RANURAS DE BOLSA LLENAS"
+msgstr "BAG SLOTS FULL"
+
+msgid "¡GANASTE!"
+msgstr "BIG W!"
+
+msgid "¡PERDISTE!"
+msgstr "TOOK THE L!"
+
+msgid "¡GANA %s!"
+msgstr "%s WINS!"
+
+msgid "¡CASI! TE FALTÓ UNA"
+msgstr "SO CLOSE! JUST ONE SHORT"
+
+msgid "LA REVANCHA ES TUYA"
+msgstr "RUN IT BACK"
+
+msgid "¡BLANQUEADA!"
+msgstr "FLAWLESS!"
+
+msgid "¡DE PANZAZO!"
+msgstr "CLUTCH!"
+
+msgid "¡QUÉ PRO!"
+msgstr "BUILT DIFFERENT!"
+
+msgid "FIN DE LA PARTIDA"
+msgstr "GAME OVER"
+
+msgid "RECOMPENSAS"
+msgstr "REWARDS"
+
+msgid "x2 CANICAS (GRATIS)"
+msgstr "x2 MARBUX (FREE)"
+
+msgid "VER ANUNCIO: x2 CANICAS"
+msgstr "WATCH AD: x2 MARBUX"
+
+msgid "NO HAY ANUNCIO AHORITA, INTENTA EN UN RATO"
+msgstr "NO ADS RIGHT NOW, TRY AGAIN IN A BIT"
+
+msgid "QUITAR ANUNCIOS  %s"
+msgstr "REMOVE ADS  %s"
+
+msgid "¡LISTO! YA NO VERÁS ANUNCIOS"
+msgstr "DONE! NO MORE ADS"
+
+msgid "CANICAS x2 · TIENES %d"
+msgstr "MARBUX x2 · YOU HAVE %d"
+
+msgid "¡DUPLICADAS!"
+msgstr "DOUBLED!"
+
+msgid "CONTINUAR"
+msgstr "RESUME"
+
+msgid "REINICIAR"
+msgstr "RESTART"
+
+msgid "MENÚ"
+msgstr "MENU"
+
+msgid "OTRA PARTIDA"
+msgstr "PLAY AGAIN"
+
+msgid "SOLO %d VECES POR PARTIDA"
+msgstr "ONLY %d TIMES PER MATCH"
+
+msgid "SOLO 1 VEZ POR PARTIDA"
+msgstr "ONLY ONCE PER MATCH"
+
+msgid "SU BOTELLA ESTÁ VACÍA"
+msgstr "THEIR BOTTLE IS EMPTY"
+
+msgid "NO HAY HOYO QUE ENCOGER"
+msgstr "NO POCKET TO SHRINK"
+
+msgid "NO HAY HOYO QUE TAPAR"
+msgstr "NO POCKET TO BLOCK"
+
+msgid "YA NO TIENES CANICAS"
+msgstr "YOU'RE OUT OF MARBLES"
+
+msgid "EL RIVAL NO TIENE CANICAS"
+msgstr "RIVAL HAS NO MARBLES"
+
+msgid "NO CABE OTRO HOYO"
+msgstr "NO ROOM FOR ANOTHER POCKET"
+
+msgid "¡ZAPE!"
+msgstr "BONK!"
+
+msgid "¡TIEMPO! PIERDES EL TURNO"
+msgstr "TIME'S UP! TURN LOST"
+
+msgid "¡TRUEQUE!"
+msgstr "SWAP!"
+
+msgid "¡CRAC!"
+msgstr "CRACK!"
+
+msgid "¡ROTO!"
+msgstr "BROKEN!"
+
+msgid "¡ESCUPIDA!"
+msgstr "SPAT OUT!"
+
+msgid "¡EN LLAMAS!"
+msgstr "ON FIRE!"
+
+msgid "¡SPLASH!"
+msgstr "SPLASH!"
+
+msgid "RELEVO: %s ESCOGE UNA CANICA"
+msgstr "SUB IN: %s PICKS A MARBLE"
+
+msgid "TOCA UNA DE TUS CANICAS"
+msgstr "TAP ONE OF YOUR MARBLES"
+
+msgid "%d SEG"
+msgstr "%d SEC"
+
+msgid "¡ROMPES TÚ!"
+msgstr "YOU BREAK!"
+
+msgid "¡ROMPE %s!"
+msgstr "%s BREAKS!"
+
+msgid "NADIE ROMPE, LO HAGO YO"
+msgstr "NOBODY BREAKS, I GOT THIS"
+
+msgid "La moneda revienta el triángulo"
+msgstr "The coin smashes the rack"
+
+msgid "CAMBIO DE PAPELES"
+msgstr "ROLE SWAP"
+
+msgid "Las tiradoras cambian de lugar"
+msgstr "The shooters switch places"
+
+msgid "MONEDA PESADA"
+msgstr "HEAVY COIN"
+
+msgid "Se queda en la mesa como bumper toda la partida"
+msgstr "It stays on the table as a bumper all match"
+
+msgid "TURNO DOBLE GRATIS"
+msgstr "FREE DOUBLE TURN"
+
+msgid "Tu primer turno tiras 2 veces y +50 de adrenalina"
+msgstr "Shoot twice on your first turn, plus +50 hype"
+
+msgid "MESA RESBALOSA"
+msgstr "SLIPPERY TABLE"
+
+msgid "Todo resbala los primeros 2 turnos"
+msgstr "Everything slides for the first 2 turns"
+
+msgid "TEMBLOR"
+msgstr "EARTHQUAKE"
+
+msgid "La mesa tiembla a media tirada en los próximos 3 tiros"
+msgstr "The table shakes mid-shot for the next 3 shots"
+
+msgid "VIENTO"
+msgstr "WIND"
+
+msgid "Sopla hacia un lado durante 3 tiros de cada uno"
+msgstr "It blows to one side for 3 shots each"
+
+msgid "MOSCA"
+msgstr "FLY"
+
+msgid "Una mosca se para en una canica: no entra hasta que una tiradora le pegue"
+msgstr "A fly lands on a marble: it won't drop until a shooter hits it"
+
+msgid "¡LAS TIRADORAS CAMBIARON DE LADO!"
+msgstr "THE SHOOTERS SWITCHED SIDES!"
+
+msgid "¡LAS TIRADORAS SE METIERON AL TRIÁNGULO!"
+msgstr "THE SHOOTERS JUMPED INTO THE RACK!"
+
+msgid "SE SECÓ LA MESA"
+msgstr "THE TABLE DRIED OFF"
+
+msgid "JAJA"
+msgstr "LMAO"
+
+msgid "¡HOYO CERRADO!"
+msgstr "POCKET CLOSED!"
+
+msgid "¡HOYO ABIERTO!"
+msgstr "POCKET OPEN!"
+
+msgid "ABRE EN %d"
+msgstr "OPENS IN %d"
+
+msgid "CIERRA EN %d"
+msgstr "CLOSES IN %d"
+
+msgid "¡TIC! %d"
+msgstr "TICK! %d"
+
+msgid "¡PLOP!"
+msgstr "PLOP!"
+
+msgid "+1 MONEDA"
+msgstr "+1 COIN"
+
+msgid "+3 CANICAS"
+msgstr "+3 MARBUX"
+
+msgid "¡KABOOM!"
+msgstr "KABOOM!"
+
+msgid "¡PIÑATA!"
+msgstr "PIÑATA!"
+
+msgid "¡HOYO PORTÁTIL!"
+msgstr "POCKET TO GO!"
+
+msgid "¡BOMBA DE HUMO!"
+msgstr "SMOKE BOMB!"
+
+msgid "¡CHIRAS PELAS!"
+msgstr "SCRAMBLE!"
+
+msgid "¿SEGURO?"
+msgstr "YOU SURE?"
+
+msgid "¡CHANFLE!"
+msgstr "CURVEBALL!"
+
+msgid "¡HOYO TÍMIDO!"
+msgstr "SHY POCKET!"
+
+msgid "¡PEGADA!"
+msgstr "STUCK!"
+
+msgid "¡MESA CHUECA!"
+msgstr "WONKY TABLE!"
+
+msgid "¡TAPETE NUEVO!"
+msgstr "FRESH FELT!"
+
+msgid "¡TORMENTA!"
+msgstr "STORM!"
+
+msgid "¡TEMBLOR!"
+msgstr "EARTHQUAKE!"
+
+msgid "¡MOSCA!"
+msgstr "FLY!"
+
+msgid "¡BZZZ!"
+msgstr "BZZZ!"
+
+msgid "¡VERDE! DIRECTO A LA BOTELLA"
+msgstr "GREEN! STRAIGHT TO THE BOTTLE"
+
+msgid "¡ROJO! +%d ADRENALINA"
+msgstr "RED! +%d HYPE"
+
+msgid "¡NEGRO! LA RULETA LA ESCUPE"
+msgstr "BLACK! THE WHEEL SPITS IT OUT"
+
+msgid "¡DOBLE PISO x2!"
+msgstr "DOUBLE DECKER x2!"
+
+msgid "¡GOLPE AVISA!"
+msgstr "HEADS UP!"
+
+msgid "¡PLAF!"
+msgstr "SPLAT!"
+
+msgid "¡LLUVIA DE METEORITOS!"
+msgstr "METEOR SHOWER!"
+
+msgid "¡SALIERON TENTÁCULOS DE LOS HOYOS!"
+msgstr "TENTACLES OUT OF THE POCKETS!"
+
+msgid "¡TORMENTA DE CORCHOLATAS!"
+msgstr "SODA CAP STORM!"
+
+msgid "¡SE CHUECEÓ LA MESA!"
+msgstr "THE TABLE WENT WONKY!"
+
+msgid "¡SE VOLVIERON LOCOS LOS HOYOS!"
+msgstr "THE POCKETS WENT FERAL!"
+

@@ -386,9 +386,9 @@ func update_hud_state(active_marble: Marble, all_marbles: Array[Marble]) -> void
 		var card := _cards[i]
 		if i < all_marbles.size():
 			card.visible = true
-			var tag := "J%d" % (i + 1)
+			var tag := tr("J%d") % (i + 1)
 			if GameConfig.game_mode == GameConfig.GameMode.VS_AI:
-				tag = "TU" if i == 0 else "IA %d" % i
+				tag = tr("TU") if i == 0 else tr("IA %d") % i
 			if is_instance_valid(all_marbles[i]):
 				var m := all_marbles[i]
 				card.update_from_marble(m, tag, m == active_marble)

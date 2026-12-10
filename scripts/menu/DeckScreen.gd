@@ -78,7 +78,7 @@ func _rebuild_collection() -> void:
 			order_key += m + ":" + ",".join(groups[m]) + ";"
 	order_key += "x:" + ",".join(locked)
 	var owned_n := TazoDB.TAZOS.size() - locked.size()
-	_coll_title.text = "COLECCIÓN  %d/%d" % [owned_n, TazoDB.TAZOS.size()]
+	_coll_title.text = tr("COLECCIÓN  %d/%d") % [owned_n, TazoDB.TAZOS.size()]
 	if _all_btn:
 		var t := _all_btn.get_node("Tile") as AllTile
 		t.owned = owned_n
@@ -98,10 +98,10 @@ func _rebuild_collection() -> void:
 	for m in RARITY_ORDER:
 		if groups.has(m):
 			var mat: Dictionary = TazoDB.MATERIALS[m]
-			_add_section(String(mat["name"]) + " · " + String(RARITY_LABEL.get(String(mat["rarity"]), "")),
+			_add_section(tr(String(mat["name"])) + " · " + tr(String(RARITY_LABEL.get(String(mat["rarity"]), ""))),
 				UiKit.RARITY_COLORS.get(String(mat["rarity"]), UiKit.GREY), groups[m])
 	if not locked.is_empty():
-		_add_section("POR CONSEGUIR · SALEN EN BOLSAS", UiKit.GREY, locked)
+		_add_section(tr("POR CONSEGUIR · SALEN EN BOLSAS"), UiKit.GREY, locked)
 
 
 func _add_section(title: String, col: Color, ids: Array) -> void:
@@ -435,10 +435,11 @@ class AllTile extends Control:
 		var fs := 14 if full else 18
 		var y := size.y * 0.64
 		for ln in lines:
-			var ts := f.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+			var lt := tr(ln)
+			var ts := f.get_string_size(lt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 			var pp := Vector2((size.x - ts.x) * 0.5, y)
-			draw_string_outline(f, pp, ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, UiKit.NAVY)
-			draw_string(f, pp, ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+			draw_string_outline(f, pp, lt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, UiKit.NAVY)
+			draw_string(f, pp, lt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 			y += fs + 2
 		var cnt := "%d/%d" % [owned, total]
 		var ts2 := f.get_string_size(cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
@@ -509,7 +510,7 @@ class LvlBar extends Control:
 		var col := UiKit.YELLOW if maxed else (UiKit.GREEN.lightened(0.15) if can_up else UiKit.BLUE.lightened(0.1))
 		if k > 0.0:
 			draw_style_box(UiKit.box(col, 8, 0), Rect2(r.position + Vector2(2, 2), Vector2((r.size.x - 4) * k, r.size.y - 4)))
-		var txt := "NV MÁX" if maxed else ("▲ NV%d" % (lv + 1) if can_up else "NV%d · %d/%d" % [lv, copies, need])
+		var txt := tr("NV MÁX") if maxed else (tr("▲ NV%d") % (lv + 1) if can_up else tr("NV%d · %d/%d") % [lv, copies, need])
 		var fs := 15
 		var f := UiKit.FONT
 		var ts := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
@@ -621,7 +622,7 @@ func _begin_replace(idx: int) -> void:
 		_end_swap()
 	_open_full()
 	_replace_slot = idx
-	_info.text = "ELIGE QUÉ TAZO ENTRA EN LUGAR DE %s" % TazoDB.get_display_name(String(_deck[idx]))
+	_info.text = tr("ELIGE QUÉ TAZO ENTRA EN LUGAR DE %s") % tr(TazoDB.get_display_name(String(_deck[idx])))
 	_cancel_btn.visible = true
 	_refresh_deck()
 	if _coll_scroll:
@@ -715,7 +716,7 @@ func _close_full() -> void:
 func _begin_swap(id: String) -> void:
 	_swap_id = id
 	_close_popup()
-	_info.text = "TOCA EL TAZO DE TU MAZO QUE QUIERES CAMBIAR POR %s" % TazoDB.get_display_name(id)
+	_info.text = tr("TOCA EL TAZO DE TU MAZO QUE QUIERES CAMBIAR POR %s") % tr(TazoDB.get_display_name(id))
 	_cancel_btn.visible = true
 	for c in _deck_cards:
 		c.pivot_offset = c.size * 0.5
@@ -833,16 +834,16 @@ func _open_info(id: String) -> void:
 	tags.alignment = BoxContainer.ALIGNMENT_CENTER
 	tags.add_theme_constant_override("separation", 8)
 	v.add_child(tags)
-	tags.add_child(UiKit.tag("%s · %s" % [String(mat["name"]), String(RARITY_LABEL.get(String(mat["rarity"]), ""))], rc, 18))
-	tags.add_child(UiKit.tag("NIVEL %d" % lv, UiKit.BLUE, 18))
-	tags.add_child(UiKit.tag("%d ADRENALINA" % maxi(10, TazoDB.get_cost(id) - TazoDB.level_cost_discount(lv)), ADRENALINA_COL, 18))
+	tags.add_child(UiKit.tag("%s · %s" % [tr(String(mat["name"])), tr(String(RARITY_LABEL.get(String(mat["rarity"]), "")))], rc, 18))
+	tags.add_child(UiKit.tag(tr("NIVEL %d") % lv, UiKit.BLUE, 18))
+	tags.add_child(UiKit.tag(tr("%d ADRENALINA") % maxi(10, TazoDB.get_cost(id) - TazoDB.level_cost_discount(lv)), ADRENALINA_COL, 18))
 	var d := UiKit.label(String(TazoDB.get_info(id).get("desc", "")), 24, UiKit.CREAM, 6)
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	d.custom_minimum_size.x = 520
 	v.add_child(d)
 	var n_sub := int(mat["substats"])
-	var sh := UiKit.label("EXTRAS POR SER %s: %d" % [String(mat["name"]), n_sub] if n_sub > 0 else "PLÁSTICO: SIN EXTRAS (LAS RAREZAS ALTAS TRAEN MÁS)", 18, rc.lightened(0.35), 5)
+	var sh := UiKit.label(tr("EXTRAS POR SER %s: %d") % [tr(String(mat["name"])), n_sub] if n_sub > 0 else "PLÁSTICO: SIN EXTRAS (LAS RAREZAS ALTAS TRAEN MÁS)", 18, rc.lightened(0.35), 5)
 	sh.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sh)
 	for st in GameConfig.get_tazo_stats(id):
@@ -851,7 +852,7 @@ func _open_info(id: String) -> void:
 		v.add_child(sl)
 	# mejora: barra de repetidos + costo, claro
 	if lv < TazoDB.MAX_LEVEL:
-		var up_l := UiKit.label("MEJORAR A NIVEL %d: -2 DE COSTO Y +8%% A SUS EXTRAS" % (lv + 1), 18, UiKit.CREAM, 5)
+		var up_l := UiKit.label(tr("MEJORAR A NIVEL %d: -2 DE COSTO Y +8%% A SUS EXTRAS") % (lv + 1), 18, UiKit.CREAM, 5)
 		up_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(up_l)
 		var bar := LvlBar.new()
@@ -867,7 +868,7 @@ func _open_info(id: String) -> void:
 	var close := func() -> void: root.queue_free()
 	if lv < TazoDB.MAX_LEVEL:
 		var can := GameConfig.can_level_tazo(id)
-		var up := UiKit.button("MEJORAR  %d" % TazoDB.level_cost_canicas(lv), UiKit.GREEN if can else UiKit.GREY, 24, 76, "canica")
+		var up := UiKit.button(tr("MEJORAR  %d") % TazoDB.level_cost_canicas(lv), UiKit.GREEN if can else UiKit.GREY, 24, 76, "canica")
 		up.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		up.disabled = not can
 		up.pressed.connect(func() -> void:
@@ -930,7 +931,7 @@ func _overlay_parent() -> Control:
 
 ## Una línea: nombre, nivel y qué hace.
 func _short(id: String) -> String:
-	return "%s NV%d: %s" % [TazoDB.get_display_name(id), GameConfig.get_tazo_level(id), String(TazoDB.get_info(id).get("desc", ""))]
+	return tr("%s NV%d: %s") % [tr(TazoDB.get_display_name(id)), GameConfig.get_tazo_level(id), tr(String(TazoDB.get_info(id).get("desc", "")))]
 
 
 func _refresh_deck() -> void:
@@ -961,14 +962,14 @@ func _refresh_level_btn() -> void:
 		_lvl_btn.text = "NIVEL MÁXIMO"
 		_lvl_btn.disabled = true
 		return
-	_lvl_btn.text = "SUBIR A NV%d · %d CANICAS · %d/%d REPETIDOS" % [lv + 1, TazoDB.level_cost_canicas(lv), GameConfig.get_tazo_copies(_focus_id), TazoDB.level_cost_copies(lv)]
+	_lvl_btn.text = tr("SUBIR A NV%d · %d CANICAS · %d/%d REPETIDOS") % [lv + 1, TazoDB.level_cost_canicas(lv), GameConfig.get_tazo_copies(_focus_id), TazoDB.level_cost_copies(lv)]
 	_lvl_btn.disabled = not GameConfig.can_level_tazo(_focus_id)
 
 
 func _on_level_up() -> void:
 	if GameConfig.level_up_tazo(_focus_id):
 		UiKit.press_pop(_lvl_btn)
-		UiKit.toast(_overlay_parent(), "¡%s SUBIÓ A NIVEL %d!" % [TazoDB.get_display_name(_focus_id), GameConfig.get_tazo_level(_focus_id)])
+		UiKit.toast(_overlay_parent(), tr("¡%s SUBIÓ A NIVEL %d!") % [tr(TazoDB.get_display_name(_focus_id)), GameConfig.get_tazo_level(_focus_id)])
 		_info.text = _describe(_focus_id)
 		_refresh_deck()
 
@@ -982,7 +983,7 @@ func _build_skin_page() -> Control:
 	_player_row.add_theme_constant_override("separation", 8)
 	v.add_child(_player_row)
 	for i in 4:
-		var b := UiKit.button("J%d" % (i + 1), UiKit.PANEL_SOLID, 24, 64)
+		var b := UiKit.button(tr("J%d") % (i + 1), UiKit.PANEL_SOLID, 24, 64)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var idx := i
 		b.pressed.connect(func() -> void:
@@ -1120,9 +1121,9 @@ func _refresh_skin() -> void:
 		var fxd: Dictionary = GameConfig.SHOT_FX.get(GameConfig.shot_fx, GameConfig.SHOT_FX["resortera"])
 		var have := GameConfig.owned_shot_fx.size()
 		_fx_name.text = String(fxd["name"])
-		_fx_desc.text = String(fxd["desc"]) + ("  ·  %d/%d" % [have, GameConfig.SHOT_FX.size()])
+		_fx_desc.text = tr(String(fxd["desc"])) + ("  ·  %d/%d" % [have, GameConfig.SHOT_FX.size()])
 	var ci := int(cfg.get("color_index", 0))
-	_color_name.text = "COLOR: %s" % String(GameConfig.COLOR_PRESETS[ci]["name"])
+	_color_name.text = tr("COLOR: %s") % tr(String(GameConfig.COLOR_PRESETS[ci]["name"]))
 	for i in _swatches.size():
 		var p: Dictionary = GameConfig.COLOR_PRESETS[i]
 		var sb := UiKit.skin_box(p["primary"], 0.0)
@@ -1159,9 +1160,9 @@ func refresh() -> void:
 ## Descripción + stats de la copia que tienes.
 func _describe(id: String) -> String:
 	var lv := GameConfig.get_tazo_level(id)
-	var txt := "%s NV%d: %s" % [TazoDB.get_display_name(id), lv, String(TazoDB.get_info(id).get("desc", ""))]
+	var txt := tr("%s NV%d: %s") % [tr(TazoDB.get_display_name(id)), lv, tr(String(TazoDB.get_info(id).get("desc", "")))]
 	if id in TazoDB.BILLIARD_ONLY:
-		txt += " (solo billar)"
+		txt += " " + tr("(solo billar)")
 	var parts: Array[String] = []
 	for st in GameConfig.get_tazo_stats(id):
 		parts.append(TazoDB.stat_text(st, lv))

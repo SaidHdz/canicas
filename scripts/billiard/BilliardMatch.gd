@@ -183,7 +183,7 @@ func start_round() -> void:
 	_apply_avatars()
 	_update_hud()
 	_build_trays()
-	_toss_in(balls.duplicate(), "EMPIEZA %s" % _name(current))
+	_toss_in(balls.duplicate(), tr("EMPIEZA %s") % _name(current))
 	_spawn_random_specials()
 
 
@@ -317,8 +317,11 @@ func _apply_avatars() -> void:
 
 func _name(p: int) -> String:
 	if GameConfig.game_mode == GameConfig.GameMode.VS_AI:
-		return GameConfig.display_name() if p == 0 else "LA IA"
-	return "J%d" % (p + 1)
+		if p == 0:
+			var dn := GameConfig.display_name()
+			return tr(dn) if dn == "TÚ" else dn   # el nombre que escribió el jugador no se traduce
+		return tr("LA IA")
+	return tr("J%d") % (p + 1)
 
 
 func _begin_turn() -> void:
@@ -1059,7 +1062,7 @@ func _pocket_fx(m: Marble, pk: Vector2, entry: Dictionary) -> void:
 		txt = "¡DORADA!"
 		col = GOLD_COLOR
 	elif entry["kind"] == "special":
-		txt = "¡BOMBA AL HOYO! +50" if String(entry["type"]) == "bomba" else "¡FUERA %s!" % String(SPECIAL_NAMES.get(String(entry["type"]), "")).to_upper()
+		txt = "¡BOMBA AL HOYO! +50" if String(entry["type"]) == "bomba" else tr("¡FUERA %s!") % tr(String(SPECIAL_NAMES.get(String(entry["type"]), ""))).to_upper()
 		col = UiKit.PURPLE
 	elif entry["kind"] == "shooter":
 		txt = "¡TIRADORA!"
@@ -1071,7 +1074,7 @@ func _pocket_fx(m: Marble, pk: Vector2, entry: Dictionary) -> void:
 			if String(e["kind"]) == "ball" and int(e["owner"]) == current:
 				n_own += 1
 		if n_own >= 2:
-			txt = "¡COMBO x%d!" % n_own
+			txt = tr("¡COMBO x%d!") % n_own
 	else:
 		txt = "¡ERA DEL RIVAL!"
 		col = UiKit.CORAL
@@ -1214,18 +1217,21 @@ func _resolve_shot() -> void:
 	if own_in > 0 and not foul and _rayo_hit:
 		_skip_next[q] = true
 	if own_in > 0 and not foul:
-		_flash_status("¡OTRA VEZ!" if own_in == 1 else "¡COMBO x%d! OTRA VEZ" % own_in, UiKit.YELLOW)
+		if own_in == 1:
+			_flash_status("¡OTRA VEZ!", UiKit.YELLOW)
+		else:
+			_flash_fmt("¡COMBO x%d! OTRA VEZ", [own_in], UiKit.YELLOW)
 		_begin_turn()
 		return
 	if own_shooter_in:
-		_flash_status("FALTA: BOLA EN MANO PARA %s" % _name(q), UiKit.CORAL)
+		_flash_fmt("FALTA: BOLA EN MANO PARA %s", [_name(q)], UiKit.CORAL)
 	elif rival_in > 0:
-		_flash_status("FALTA: PUNTO PARA %s" % _name(q), UiKit.CORAL)
+		_flash_fmt("FALTA: PUNTO PARA %s", [_name(q)], UiKit.CORAL)
 	if _rayo_hit and not own_shooter_in:
 		_skip_next[q] = true
 	if _skip_next[q] and not own_shooter_in:
 		_skip_next[q] = false
-		_flash_status("¡RAYO! %s PIERDE SU TURNO" % _name(q), TazoDB.get_color("rayo"))
+		_flash_fmt("¡RAYO! %s PIERDE SU TURNO", [_name(q)], TazoDB.get_color("rayo"))
 		_rayo_stun(q)
 		_begin_turn()
 		return
@@ -1254,7 +1260,7 @@ func _gold_result(p: int, shooter_in: bool) -> void:
 		_flash_status("¡TE METISTE CON LA DORADA! PIERDES", UiKit.CORAL)
 		_finish(1 - p)
 	elif _own_left(p) > 0:
-		_flash_status("¡DORADA ANTES DE TIEMPO! PIERDE %s" % _name(p), UiKit.CORAL)
+		_flash_fmt("¡DORADA ANTES DE TIEMPO! PIERDE %s", [_name(p)], UiKit.CORAL)
 		_finish(1 - p)
 	else:
 		_finish(p)
@@ -1339,7 +1345,7 @@ func _begin_ball_in_hand() -> void:
 			var spot: Vector2 = plan.get("place", _home[current])
 			_shooters_place(spot))
 	elif not _is_local(current):
-		_status_persist("BOLA EN MANO: %s ACOMODA SU TIRADORA" % _name(current), UiKit.YELLOW)
+		_status_persist(tr("BOLA EN MANO: %s ACOMODA SU TIRADORA") % _name(current), UiKit.YELLOW)
 	else:
 		_status_persist("BOLA EN MANO: ARRASTRA Y SUELTA TU TIRADORA", UiKit.YELLOW)
 		var sp := camera.unproject_position(shooters[current].global_position)
@@ -1505,7 +1511,7 @@ func _finish(winner: int) -> void:
 	var rows: Array = []
 	var reward := GameConfig.match_canicas(place)
 	GameConfig.add_won_marbles(reward)
-	rows.append(["canica", "+%d" % reward, "CANICAS · TIENES %d" % GameConfig.marbles_bank, UiKit.CREAM])
+	rows.append(["canica", "+%d" % reward, tr("CANICAS · TIENES %d") % GameConfig.marbles_bank, UiKit.CREAM])
 	_double_amt = reward
 	Ads.match_ended()
 	var human := shooters[0]
@@ -1515,7 +1521,7 @@ func _finish(winner: int) -> void:
 	if GameConfig.game_mode == GameConfig.GameMode.VS_AI:
 		GameConfig.record_match(place == 1)
 		var dp := GameConfig.apply_match_points(place)
-		rows.append(["trofeo", "%+d" % dp, "PUNTOS · %s (%d)" % [GameConfig.get_arena_name(), GameConfig.arena_points],
+		rows.append(["trofeo", "%+d" % dp, tr("PUNTOS · %s (%d)") % [tr(GameConfig.get_arena_name()), GameConfig.arena_points],
 			UiKit.GREEN if dp >= 0 else UiKit.CORAL])
 	if place == 1:
 		var bag := GameConfig.grant_win_bag()
@@ -1525,7 +1531,7 @@ func _finish(winner: int) -> void:
 			rows.append(["bolsa", "LLENO", "RANURAS DE BOLSA LLENAS", UiKit.GREY])
 	var vs_ai := GameConfig.game_mode == GameConfig.GameMode.VS_AI
 	var won := winner == 0
-	winner_label.text = ("¡GANASTE!" if won else "¡PERDISTE!") if vs_ai else "¡GANA %s!" % _name(winner)
+	winner_label.text = ("¡GANASTE!" if won else "¡PERDISTE!") if vs_ai else tr("¡GANA %s!") % _name(winner)
 	winner_label.add_theme_color_override("font_color", UiKit.YELLOW if (won or not vs_ai) else UiKit.CORAL)
 	economy_label.visible = false
 	_result_won = won or not vs_ai
@@ -1649,7 +1655,7 @@ func _add_ad_buttons() -> void:
 		_result_box.add_child(x2)
 	if Ads.should_nudge():
 		Ads.mark_nudged()
-		var na := UiKit.button("QUITAR ANUNCIOS  %s" % Ads.price_text(), UiKit.GREEN, 22, 64)
+		var na := UiKit.button(tr("QUITAR ANUNCIOS  %s") % Ads.price_text(), UiKit.GREEN, 22, 64)
 		na.name = "SinAnuncios"
 		na.pressed.connect(func() -> void:
 			Ads.buy_no_ads()
@@ -1673,7 +1679,7 @@ func _apply_double(btn: Button) -> void:
 		tw.tween_property(_canica_amt, "scale", Vector2.ONE * 1.5, 0.12)
 		tw.tween_property(_canica_amt, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
 	if is_instance_valid(_canica_det):
-		_canica_det.text = "CANICAS x2 · TIENES %d" % GameConfig.marbles_bank
+		_canica_det.text = tr("CANICAS x2 · TIENES %d") % GameConfig.marbles_bank
 	if is_instance_valid(btn):
 		btn.text = "¡DUPLICADAS!"
 		btn.disabled = true
@@ -1781,6 +1787,15 @@ func _build_status_label() -> void:
 
 
 var _status_tween: Tween = null
+
+
+## Aviso con plantilla (se traduce aquí; en línea viaja la plantilla para que el amigo lo vea en SU idioma).
+var _status_fmt: Array = []
+
+func _flash_fmt(tpl: String, args: Array, col: Color) -> void:
+	_status_fmt = [tpl, args]
+	_flash_status(tr(tpl) % args, col)
+	_status_fmt = []
 
 
 func _flash_status(text: String, col: Color) -> void:
@@ -1903,7 +1918,7 @@ func _activate_tazo(m: Marble, id: String) -> bool:
 	# Rayo: máximo RAYO_MAX por partida (si no, con Adrenalina de sobra el rival nunca jugaba)
 	if id == "rayo" and _rayo_uses[current] >= RAYO_MAX:
 		if _is_local(m.player_id):
-			floating_hud._on_tazo_denied(-1, "SOLO %d VECES POR PARTIDA" % RAYO_MAX)
+			floating_hud._on_tazo_denied(-1, tr("SOLO %d VECES POR PARTIDA") % RAYO_MAX)
 		return false
 	if id == "botellazo":
 		if _botellazo_used[current]:
@@ -3841,7 +3856,7 @@ func _begin_relevo(m: Marble) -> void:
 		_swap_with(m, mine[mine.size() - 1] as Marble)
 		return
 	if m.is_remote:
-		_status_persist("RELEVO: %s ESCOGE UNA CANICA" % _name(current), TazoDB.get_color("relevo"))
+		_status_persist(tr("RELEVO: %s ESCOGE UNA CANICA") % _name(current), TazoDB.get_color("relevo"))
 		return
 	_relevo_picking = true
 	_status_persist("TOCA UNA DE TUS CANICAS", TazoDB.get_color("relevo"))
@@ -3905,7 +3920,7 @@ func _roll_dice() -> void:
 	var di: int = d1.value if is_instance_valid(d1) else randi() % 8
 	var secs: int = d2.value if is_instance_valid(d2) else randi_range(1, 3)
 	if is_instance_valid(d2):
-		juice.spawn_callout(hud, camera.unproject_position(d2.global_position + Vector3(0, 1.8, 0)), "%d SEG" % secs, TazoDB.get_color("dados"))
+		juice.spawn_callout(hud, camera.unproject_position(d2.global_position + Vector3(0, 1.8, 0)), tr("%d SEG") % secs, TazoDB.get_color("dados"))
 	juice.haptic(15)
 	await get_tree().create_timer(0.75).timeout
 	for d in [d1, d2]:
@@ -4236,7 +4251,7 @@ func _coin_flip() -> bool:
 	juice.play_pocket_pop()
 	juice.haptic(30)
 	var sp := camera.unproject_position(coin.global_position + Vector3(0, 0, -2.2))
-	juice.spawn_callout(hud, sp, "¡ROMPES TÚ!" if (current == 0 and GameConfig.game_mode == GameConfig.GameMode.VS_AI) else "¡ROMPE %s!" % _name(current), UiKit.YELLOW)
+	juice.spawn_callout(hud, sp, "¡ROMPES TÚ!" if (current == 0 and GameConfig.game_mode == GameConfig.GameMode.VS_AI) else tr("¡ROMPE %s!") % _name(current), UiKit.YELLOW)
 	await get_tree().create_timer(0.8).timeout
 	if gen != _toss_gen or not is_instance_valid(coin):
 		return true
@@ -4960,7 +4975,7 @@ func _tick_blink() -> void:
 func _refresh_blink_label() -> void:
 	if _blink_label == null or not is_instance_valid(_blink_label):
 		return
-	_blink_label.text = ("ABRE EN %d" if _blink_closed else "CIERRA EN %d") % _blink_left
+	_blink_label.text = tr("ABRE EN %d" if _blink_closed else "CIERRA EN %d") % _blink_left
 	_blink_label.modulate = UiKit.CORAL if _blink_closed else UiKit.GREEN
 
 
@@ -5297,7 +5312,7 @@ func _special_hit(sm: Marble, other: Marble, speed: float) -> void:
 			if int(d["hits"]) <= 0:
 				_explode_bomb.call_deferred(sm)
 			else:
-				juice.spawn_onomatopoeia(sp, "¡TIC! %d" % int(d["hits"]), UiKit.YELLOW)
+				juice.spawn_onomatopoeia(sp, tr("¡TIC! %d") % int(d["hits"]), UiKit.YELLOW)
 				sm.hit_flash_white(0.1)
 		"chicle":
 			if speed < 0.8:
@@ -6380,7 +6395,7 @@ func _ruleta_fx(kind: String, at: Vector2) -> void:
 	var txt := "¡VERDE! DIRECTO A LA BOTELLA"
 	var col := Color(0.3, 0.85, 0.45)
 	if kind == "rojo":
-		txt = "¡ROJO! +%d ADRENALINA" % RULETA_RED_ADR
+		txt = tr("¡ROJO! +%d ADRENALINA") % RULETA_RED_ADR
 		col = UiKit.CORAL
 	elif kind == "negro":
 		txt = "¡NEGRO! LA RULETA LA ESCUPE"

@@ -1209,7 +1209,7 @@ func _finish_round(alive: Array[Marble], human_eliminated: bool = false) -> void
 	if human_eliminated:
 		winner_text = "¡TE ELIMINARON!"
 	elif alive.size() == 1:
-		winner_text = "¡GANA %s!" % alive[0].player_name
+		winner_text = tr("¡GANA %s!") % tr(alive[0].player_name)
 	# Lugar del dueño del teléfono (J1): 1 si ganó; si lo eliminaron, detrás de los que siguen vivos
 	var place := 2
 	if alive.size() == 1 and alive[0].player_id == 0:
@@ -1220,17 +1220,17 @@ func _finish_round(alive: Array[Marble], human_eliminated: bool = false) -> void
 	var reward := GameConfig.match_canicas(place)
 	_round_won_marbles += reward
 	GameConfig.add_won_marbles(reward)
-	lines.append("+%d CANICAS (TOTAL: %d)" % [_round_won_marbles, GameConfig.marbles_bank])
+	lines.append(tr("+%d CANICAS (TOTAL: %d)") % [_round_won_marbles, GameConfig.marbles_bank])
 	# Puntos de arena: solo contra la IA
 	if GameConfig.game_mode == GameConfig.GameMode.VS_AI:
 		var dp := GameConfig.apply_match_points(place)
-		lines.append("%+d PUNTOS · %s (%d)" % [dp, GameConfig.get_arena_name(), GameConfig.arena_points])
+		lines.append(tr("%+d PUNTOS · %s (%d)") % [dp, tr(GameConfig.get_arena_name()), GameConfig.arena_points])
 	if place == 1:
 		_won_bag = GameConfig.grant_win_bag()
 		if _won_bag != "":
-			lines.append("+1 %s" % String(GameConfig.BAG_KINDS[_won_bag]["name"]))
+			lines.append("+1 %s" % tr(String(GameConfig.BAG_KINDS[_won_bag]["name"])))
 		elif GameConfig.bags.size() >= GameConfig.MAX_BAGS:
-			lines.append("RANURAS DE BOLSA LLENAS")
+			lines.append(tr("RANURAS DE BOLSA LLENAS"))
 	winner_label.text = winner_text
 	if economy_label:
 		economy_label.text = "\n".join(lines)
@@ -1470,7 +1470,7 @@ func _activate_tazo(m: Marble, tazo_id: String) -> bool:
 	var col := TazoDB.get_color(tazo_id)
 	if juice and camera:
 		var sp := camera.unproject_position(m.global_position + Vector3(0.0, 1.3, 0.0))
-		juice.spawn_callout(hud, sp, "¡%s!" % TazoDB.get_display_name(tazo_id), col)
+		juice.spawn_callout(hud, sp, tr("¡%s!") % tr(TazoDB.get_display_name(tazo_id)), col)
 		juice.spawn_impact_vfx(m.global_position, 0.8, col, false)
 		juice.play_bumper_sfx(0.7)
 		juice.haptic(20)
