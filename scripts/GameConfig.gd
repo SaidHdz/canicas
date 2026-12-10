@@ -81,7 +81,7 @@ const ARENAS := [
 ]
 const DUPLICATE_CANICAS := {"plastico": 5, "metal": 10, "holografico": 20, "peluche": 40}
 const MAX_BAGS := 4
-const STARTER_TAZOS := ["bombocha", "rayo", "freno", "fantasma", "dividido", "barricada"]
+const STARTER_TAZOS := ["bombocha", "rayo", "freno", "fantasma", "hidra", "barricada"]
 const STARTER_STYLES := ["trebol", "cristalina", "cromada", "rubi"]
 ## Bolsas de Botana (cofres). weights = probabilidad por material [plástico, metal, holo, peluche].
 const BAG_KINDS := {
@@ -285,6 +285,18 @@ func load_economy() -> void:
 	gifts_claimed = cfg.get_value("economy", "gifts_claimed", [])
 	no_ads = bool(cfg.get_value("economy", "no_ads", false))
 	ads = cfg.get_value("economy", "ads", {})
+	# Tazos quitados del juego: fuera de la colección (si era el único inicial que faltaba, se da Hidra)
+	for rid in TazoDB.RETIRED:
+		collection.erase(rid)
+	# Dados y Abducción ahora son Holográficos: el que ya los tiene los conserva (nivel y repetidos)
+	# y solo sube su rareza
+	for mid in TazoDB.MIN_MATERIAL:
+		if collection.has(mid):
+			var e: Dictionary = collection[mid]
+			var want := TazoDB.clamp_material(mid, String(e.get("material", "plastico")))
+			if want != String(e.get("material", "plastico")):
+				e["material"] = want
+				e["stats"] = TazoDB.roll_stats(want)
 	if collection.is_empty():
 		_grant_starters()
 
@@ -314,7 +326,7 @@ func load_economy() -> void:
 			players[i]["style_id"] = style_id
 		var color_idx := int(cfg.get_value(section, "color_index", players[i]["color_index"]))
 		_apply_color_preset(i, color_idx)
-		var deck: Array = cfg.get_value(section, "deck", players[i]["deck"])
+		var deck: Array = _fix_deck(cfg.get_value(section, "deck", players[i]["deck"]))
 		if _is_valid_deck(deck):
 			players[i]["deck"] = deck.duplicate()
 	_sync_control_types()
@@ -362,6 +374,22 @@ func save_economy() -> void:
 		cfg.set_value(section, "color_index", players[i]["color_index"])
 		cfg.set_value(section, "deck", players[i]["deck"])
 	cfg.save(SAVE_PATH)
+
+
+## Mazo guardado con Tazos que ya no existen: solo se cambia ese hueco (por uno tuyo que no esté
+## en el mazo, o uno del mazo inicial), no todo el mazo.
+func _fix_deck(deck: Array) -> Array:
+	var out: Array = []
+	for id in deck:
+		if TazoDB.exists(String(id)) and not out.has(String(id)):
+			out.append(String(id))
+	var spare: Array = collection.keys().filter(func(i): return TazoDB.exists(String(i))) + TazoDB.DEFAULT_DECK
+	for id in spare:
+		if out.size() >= 3:
+			break
+		if not out.has(String(id)):
+			out.append(String(id))
+	return out
 
 
 func _is_valid_deck(deck: Array) -> bool:
@@ -681,7 +709,7 @@ func _new_profile() -> void:
 func _grant_starters() -> void:
 	for id in STARTER_TAZOS:
 		if not collection.has(id):
-			collection[id] = {"material": "plastico", "stats": []}
+			collection[id] = {"material": TazoDB.clamp_material(id, "plastico"), "stats": []}
 
 
 ## Lo que ya está en un mazo o puesto en una canica nunca queda bloqueado.
@@ -689,7 +717,7 @@ func _ensure_used_items_owned() -> void:
 	for p in players:
 		for id in p.get("deck", []):
 			if TazoDB.exists(String(id)) and not collection.has(String(id)):
-				collection[String(id)] = {"material": "plastico", "stats": []}
+				collection[String(id)] = {"material": TazoDB.clamp_material(String(id), "plastico"), "stats": []}
 		var st := String(p.get("style_id", ""))
 		if st != "" and not owned_styles.has(st):
 			owned_styles.append(st)
@@ -925,7 +953,7 @@ func open_bag(kind: String) -> Dictionary:
 	var ids: Array = TazoDB.TAZOS.keys()
 	for k in int(info["tazos"]):
 		var id := String(ids.pick_random())
-		var mat := _roll_material(info["weights"])
+		var mat := TazoDB.clamp_material(id, _roll_material(info["weights"]))
 		var entry := {"id": id, "material": mat, "stats": TazoDB.roll_stats(mat), "result": "nuevo", "canicas": 0}
 		if not collection.has(id):
 			collection[id] = {"material": mat, "stats": entry["stats"]}

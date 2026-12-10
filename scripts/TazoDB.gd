@@ -45,11 +45,6 @@ const TAZOS := {
 		"color": Color(1.00, 0.93, 0.74),
 		"desc": "Explosión que empuja todo en tu primer choque fuerte",
 	},
-	"dividido": {
-		"name": "DIVIDIDO", "role": Role.OFENSIVO, "cost": 50,
-		"color": Color(0.35, 1.00, 0.55),
-		"desc": "Lanzas un clon fantasma en ángulo abierto",
-	},
 	"barricada": {
 		"name": "BARRICADA", "role": Role.DEFENSIVO, "cost": 35,
 		"color": Color(0.42, 0.46, 0.96),
@@ -65,11 +60,6 @@ const TAZOS := {
 		"color": Color(0.62, 0.40, 0.22),
 		"desc": "Sacude la mesa y revuelve todas las canicas",
 	},
-	"trueque": {
-		"name": "TRUEQUE", "role": Role.TACTICO, "cost": 45,
-		"color": Color(0.96, 0.42, 0.96),
-		"desc": "Cambias de lugar con la primera canica que golpees",
-	},
 	"portalito": {
 		"name": "PORTALITO", "role": Role.TACTICO, "cost": 45,
 		"color": Color(0.62, 0.36, 1.00),
@@ -79,11 +69,6 @@ const TAZOS := {
 		"name": "HOYO TRAICIONERO", "role": Role.TACTICO, "cost": 55,
 		"color": Color(0.20, 0.22, 0.30),
 		"desc": "Abre un hoyo extra junto a una de tus canicas este tiro",
-	},
-	"pinball": {
-		"name": "PINBALL", "role": Role.OFENSIVO, "cost": 40,
-		"color": Color(1.00, 0.36, 0.62),
-		"desc": "Las bandas y bumpers rebotan con mucha más fuerza este tiro",
 	},
 	"hidra": {
 		"name": "HIDRA", "role": Role.OFENSIVO, "cost": 60,
@@ -100,11 +85,6 @@ const TAZOS := {
 		"color": Color(0.30, 0.80, 0.95),
 		"desc": "Tus canicas cambian de lugar con las del rival",
 	},
-	"pintura": {
-		"name": "PINTURA", "role": Role.TACTICO, "cost": 60,
-		"color": Color(1.00, 0.45, 0.75),
-		"desc": "Cae un bote de pintura: las canicas rivales que pasen por ahí se vuelven tuyas",
-	},
 	"abduccion": {
 		"name": "ABDUCCIÓN", "role": Role.TACTICO, "cost": 50,
 		"color": Color(0.45, 1.00, 0.45),
@@ -119,11 +99,6 @@ const TAZOS := {
 		"name": "DADOS", "role": Role.TACTICO, "cost": 45,
 		"color": Color(0.95, 0.95, 0.95),
 		"desc": "Un dado dice hacia dónde y otro cuántos segundos se mueven tus canicas",
-	},
-	"petardo": {
-		"name": "PETARDO", "role": Role.OFENSIVO, "cost": 40,
-		"color": Color(1.00, 0.40, 0.15),
-		"desc": "Te vuelves bomba: al primer choque haces una mini explosión",
 	},
 	"hoyo_portatil": {
 		"name": "HOYO PORTÁTIL", "role": Role.TACTICO, "cost": 45,
@@ -152,6 +127,38 @@ const TAZOS := {
 	},
 }
 
+## Tazos que se quitaron del juego (2026-12-10): Dividido (igual que Hidra), Trueque, Pinball,
+## Pintura y Petardo (casi igual que la Bomba). Ya no salen en bolsas ni se pueden usar; se
+## guardan aquí solo por su nombre y color (el código que los hacía funcionar sigue, sin uso).
+## GameConfig los saca de la colección y de los mazos al cargar.
+const RETIRED := {
+	"dividido": {
+		"name": "DIVIDIDO", "role": Role.OFENSIVO, "cost": 50,
+		"color": Color(0.35, 1.00, 0.55),
+		"desc": "Lanzas un clon fantasma en ángulo abierto",
+	},
+	"trueque": {
+		"name": "TRUEQUE", "role": Role.TACTICO, "cost": 45,
+		"color": Color(0.96, 0.42, 0.96),
+		"desc": "Cambias de lugar con la primera canica que golpees",
+	},
+	"pinball": {
+		"name": "PINBALL", "role": Role.OFENSIVO, "cost": 40,
+		"color": Color(1.00, 0.36, 0.62),
+		"desc": "Las bandas y bumpers rebotan con mucha más fuerza este tiro",
+	},
+	"pintura": {
+		"name": "PINTURA", "role": Role.TACTICO, "cost": 60,
+		"color": Color(1.00, 0.45, 0.75),
+		"desc": "Cae un bote de pintura: las canicas rivales que pasen por ahí se vuelven tuyas",
+	},
+	"petardo": {
+		"name": "PETARDO", "role": Role.OFENSIVO, "cost": 40,
+		"color": Color(1.00, 0.40, 0.15),
+		"desc": "Te vuelves bomba: al primer choque haces una mini explosión",
+	},
+}
+
 const DEFAULT_DECK := ["bombocha", "rayo", "freno"]
 
 ## Materiales = rareza, de menor a mayor: Plástico → Metal → Holográfico → Peluche.
@@ -171,7 +178,7 @@ const _DEFAULT_MATERIAL := {
 	"puas": "peluche", "terremoto": "plastico", "trueque": "peluche",
 	"portalito": "metal", "traicionero": "holografico", "pinball": "plastico", "hidra": "peluche",
 	"bomba": "metal", "cambiazo": "holografico", "pintura": "peluche", "abduccion": "holografico",
-	"relevo": "metal", "dados": "plastico", "petardo": "metal",
+	"relevo": "metal", "dados": "holografico", "petardo": "metal",
 	"hoyo_portatil": "metal", "humo": "plastico", "chiras_pelas": "holografico", "francotirador": "metal",
 	"botellazo": "peluche",
 }
@@ -208,7 +215,7 @@ static func exists(id: String) -> bool:
 
 
 static func get_info(id: String) -> Dictionary:
-	return TAZOS.get(id, {})
+	return TAZOS.get(id, RETIRED.get(id, {}))
 
 
 ## Los Tazos cuestan 15% más adrenalina que su valor base (balance).
@@ -250,6 +257,16 @@ const LEGACY_STATS := {"fuerza": "empuje", "costo": "carga", "arranque": "carga"
 
 static func material_rank(material_id: String) -> int:
 	return maxi(0, MATERIAL_ORDER.find(material_id))
+
+
+## Tazos tan buenos que nunca salen por debajo de cierta rareza.
+const MIN_MATERIAL := {"dados": "holografico", "abduccion": "holografico"}
+
+
+## La rareza que le toca a este Tazo: la que salió, o su mínima si salió más baja.
+static func clamp_material(id: String, material_id: String) -> String:
+	var low := String(MIN_MATERIAL.get(id, "plastico"))
+	return low if material_rank(material_id) < material_rank(low) else material_id
 
 
 static func roll_stats(material_id: String) -> Array:

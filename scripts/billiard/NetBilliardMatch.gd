@@ -325,7 +325,7 @@ func _tazo_viewer() -> Marble:
 func _pick_shape() -> String:
 	if force_shape != "":
 		return force_shape
-	return String(SHAPES.pick_random())
+	return _fresh_shape()
 
 
 ## El invitado no echa volado por su cuenta: lo tira cuando el host le avisa.

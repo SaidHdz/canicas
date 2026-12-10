@@ -2,7 +2,7 @@
 
 Nombre oficial del juego: **Super Cursed Pool** (en tienda: "Super Cursed Pool: Billiards"). El repo, la carpeta, el servidor y el paquete Android (`com.canicas.juego`) siguen con "canicas"; la moneda común del juego sigue llamándose CANICAS.
 
-Estado al 9 de diciembre de 2026 (última versión publicada: **v0.9.10**, code 38, paquete `com.devdiavlo.supercursedpool`).
+Estado al 10 de diciembre de 2026 (última versión publicada: **v0.9.12**, code 40, paquete `com.devdiavlo.supercursedpool`).
 
 ## Qué es
 Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias", con estilo cel-shading (contornos de tinta, halftone).
@@ -163,6 +163,13 @@ Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias
 - En cada turno el host manda lo que dura más de un tiro de cada tiradora (Rayo, Bombocha, Fantasma: `fl`) para que los dos teléfonos dejen usar los mismos Tazos.
 - El Tazo del amigo nunca se rechaza en este teléfono por la Adrenalina (ya lo validó el suyo).
 - Prueba con dos ventanas por el servidor real (`lag_net.gd`): todos los Tazos se ven igual en los dos teléfonos.
+
+## Tazos quitados y rarezas mínimas (0.9.12)
+- Quitados: Pinball (el Tazo; el mapa pinball sigue), Trueque, Dividido, Pintura y Petardo. Viven en `TazoDB.RETIRED` solo por nombre y color; al cargar se sacan de la colección y en el mazo solo se cambia ese hueco (`GameConfig._fix_deck`). Hidra entró a los iniciales en lugar de Dividido.
+- `TazoDB.MIN_MATERIAL`: Dados y Abducción nunca salen por debajo de Holográfico; a quien ya los tenía se le sube la rareza al cargar (conserva nivel y repetidos).
+
+## Mapas en 1v1 (contra la IA y en línea)
+- Los 17 mapas salen con la misma probabilidad y no se repite ninguno de los últimos 8 (`_fresh_shape`).
 
 ## Escupida (rebote en el labio del hoyo)
 - Mide fuerza y precisión: más rápido que `POCKET_FAST` (17), la canica entra solo si su línea pasa cerca del centro del hoyo (`_spit_margin`: 0.45 del hoyo a 17, 0.2 a 40 o más). Si no, le da la vuelta al labio y sigue casi por donde iba, desviada 14-38° hacia afuera, al 70 % de velocidad (antes rebotaba como espejo y parecía al azar).

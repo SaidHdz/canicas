@@ -2779,10 +2779,12 @@ class StarLayer extends Node2D:
 
 # ------------------------------------------------------------------ Mesas con forma
 
-## Formas de mesa para experimentar. En 1v1 se elige al azar (con peso al rectángulo).
+## Formas de mesa. En 1v1 (contra la IA y en línea) todas salen igual de seguido, y no se repite
+## ninguna de las últimas RECENT_SHAPES: así los mapas raros salen tanto como los comunes.
 const SHAPES := ["rect", "ovalo", "estadio", "hexagono", "cacahuate", "cruz", "octagono", "redondo", "cuadrado",
-	"dona", "reloj", "pinball", "islas", "hex_plano", "muescas", "hex_plano", "muescas", "hexagono", "octagono",
-	"reloj_arena", "estufa", "dona", "reloj", "estufa"]
+	"dona", "reloj", "pinball", "islas", "hex_plano", "muescas", "reloj_arena", "estufa"]
+const RECENT_SHAPES := 8
+static var _recent_shapes: Array = []
 const SHAPES_IN_1V1 := true
 var table_shape := "rect"
 var _table_poly: PackedVector2Array = PackedVector2Array()
@@ -2797,10 +2799,21 @@ func _pick_shape() -> String:
 	# pruebas: `-- --mesas_nuevas` saca solo las mesas nuevas
 	if "--mesas_nuevas" in OS.get_cmdline_user_args():
 		return String(["dona", "reloj", "estufa"].pick_random())
-	# menos rectángulos: las mesas con forma (sobre todo hexágonos y muescas) salen más
-	if not SHAPES_IN_1V1 or randf() < 0.15:
+	if not SHAPES_IN_1V1:
 		return "rect"
-	return SHAPES[randi_range(1, SHAPES.size() - 1)]
+	return _fresh_shape()
+
+
+## Una mesa al azar que no haya salido en las últimas partidas (todas con la misma probabilidad).
+func _fresh_shape() -> String:
+	var pool: Array = SHAPES.filter(func(k): return not _recent_shapes.has(k))
+	if pool.is_empty():
+		pool = SHAPES.duplicate()
+	var pick := String(pool.pick_random())
+	_recent_shapes.append(pick)
+	while _recent_shapes.size() > RECENT_SHAPES:
+		_recent_shapes.pop_front()
+	return pick
 
 
 func _build_table(kind: String) -> void:
