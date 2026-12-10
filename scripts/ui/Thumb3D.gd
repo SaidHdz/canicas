@@ -8,6 +8,7 @@ var _key := ""
 var _kind := ""            # "bag" o "marble"
 var _arg := ""             # tipo de bolsa o id de estilo
 var _color := Color.WHITE
+var _color2 := Color(0, 0, 0, 0)   # sin alfa: se usa el primario aclarado
 
 
 static func bag(kind: String, px: float) -> Thumb3D:
@@ -19,12 +20,13 @@ static func bag(kind: String, px: float) -> Thumb3D:
 	return t
 
 
-static func marble(style_id: String, col: Color, px: float) -> Thumb3D:
+static func marble(style_id: String, col: Color, px: float, col2 := Color(0, 0, 0, 0)) -> Thumb3D:
 	var t := Thumb3D.new()
 	t._kind = "marble"
 	t._arg = style_id
 	t._color = col
-	t._key = "marble:%s:%s" % [style_id, col.to_html()]
+	t._color2 = col2
+	t._key = "marble:%s:%s:%s" % [style_id, col.to_html(), col2.to_html()]
 	t._init_rect(px)
 	return t
 
@@ -68,7 +70,7 @@ func _render() -> void:
 		mat.shader = preload("res://assets/shaders/marble_flat.gdshader")
 		mat.set_shader_parameter("look", GameConfig.style_look(_arg))
 		mat.set_shader_parameter("primary_color", _color)
-		mat.set_shader_parameter("secondary_color", _color.lightened(0.45))
+		mat.set_shader_parameter("secondary_color", _color2 if _color2.a > 0.0 else _color.lightened(0.45))
 		var ol := ShaderMaterial.new()
 		ol.shader = preload("res://assets/shaders/toon_outline.gdshader")
 		ol.set_shader_parameter("outline_color", Color(0.05, 0.04, 0.10))

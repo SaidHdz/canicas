@@ -67,12 +67,17 @@ func _rebuild() -> void:
 	# Canicas (skins)
 	_list.add_child(_banner("CANICAS", "SKINS PARA TU CANICA", SEC_SKINS))
 	var st_row := _grid(3)
-	var all_ids: Array = GameConfig.SHOP_STYLES.keys()
+	# las nuevas primero
+	var all_ids: Array = GameConfig.SHOP_NEW.filter(func(x) -> bool: return GameConfig.SHOP_STYLES.has(x))
+	for sid in GameConfig.SHOP_STYLES.keys():
+		if not sid in all_ids:
+			all_ids.append(sid)
 	var shown: Array = all_ids if _all_styles else all_ids.slice(0, 3)
 	for sid in shown:
 		var id := String(sid)
 		var offer: Dictionary = GameConfig.SHOP_STYLES[id]
-		st_row.add_child(_tile(_style_name(id), Thumb3D.marble(id, UiKit.CORAL, 104), "",
+		var badge := "NUEVA" if id in GameConfig.SHOP_NEW and not GameConfig.owns_style(id) else ""
+		st_row.add_child(_tile(_style_name(id), Thumb3D.marble(id, UiKit.CORAL, 104), badge,
 			int(offer["price"]), String(offer["currency"]), GameConfig.owns_style(id), SEC_SKINS,
 			func() -> void: _confirm_style(id)))
 	_list.add_child(st_row)
@@ -270,7 +275,7 @@ func _tile(title: String, art: Control, badge: String, price: int, currency: Str
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(art)
 	if badge != "":
-		var bd := UiKit.tag(badge, UiKit.NAVY, 15)
+		var bd := UiKit.tag(badge, UiKit.CORAL if badge == "NUEVA" else UiKit.NAVY, 15)
 		bd.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 		bd.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		bd.grow_vertical = Control.GROW_DIRECTION_BEGIN

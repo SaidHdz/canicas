@@ -21,6 +21,8 @@ config/icon="res://assets/ui/icons/app_icon.png"
 
 GameConfig="*res://scripts/GameConfig.gd"
 MusicPlayer="*res://scripts/MusicPlayer.gd"
+Api="*res://scripts/net/Api.gd"
+Lan="*res://scripts/net/Lan.gd"
 
 [display]
 

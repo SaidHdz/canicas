@@ -1,0 +1,219 @@
+-- Servidor de Canicas.
+-- Esquema "canicas": las tablas, cerradas para todos. Esquema "api": lo único que ve PostgREST, solo
+-- funciones. Cada jugador tiene un uid y un token (se guarda solo su hash); toda llamada lo revisa.
+
+create extension if not exists pgcrypto;
+
+create role anon nologin;
+create role authenticator login noinherit password :'auth_pw';
+grant anon to authenticator;
+
+revoke all on schema public from public;
+create schema canicas;
+create schema api;
+
+create table canicas.config (
+	key text primary key,
+	value text not null
+);
+insert into canicas.config values ('panel', encode(digest(:'panel_clave', 'sha256'), 'hex'));
+
+-- Jugadores: uid + token. Después aquí cuelgan el nombre único, amigos y multijugador.
+create table canicas.jugadores (
+	uid uuid primary key default gen_random_uuid(),
+	token_hash text not null,
+	nombre text not null default 'Jugador',
+	creado timestamptz not null default now(),
+	visto timestamptz not null default now()
+);
+
+-- Megáfono: ideas de los jugadores. Una por jugador a la semana (semana = lunes, hora de CDMX).
+create table canicas.ideas (
+	id bigserial primary key,
+	uid uuid not null references canicas.jugadores on delete cascade,
+	categoria text not null check (categoria in ('festejo', 'sonido', 'skin', 'evento')),
+	texto text not null check (char_length(texto) between 3 and 120),
+	credito text not null check (char_length(credito) between 1 and 24),
+	semana date not null,
+	creado timestamptz not null default now(),
+	-- nueva: llegó y está por revisar · publicada: sale en el tablero `tablero` · descartada
+	estado text not null default 'nueva' check (estado in ('nueva', 'publicada', 'descartada')),
+	tablero date,
+	unique (uid, semana)
+);
+create index ideas_tablero on canicas.ideas (tablero) where estado = 'publicada';
+
+-- Un voto por jugador en cada tablero semanal
+create table canicas.votos (
+	uid uuid not null references canicas.jugadores on delete cascade,
+	tablero date not null,
+	idea_id bigint not null references canicas.ideas on delete cascade,
+	creado timestamptz not null default now(),
+	primary key (uid, tablero)
+);
+create index votos_idea on canicas.votos (idea_id);
+
+-- ---------- ayudantes (no se ven desde afuera) ----------
+
+create function canicas.semana_actual() returns date language sql stable as $$
+	select date_trunc('week', now() at time zone 'America/Mexico_City')::date
+$$;
+
+create function canicas.revisar(p_uid uuid, p_token text) returns boolean
+language plpgsql security definer set search_path = canicas, public as $$
+begin
+	update canicas.jugadores set visto = now()
+	where uid = p_uid and token_hash = encode(digest(p_token, 'sha256'), 'hex');
+	return found;
+end $$;
+
+create function canicas.es_admin(p_clave text) returns boolean
+language sql stable security definer set search_path = canicas, public as $$
+	select exists (select 1 from canicas.config where key = 'panel'
+		and value = encode(digest(coalesce(p_clave, ''), 'sha256'), 'hex'))
+$$;
+
+create function canicas.tablero_actual() returns date language sql stable as $$
+	select max(tablero) from canicas.ideas where estado = 'publicada'
+$$;
+
+-- ---------- api: jugadores ----------
+
+-- Registra un teléfono nuevo: regresa uid y token (el token solo se ve esta vez)
+create function api.registrar(nombre text default 'Jugador') returns json
+language plpgsql security definer set search_path = canicas, public as $$
+declare
+	v_token text := encode(gen_random_bytes(24), 'hex');
+	v_uid uuid;
+	v_nombre text := left(coalesce(nullif(btrim(nombre), ''), 'Jugador'), 24);
+begin
+	insert into canicas.jugadores (token_hash, nombre)
+	values (encode(digest(v_token, 'sha256'), 'hex'), v_nombre)
+	returning uid into v_uid;
+	return json_build_object('uid', v_uid, 'token', v_token);
+end $$;
+
+-- ---------- api: megáfono ----------
+
+-- Todo lo que pinta la pantalla: si puede mandar idea, el tablero de la semana y su voto
+create function api.megafono(uid uuid, token text) returns json
+language plpgsql security definer set search_path = canicas, public as $$
+declare
+	v_sem date := canicas.semana_actual();
+	v_tab date := canicas.tablero_actual();
+	v_uid uuid := uid;
+begin
+	if not canicas.revisar(v_uid, token) then
+		return json_build_object('error', 'sesion');
+	end if;
+	return json_build_object(
+		'puede_enviar', not exists (select 1 from canicas.ideas i where i.uid = v_uid and i.semana = v_sem),
+		'mi_idea', (select json_build_object('categoria', i.categoria, 'texto', i.texto, 'estado', i.estado)
+			from canicas.ideas i where i.uid = v_uid and i.semana = v_sem),
+		-- la siguiente semana empieza el lunes a las 00:00 de CDMX (segundos desde 1970)
+		'siguiente', extract(epoch from ((v_sem + 7)::timestamp at time zone 'America/Mexico_City'))::bigint,
+		'tablero_semana', v_tab,
+		'mi_voto', (select v.idea_id from canicas.votos v where v.uid = v_uid and v.tablero = v_tab),
+		'tablero', coalesce((
+			select json_agg(t order by t.votos desc, t.id) from (
+				select i.id, i.categoria, i.texto, i.credito,
+					(select count(*) from canicas.votos v where v.idea_id = i.id)::int as votos
+				from canicas.ideas i
+				where i.estado = 'publicada' and i.tablero = v_tab
+			) t), '[]'::json)
+	);
+end $$;
+
+create function api.megafono_enviar(uid uuid, token text, categoria text, texto text, credito text) returns json
+language plpgsql security definer set search_path = canicas, public as $$
+declare
+	v_uid uuid := uid;
+	v_texto text := btrim(regexp_replace(coalesce(texto, ''), '\s+', ' ', 'g'));
+	v_credito text := btrim(regexp_replace(coalesce(credito, ''), '\s+', ' ', 'g'));
+begin
+	if not canicas.revisar(v_uid, token) then
+		return json_build_object('ok', false, 'error', 'sesion');
+	end if;
+	if categoria not in ('festejo', 'sonido', 'skin', 'evento') then
+		return json_build_object('ok', false, 'error', 'categoria');
+	end if;
+	if char_length(v_texto) < 3 or char_length(v_texto) > 120 then
+		return json_build_object('ok', false, 'error', 'texto');
+	end if;
+	if char_length(v_credito) < 1 or char_length(v_credito) > 24 then
+		return json_build_object('ok', false, 'error', 'credito');
+	end if;
+	insert into canicas.ideas (uid, categoria, texto, credito, semana)
+	values (v_uid, categoria, v_texto, v_credito, canicas.semana_actual())
+	on conflict do nothing;
+	if not found then
+		return json_build_object('ok', false, 'error', 'ya_enviaste');
+	end if;
+	return json_build_object('ok', true);
+end $$;
+
+create function api.megafono_votar(uid uuid, token text, idea bigint) returns json
+language plpgsql security definer set search_path = canicas, public as $$
+declare
+	v_uid uuid := uid;
+	v_tab date := canicas.tablero_actual();
+begin
+	if not canicas.revisar(v_uid, token) then
+		return json_build_object('ok', false, 'error', 'sesion');
+	end if;
+	if v_tab is null or not exists (select 1 from canicas.ideas i
+			where i.id = idea and i.estado = 'publicada' and i.tablero = v_tab) then
+		return json_build_object('ok', false, 'error', 'no_esta');
+	end if;
+	insert into canicas.votos (uid, tablero, idea_id) values (v_uid, v_tab, idea)
+	on conflict do nothing;
+	if not found then
+		return json_build_object('ok', false, 'error', 'ya_votaste');
+	end if;
+	return json_build_object('ok', true,
+		'votos', (select count(*) from canicas.votos v where v.idea_id = idea)::int);
+end $$;
+
+-- ---------- api: panel (con la clave del panel) ----------
+
+create function api.panel_ideas(clave text) returns json
+language plpgsql security definer set search_path = canicas, public as $$
+begin
+	if not canicas.es_admin(clave) then
+		return json_build_object('error', 'clave');
+	end if;
+	return json_build_object(
+		'semana', canicas.semana_actual(),
+		'tablero_semana', canicas.tablero_actual(),
+		'jugadores', (select count(*) from canicas.jugadores),
+		'ideas', coalesce((select json_agg(t order by t.estado = 'nueva' desc, t.votos desc, t.id desc) from (
+			select i.id, i.categoria, i.texto, i.credito, i.semana, i.estado, i.tablero, i.creado,
+				(select count(*) from canicas.votos v where v.idea_id = i.id)::int as votos
+			from canicas.ideas i
+			order by i.id desc limit 300) t), '[]'::json)
+	);
+end $$;
+
+-- publicar: entran al tablero de ESTA semana · descartar · regresar a nueva
+create function api.panel_marcar(clave text, ids bigint[], estado text) returns json
+language plpgsql security definer set search_path = canicas, public as $$
+declare n int;
+begin
+	if not canicas.es_admin(clave) then
+		return json_build_object('ok', false, 'error', 'clave');
+	end if;
+	if estado not in ('nueva', 'publicada', 'descartada') then
+		return json_build_object('ok', false, 'error', 'estado');
+	end if;
+	update canicas.ideas i set estado = panel_marcar.estado,
+		tablero = case when panel_marcar.estado = 'publicada' then canicas.semana_actual() else null end
+	where i.id = any(ids);
+	get diagnostics n = row_count;
+	return json_build_object('ok', true, 'cambiadas', n);
+end $$;
+
+-- Solo las funciones de api se pueden llamar desde afuera
+revoke all on all functions in schema canicas from public;
+revoke all on all functions in schema api from public;
+grant usage on schema api to anon;
+grant execute on all functions in schema api to anon;

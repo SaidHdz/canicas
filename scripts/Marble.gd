@@ -262,6 +262,16 @@ func get_ground_collision_mask() -> int:
 ## Stats de los Tazos del mazo (colección). Los bots juegan sin ellos.
 var tazo_cost_mods: Dictionary = {}
 var is_bot: bool = false
+## Partida en red: la tiradora del amigo (en el otro teléfono) y el modo espejo del invitado,
+## donde la canica no simula física: el host manda dónde va y con qué velocidad (net_vel).
+var is_remote: bool = false
+var net_mirror: bool = false
+var net_vel := Vector3.ZERO
+
+
+## Velocidad para lo visual (rodar, flamas): la real, o la que manda el host en modo espejo.
+func vis_vel() -> Vector3:
+	return net_vel if net_mirror else linear_velocity
 var adrenaline_mult: float = 1.0
 var shot_power_mult: float = 1.0
 
@@ -701,7 +711,7 @@ func _update_visual_state(crowned_matona: bool) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if is_eliminated or is_menu_preview:
+	if is_eliminated or is_menu_preview or net_mirror:
 		return
 
 	if _damage_immunity_timer > 0.0:
@@ -806,7 +816,7 @@ func _tick_burn(delta: float) -> void:
 		return
 	_burn_t -= delta
 	if _fire_mat:
-		var target_lean := Vector2(-linear_velocity.x, linear_velocity.z) * 0.055
+		var target_lean := Vector2(-vis_vel().x, vis_vel().z) * 0.055
 		_current_lean = _current_lean.lerp(target_lean.limit_length(0.95), clampf(delta * 10.0, 0.0, 1.0))
 		_fire_mat.set_shader_parameter("flame_lean", _current_lean)
 	if _burn_t <= 0.0:
@@ -852,9 +862,10 @@ func _process(delta: float) -> void:
 	if is_eliminated:
 		return
 
-	var speed := linear_velocity.length()
+	var vv := vis_vel()
+	var speed := vv.length()
 	if not is_menu_preview and speed > 0.02 and sphere_mesh:
-		var roll_axis := Vector3.UP.cross(linear_velocity.normalized())
+		var roll_axis := Vector3.UP.cross(vv.normalized())
 		if roll_axis.length_squared() > 0.0001:
 			# el eje está en coordenadas del mundo, pero rotate() gira en el espacio del padre
 			# (DeformPivot, que se voltea hacia los choques): hay que pasarlo a su espacio o
@@ -896,7 +907,7 @@ func _process(delta: float) -> void:
 			if matona_light:
 				matona_light.light_energy = 0.85 + 0.22 * sin(_pulse_time * 1.7)
 			if _fire_mat:
-				var target_lean := Vector2(-linear_velocity.x, linear_velocity.z) * 0.055
+				var target_lean := Vector2(-vis_vel().x, vis_vel().z) * 0.055
 				target_lean = target_lean.limit_length(0.95)
 				_current_lean = _current_lean.lerp(target_lean, clampf(delta * 10.0, 0.0, 1.0))
 				_fire_mat.set_shader_parameter("flame_lean", _current_lean)

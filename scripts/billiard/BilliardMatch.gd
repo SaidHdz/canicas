@@ -135,6 +135,83 @@ func _exit_tree() -> void:
 # ------------------------------------------------------------------ Partida
 
 func start_round() -> void:
+	_reset_round_state()
+
+	var hw := arena.half_width
+	var hl := arena.half_length
+	_build_table(_pick_shape())
+	_theme_seed = randi()
+	arena.apply_table_theme.call_deferred(_theme_seed)
+	for p in range(2):
+		var ps := _player_setup(p)
+		var s := _spawn_marble(_home[p], ps["c1"], ps["c2"], String(ps["style"]))
+		s.player_name = String(ps["name"])
+		s.player_id = p
+		s.is_bot = bool(ps["bot"])
+		s.deck = ps["deck"]
+		if not s.is_bot:
+			s.apply_deck_mods(ps["mods"] if ps.has("mods") else GameConfig.get_deck_mods(s.deck))
+		shooters.append(s)
+	_fix_team_colors()
+
+	# Cuántas canicas por jugador cambia cada partida (3 a 7), colores revueltos
+	balls_per_player = randi_range(3, 7)
+	var owners: Array[int] = []
+	for i in range(balls_per_player):
+		owners.append(0)
+		owners.append(1)
+	owners.shuffle()
+	var spots := _rack_spots(owners.size())
+	for k in range(owners.size()):
+		var o := owners[k]
+		var col: Color = shooters[o].marble_color
+		var b := _spawn_marble(spots[k], col, col.lightened(0.4), OBJECT_STYLE)
+		b.player_id = o
+		balls.append(b)
+		ball_owner[b.get_instance_id()] = o
+
+	current = 0 if randf() < 0.5 else 1
+	_apply_avatars()
+	_update_hud()
+	_build_trays()
+	_toss_in(balls.duplicate(), "EMPIEZA %s" % _name(current))
+	_spawn_random_specials()
+
+
+var _theme_seed := 0
+
+
+## Nombre, skin, colores, mazo y si es IA de cada lugar (la partida en red lo cambia).
+func _player_setup(p: int) -> Dictionary:
+	var cfg := GameConfig.get_player_config(p)
+	var sty := String(cfg.get("style_id", "trebol"))
+	var bot := GameConfig.is_slot_ai(p)
+	if bot and randf() < 0.4:
+		# De vez en cuando la IA trae skin
+		sty = String((GameConfig.MARBLE_STYLES.pick_random() as Dictionary)["id"])
+	return {
+		"name": String(cfg.get("name", "J%d" % (p + 1))),
+		"style": sty,
+		"c1": cfg.get("primary_color", Color.RED),
+		"c2": cfg.get("secondary_color", Color.ORANGE),
+		"bot": bot,
+		"deck": TazoDB.random_deck() if bot else GameConfig.get_player_deck(p),
+	}
+
+
+## Colores de equipo que se distingan bien (las canicas objetivo usan el color de su dueño)
+func _fix_team_colors() -> void:
+	var c0: Color = shooters[0].marble_color
+	var c1: Color = shooters[1].marble_color
+	var hue_gap := absf(c0.h - c1.h)
+	hue_gap = minf(hue_gap, 1.0 - hue_gap)
+	if hue_gap < 0.18:
+		var alt := Color(0.95, 0.22, 0.26) if absf(c0.h - 0.0) > 0.12 and absf(c0.h - 1.0) > 0.12 else Color(0.16, 0.48, 0.96)
+		shooters[1].apply_style(shooters[1].style_id, alt, alt.lightened(0.4))
+
+
+## Limpia todo lo de la partida anterior (mesa, canicas, Tazos armados, modales).
+func _reset_round_state() -> void:
 	_botellazo_used = [false, false]
 	_bonus_turn_p = -1
 	_clear_slip()
@@ -185,56 +262,7 @@ func start_round() -> void:
 	shooters.clear()
 	balls.clear()
 	ball_owner.clear()
-
-	var hw := arena.half_width
-	var hl := arena.half_length
-	_build_table(_pick_shape())
-	arena.apply_table_theme.call_deferred(randi())
-	for p in range(2):
-		var cfg := GameConfig.get_player_config(p)
-		var sty := String(cfg.get("style_id", "trebol"))
-		if GameConfig.is_slot_ai(p) and randf() < 0.4:
-			# De vez en cuando la IA trae skin
-			sty = String((GameConfig.MARBLE_STYLES.pick_random() as Dictionary)["id"])
-		var s := _spawn_marble(_home[p], cfg.get("primary_color", Color.RED), cfg.get("secondary_color", Color.ORANGE), sty)
-		s.player_name = String(cfg.get("name", "J%d" % (p + 1)))
-		s.player_id = p
-		s.is_bot = GameConfig.is_slot_ai(p)
-		s.deck = TazoDB.random_deck() if s.is_bot else GameConfig.get_player_deck(p)
-		if not s.is_bot:
-			s.apply_deck_mods(GameConfig.get_deck_mods(s.deck))
-		shooters.append(s)
-	# Colores de equipo que se distingan bien (las canicas objetivo usan el color de su dueño)
-	var c0: Color = shooters[0].marble_color
-	var c1: Color = shooters[1].marble_color
-	var hue_gap := absf(c0.h - c1.h)
-	hue_gap = minf(hue_gap, 1.0 - hue_gap)
-	if hue_gap < 0.18:
-		var alt := Color(0.95, 0.22, 0.26) if absf(c0.h - 0.0) > 0.12 and absf(c0.h - 1.0) > 0.12 else Color(0.16, 0.48, 0.96)
-		shooters[1].apply_style(shooters[1].style_id, alt, alt.lightened(0.4))
-
-	# Cuántas canicas por jugador cambia cada partida (3 a 7), colores revueltos
-	balls_per_player = randi_range(3, 7)
-	var owners: Array[int] = []
-	for i in range(balls_per_player):
-		owners.append(0)
-		owners.append(1)
-	owners.shuffle()
-	var spots := _rack_spots(owners.size())
-	for k in range(owners.size()):
-		var o := owners[k]
-		var col: Color = shooters[o].marble_color
-		var b := _spawn_marble(spots[k], col, col.lightened(0.4), OBJECT_STYLE)
-		b.player_id = o
-		balls.append(b)
-		ball_owner[b.get_instance_id()] = o
-
-	current = 0 if randf() < 0.5 else 1
-	_apply_avatars()
-	_update_hud()
-	_build_trays()
-	_toss_in(balls.duplicate(), "EMPIEZA %s" % _name(current))
-	_spawn_random_specials()
+	_dice_rolling = false
 
 
 func _spawn_marble(xz: Vector2, col: Color, col2: Color, style: String) -> Marble:
@@ -312,19 +340,15 @@ func _begin_turn() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Freno de Mano: tocar mientras tu tiradora rueda la clava en seco
 	if state == State.MOVING and event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
-		var sm := shooters[current]
-		if not sm.is_bot and sm.brake_armed and sm.use_hand_brake():
-			juice.spawn_dust_puff(sm.global_position, Vector3.ZERO, 1.0)
-			juice.haptic(40)
-			juice.spawn_callout(hud, camera.unproject_position(sm.global_position + Vector3(0, 1.2, 0)), "¡FRENO!", TazoDB.get_color("freno"))
-			_update_hud()
+		if _is_local(current):
+			_try_hand_brake()
 		return
-	if _relevo_picking and state == State.AIMING and not shooters[current].is_bot:
+	if _relevo_picking and state == State.AIMING and _is_local(current):
 		if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
 			_try_relevo((event as InputEventScreenTouch).position)
 			get_viewport().set_input_as_handled()
 		return
-	if state == State.PLACING and not shooters[current].is_bot:
+	if state == State.PLACING and _is_local(current):
 		# Arrastra para ver dónde cabe (verde/rojo) y suelta para acomodarla
 		if event is InputEventScreenTouch:
 			var t := event as InputEventScreenTouch
@@ -341,7 +365,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event is InputEventScreenDrag and _place_drag:
 			_update_place_hint((event as InputEventScreenDrag).position)
 		return
-	if state != State.AIMING or shooters[current].is_bot or game_over_modal.visible:
+	if state != State.AIMING or not _is_local(current) or game_over_modal.visible or _dice_rolling:
 		return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
@@ -650,6 +674,22 @@ func _guide_points(from: Vector3, dir: Vector3, length: float) -> PackedVector2A
 	return pts
 
 
+## Freno de Mano: clava la tiradora en seco (si lo tiene armado).
+func _try_hand_brake() -> bool:
+	var sm := shooters[current]
+	if not sm.brake_armed or not sm.use_hand_brake():
+		return false
+	_brake_fx(sm)
+	return true
+
+
+func _brake_fx(sm: Marble) -> void:
+	juice.spawn_dust_puff(sm.global_position, Vector3.ZERO, 1.0)
+	juice.haptic(40)
+	juice.spawn_callout(hud, camera.unproject_position(sm.global_position + Vector3(0, 1.2, 0)), "¡FRENO!", TazoDB.get_color("freno"))
+	_update_hud()
+
+
 func _launch(vel: Vector3) -> void:
 	var s := shooters[current]
 	s.is_active_turn = false
@@ -743,13 +783,7 @@ func _physics_process(delta: float) -> void:
 		var b: Marble = _pending_swap[1]
 		_pending_swap.clear()
 		if is_instance_valid(a) and is_instance_valid(b) and not a.is_eliminated and not b.is_eliminated:
-			var pa := a.global_position
-			a.global_position = b.global_position
-			b.global_position = pa
-			var va := a.linear_velocity
-			a.linear_velocity = b.linear_velocity
-			b.linear_velocity = va
-			juice.spawn_callout(hud, camera.unproject_position(pa + Vector3(0, 1.2, 0)), "¡TRUEQUE!", TazoDB.get_color("trueque"))
+			_do_trueque(a, b)
 	_tick_surfaces_and_portals(delta)
 	_tick_extras(delta)
 	_tick_slip(delta)
@@ -915,7 +949,7 @@ func _pocket(m: Marble, pk: Vector2) -> void:
 		m.eliminate(true)
 		return
 	var shooter_idx := shooters.find(m)
-	var slow := m.linear_velocity.length() < 7.0
+	var slow := m.vis_vel().length() < 7.0
 	var spin_from := Vector2(m.global_position.x, m.global_position.z)
 	if shooter_idx >= 0:
 		entry = {"kind": "shooter", "owner": shooter_idx}
@@ -1168,9 +1202,18 @@ func _maybe_spawn_gold() -> void:
 		return
 	if _own_left(0) > 0 and _own_left(1) > 0:
 		return
-	var spot := _free_spot_near(Vector2.ZERO)
+	_spawn_gold_at(_free_spot_near(Vector2.ZERO))
+
+
+## ¿Se pueden enseñar avisos de ¡NOVEDAD!? (pausan el juego: en red no)
+func _news_allowed() -> bool:
+	return true
+
+
+func _spawn_gold_at(spot: Vector2) -> void:
 	gold = _spawn_marble(spot, GOLD_COLOR, Color(1.0, 0.97, 0.7), "cromada")
-	NewsPanel.show_new.call_deferred(hud, ["dorada"])
+	if _news_allowed():
+		NewsPanel.show_new.call_deferred(hud, ["dorada"])
 	gold.player_id = -1
 	balls.append(gold)
 	ball_owner[gold.get_instance_id()] = -1
@@ -1232,6 +1275,8 @@ func _begin_ball_in_hand() -> void:
 			var plan := _ai_best_plan()
 			var spot: Vector2 = plan.get("place", _home[current])
 			_shooters_place(spot))
+	elif not _is_local(current):
+		_status_persist("BOLA EN MANO: %s ACOMODA SU TIRADORA" % _name(current), UiKit.YELLOW)
 	else:
 		_status_persist("BOLA EN MANO: ARRASTRA Y SUELTA TU TIRADORA", UiKit.YELLOW)
 		var sp := camera.unproject_position(shooters[current].global_position)
@@ -1657,7 +1702,7 @@ func _tazo_viewer() -> Marble:
 
 
 func _can_use_tazo(viewer: Marble) -> bool:
-	return state == State.AIMING and not _tazo_used and viewer == shooters[current] and not viewer.is_bot and not is_dragging
+	return state == State.AIMING and not _tazo_used and viewer == shooters[current] and _is_local(current) and not is_dragging
 
 
 func _on_tazo_pressed(slot_idx: int) -> void:
@@ -1671,30 +1716,31 @@ func _on_tazo_pressed(slot_idx: int) -> void:
 func _activate_tazo(m: Marble, id: String) -> bool:
 	if id == "botellazo":
 		if _botellazo_used[current]:
-			if not m.is_bot:
+			if _is_local(m.player_id):
 				floating_hud._on_tazo_denied(-1, "SOLO 1 VEZ POR PARTIDA")
 			return false
 		if scores[1 - current] <= 0 or _bottles.size() < 2:
-			if not m.is_bot:
+			if _is_local(m.player_id):
 				floating_hud._on_tazo_denied(-1, "SU BOTELLA ESTÁ VACÍA")
 			return false
 	if id == "barricada" and _best_pocket_to_block(current) < 0:
-		floating_hud._on_tazo_denied(-1, "NO HAY HOYO QUE TAPAR")
+		if _is_local(m.player_id):
+			floating_hud._on_tazo_denied(-1, "NO HAY HOYO QUE TAPAR")
 		return false
 	if id in ["cambiazo", "abduccion", "relevo"] and _own_left(current) == 0:
-		if not m.is_bot:
+		if _is_local(m.player_id):
 			floating_hud._on_tazo_denied(-1, "YA NO TIENES CANICAS")
 		return false
 	if id == "cambiazo" and _own_left(1 - current) == 0:
-		if not m.is_bot:
+		if _is_local(m.player_id):
 			floating_hud._on_tazo_denied(-1, "EL RIVAL NO TIENE CANICAS")
 		return false
 	if id == "traicionero" and (pockets.size() >= 6 or _trap_spot(current).x > 900.0):
-		if not m.is_bot:
+		if _is_local(m.player_id):
 			floating_hud._on_tazo_denied(-1, "NO CABE OTRO HOYO")
 		return false
 	if id == "hoyo_portatil" and (pockets.size() >= 6 or _center_free_spot().x > 900.0 or _trap_pocket_idx >= 0):
-		if not m.is_bot:
+		if _is_local(m.player_id):
 			floating_hud._on_tazo_denied(-1, "NO CABE OTRO HOYO")
 		return false
 	if not m.activate_tazo(id):
@@ -2102,6 +2148,7 @@ func _spawn_breakable(xz: Vector2) -> void:
 	mi.material_override = arena.make_prop_material(Color(1.0, 0.78, 0.30))
 	body.add_child(mi)
 	arena.get_props_container().add_child(body)
+	body.set_meta("bid", _breakables.size())
 	_breakables[body.get_instance_id()] = {"node": body, "hp": 2, "mesh": mi}
 
 
@@ -2153,6 +2200,17 @@ func _spawn_portal_visual(xz: Vector2, col: Color) -> Node3D:
 	tw.tween_property(mi, "scale", Vector3(1.08, 1, 1.08), 0.5).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(mi, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_SINE)
 	return mi
+
+
+## Trueque: la tiradora y la canica que golpeó cambian de lugar (y de velocidad).
+func _do_trueque(a: Marble, b: Marble) -> void:
+	var pa := a.global_position
+	a.global_position = b.global_position
+	b.global_position = pa
+	var va := a.linear_velocity
+	a.linear_velocity = b.linear_velocity
+	b.linear_velocity = va
+	juice.spawn_callout(hud, camera.unproject_position(pa + Vector3(0, 1.2, 0)), "¡TRUEQUE!", TazoDB.get_color("trueque"))
 
 
 func _tick_surfaces_and_portals(delta: float) -> void:
@@ -2423,12 +2481,9 @@ func _try_festejo(pk: Vector2, entry: Dictionary) -> bool:
 	if String(entry["kind"]) != "ball" or int(entry["owner"]) != current:
 		return false
 	var o := int(entry["owner"])
-	var kind: String = Festejos.KINDS.pick_random()
-	if not shooters[o].is_bot:
-		if GameConfig.festejo == "ninguno":
-			return false
-		if GameConfig.festejo in Festejos.KINDS:
-			kind = GameConfig.festejo
+	var kind := _festejo_kind(o)
+	if kind == "":
+		return false
 	var at := camera.unproject_position(Vector3(pk.x, 0.3, pk.y))
 	var col := shooters[o].marble_color
 	var edge := camera.unproject_position(Vector3(pk.x + POCKET_R, 0.3, pk.y))
@@ -2443,6 +2498,23 @@ func _try_festejo(pk: Vector2, entry: Dictionary) -> bool:
 		return true
 	Festejos.play(hud, kind, at, _bottle_mouth(o), col, Callable(), hole_px)
 	return false
+
+
+## Qué festejo sale cuando el jugador o mete una propia ("" = ninguno): el que eligió en
+## Ajustes, o uno al azar.
+func _festejo_kind(o: int) -> String:
+	var kind: String = Festejos.KINDS.pick_random()
+	if not shooters[o].is_bot:
+		var pref := _festejo_pref(o)
+		if pref == "ninguno":
+			return ""
+		if pref in Festejos.KINDS:
+			kind = pref
+	return kind
+
+
+func _festejo_pref(_o: int) -> String:
+	return GameConfig.festejo
 
 
 func _fly_to_tray(pk: Vector2, entry: Dictionary) -> void:
@@ -3132,17 +3204,23 @@ func _tick_table_gimmicks(delta: float) -> void:
 				if d.length() > BURNER_R or now < int(_burn_cd.get(m.get_instance_id(), 0)):
 					continue
 				_burn_cd[m.get_instance_id()] = now + 900
-				# agarra velocidad extra hacia donde ya iba y se prende en llamas
 				var v := Vector2(m.linear_velocity.x, m.linear_velocity.z)
-				var spd := v.length()
-				if spd < 0.5:
+				if v.length() < 0.5:
 					continue
-				v = v / spd * minf(maxf(spd * 1.6, 14.0), 32.0)
-				m.linear_velocity = Vector3(v.x, m.linear_velocity.y, v.y)
-				m.set_burning(2.2)
-				m.boost_trail(0.5)
-				juice.spawn_impact_vfx(m.global_position, 0.8, Color(1.0, 0.5, 0.1), false)
-				juice.spawn_onomatopoeia(camera.unproject_position(m.global_position + Vector3(0, 1, 0)), "¡EN LLAMAS!", Color(1.0, 0.55, 0.15))
+				_burn_marble(m)
+
+
+## Hornilla prendida: agarra velocidad extra hacia donde ya iba y se prende en llamas.
+func _burn_marble(m: Marble) -> void:
+	var v := Vector2(m.linear_velocity.x, m.linear_velocity.z)
+	var spd := v.length()
+	if spd > 0.01:
+		v = v / spd * minf(maxf(spd * 1.6, 14.0), 32.0)
+		m.linear_velocity = Vector3(v.x, m.linear_velocity.y, v.y)
+	m.set_burning(2.2)
+	m.boost_trail(0.5)
+	juice.spawn_impact_vfx(m.global_position, 0.8, Color(1.0, 0.5, 0.1), false)
+	juice.spawn_onomatopoeia(camera.unproject_position(m.global_position + Vector3(0, 1, 0)), "¡EN LLAMAS!", Color(1.0, 0.55, 0.15))
 
 
 var _round_obs: Array = []   # obstáculos redondos {c, r} (para el visor y para no aparecer encima)
@@ -3331,17 +3409,23 @@ func _do_abduction() -> void:
 	var mine := _own_balls(current)
 	mine.sort_custom(func(a: Marble, b: Marble) -> bool: return _dist_to_pocket(a) > _dist_to_pocket(b))
 	var take := mine.slice(0, mini(2, mine.size()))
-	var ufo := _make_ufo()
-	add_child(ufo)
-	var start: Vector3 = (take[0] as Marble).global_position if not take.is_empty() else Vector3.ZERO
-	ufo.global_position = start + Vector3(-12, 5, 0)
+	# los destinos se deciden antes de animar: el azar no se cruza con nada (en red sale igual)
+	var tgts: Array[Vector2] = []
 	for b in take:
-		if not is_instance_valid(b):
-			continue
 		var pk := pockets[randi() % pockets.size()]
 		var tgt := pk + (-pk).normalized() * (POCKET_R + 1.4)
 		if not _spot_ok(tgt, arena.half_width - 0.8, arena.half_length - 0.8, b):
 			tgt = _free_spot_near(tgt)
+		tgts.append(tgt)
+	var ufo := _make_ufo()
+	add_child(ufo)
+	var start: Vector3 = (take[0] as Marble).global_position if not take.is_empty() else Vector3.ZERO
+	ufo.global_position = start + Vector3(-12, 5, 0)
+	for k in range(take.size()):
+		var b: Marble = take[k]
+		if not is_instance_valid(b):
+			continue
+		var tgt := tgts[k]
 		b.freeze = true
 		b.collision_layer = 0
 		b.collision_mask = 0
@@ -3417,6 +3501,9 @@ func _begin_relevo(m: Marble) -> void:
 		# mejor quedar lejos del hoyo para tirarle a la que está cerca: toma la más lejana
 		_swap_with(m, mine[mine.size() - 1] as Marble)
 		return
+	if m.is_remote:
+		_status_persist("RELEVO: %s ESCOGE UNA CANICA" % _name(current), TazoDB.get_color("relevo"))
+		return
 	_relevo_picking = true
 	_status_persist("TOCA UNA DE TUS CANICAS", TazoDB.get_color("relevo"))
 
@@ -3448,6 +3535,10 @@ func _swap_with(s: Marble, b: Marble) -> void:
 ## Dados: dirección (8 flechas) y segundos (1 a 3). Tus canicas se deslizan hacia allá.
 func _roll_dice() -> void:
 	var dirs := [Vector2(0, -1), Vector2(1, -1), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1), Vector2(-1, 1), Vector2(-1, 0), Vector2(-1, -1)]
+	# mientras ruedan no se puede tirar (si no, el tiro se comía el efecto de los dados)
+	_dice_rolling = true
+	is_dragging = false
+	aim_visual.clear_aim()
 	# dos dados físicos (modelo de Blender): ruedan, rebotan y el resultado es la cara de arriba.
 	# Piso invisible que solo ven los dados (las canicas ni los sienten).
 	var floor_b := StaticBody3D.new()
@@ -3482,6 +3573,7 @@ func _roll_dice() -> void:
 		if is_instance_valid(d):
 			d.vanish()
 	floor_b.queue_free()
+	_dice_rolling = false
 	if state != State.AIMING:
 		return
 	_dice_dir = (dirs[di] as Vector2).normalized()
@@ -3495,6 +3587,9 @@ func _roll_dice() -> void:
 	_shot_walls = 0
 	_shot_elapsed = 0.0
 	_quake_turn = true
+
+
+var _dice_rolling := false
 
 
 func _tick_dice(delta: float) -> void:
@@ -3707,6 +3802,10 @@ func _toss_in(list: Array, msg: String) -> void:
 	var gen := _toss_gen
 	state = State.INTRO
 	_ensure_impact_fx()   # se prepara desde ya (compila el shader) para que el primer choque no dé tirón
+	# escondidas desde el primer cuadro: empiezan en las botellas (antes se asomaban acomodadas)
+	for b in list:
+		if is_instance_valid(b):
+			(b as Marble).visible = false
 	# las botellas empiezan llenas con las canicas de cada quien
 	await get_tree().process_frame
 	for o in range(_bottles.size()):
@@ -3739,7 +3838,8 @@ func _toss_in(list: Array, msg: String) -> void:
 	await get_tree().create_timer(TOSS_GAP * i + 0.9).timeout
 	if gen != _toss_gen or not is_inside_tree():
 		return
-	await NewsPanel.show_new(hud, _table_news())
+	if _news_allowed():
+		await NewsPanel.show_new(hud, _table_news())
 	if gen != _toss_gen or not is_inside_tree():
 		return
 	if _wants_coin_flip():
@@ -3816,6 +3916,7 @@ const VOLADO_EVENTS := {
 	"resbalosa": ["MESA RESBALOSA", "Todo resbala los primeros 2 turnos"],
 }
 var _slip_turns := 0
+static var _ev_cycle := -1
 var _bonus_turn_p := -1   # TURNO DOBLE: ese jugador repite UNA vez en su primer turno
 var _slip_overlay: MeshInstance3D = null
 
@@ -3827,6 +3928,9 @@ func _roll_volado_event() -> String:
 			var parts := arg.split("=")
 			if parts.size() > 1 and VOLADO_EVENTS.has(parts[1]):
 				return parts[1]
+			if parts.size() > 1 and parts[1] == "ciclo":   # uno distinto cada partida
+				_ev_cycle += 1
+				return String(VOLADO_EVENTS.keys()[_ev_cycle % VOLADO_EVENTS.size()])
 			return String(VOLADO_EVENTS.keys().pick_random())
 	if randf() < VOLADO_EVENT_CHANCE:
 		return String(VOLADO_EVENTS.keys().pick_random())
@@ -3998,8 +4102,9 @@ func _swap_pos(a: Marble, b: Marble) -> void:
 	b.linear_velocity = Vector3.ZERO
 	for m in [a, b]:
 		juice.spawn_impact_vfx(m.global_position, 0.7, Color(1.0, 0.85, 0.3), false)
-		m.visual.scale = Vector3.ONE * 0.3
-		m.create_tween().tween_property(m.visual, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		var full := Vector3.ONE * _vis_size(m)   # la piñata es más grande: que no se encoja
+		m.visual.scale = full * 0.3
+		m.create_tween().tween_property(m.visual, "scale", full, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## Moneda pesada: cae acostada en un hueco libre cerca del centro y se queda como bumper.
@@ -4210,6 +4315,11 @@ func _place_emote_btn() -> void:
 	var r := (floating_hud._cards[0] as Control).get_global_rect()
 	_emote_btn.reset_size()
 	_emote_btn.global_position = Vector2(r.position.x + 4.0, r.position.y - _emote_btn.size.y - 8.0)
+
+
+## ¿El jugador p juega en ESTE teléfono? (no es IA ni el amigo del otro teléfono)
+func _is_local(p: int) -> bool:
+	return p >= 0 and p < shooters.size() and not shooters[p].is_bot and not shooters[p].is_remote
 
 
 func _human_slot() -> int:
@@ -4652,6 +4762,8 @@ func _spawn_random_specials() -> void:
 		n = 2
 	var types := ["bomba", "chicle", "pinata", "iman"]
 	types.shuffle()
+	if "--especiales" in OS.get_cmdline_user_args():
+		n = 4   # pruebas: las cuatro especiales en la mesa
 	for i in range(n):
 		var c := _special_spot()
 		if c.x > 900.0:
@@ -4821,13 +4933,31 @@ func _special_hit(sm: Marble, other: Marble, speed: float) -> void:
 			d["hits"] = int(d["hits"]) - 1
 			if d["label"]:
 				(d["label"] as Label3D).text = str(maxi(int(d["hits"]), 0))
-			# canicas por golpe; la moneda (premium) solo al romperla
-			GameConfig.add_won_marbles(3)
-			juice.spawn_callout(hud, sp, "+3 CANICAS" if int(d["hits"]) > 0 else "+1 MONEDA", UiKit.YELLOW)
+			juice.spawn_callout(hud, sp, _pinata_reward(int(d["hits"]) <= 0), UiKit.YELLOW)
 			juice.spawn_impact_vfx(sm.global_position, 0.7, [UiKit.YELLOW, UiKit.CORAL, UiKit.BLUE, UiKit.GREEN].pick_random(), false)
 			if int(d["hits"]) <= 0:
-				GameConfig.add_monedas(1)
 				_burst_pinata.call_deferred(sm)
+
+
+## Tamaño normal de una canica (la piñata es 1.55 veces más grande).
+func _vis_size(m: Marble) -> float:
+	var d: Dictionary = _specials.get(m.get_instance_id(), {})
+	return 1.55 if String(d.get("type", "")) == "pinata" else 1.0
+
+
+## Premio de cada golpe a la piñata: canicas por golpe; la moneda (premium) solo al romperla.
+## Devuelve el texto que sale.
+func _pinata_reward(broke: bool) -> String:
+	if broke:
+		GameConfig.add_monedas(1)
+		return "+1 MONEDA"
+	GameConfig.add_won_marbles(3)
+	return "+3 CANICAS"
+
+
+## De quién es cada una de las dos canicas que suelta la piñata (en orden).
+func _pinata_owners() -> Array:
+	return [0, 1] if shooters.size() > 1 and shooters[1].visible else [0, 0]
 
 
 func _drop_special(m: Marble) -> void:
@@ -4866,7 +4996,7 @@ func _burst_pinata(m: Marble) -> void:
 	for k in range(4):
 		juice.spawn_impact_vfx(m.global_position + Vector3(0, 0.2 * k, 0), 0.9, [UiKit.YELLOW, UiKit.CORAL, UiKit.BLUE, UiKit.GREEN][k], k == 0)
 	juice.spawn_callout(hud, camera.unproject_position(m.global_position + Vector3(0, 1.2, 0)), "¡PIÑATA!", UiKit.YELLOW)
-	var owners := [0, 1] if shooters.size() > 1 and shooters[1].visible else [0, 0]
+	var owners := _pinata_owners()
 	for i in range(2):
 		var o: int = owners[i]
 		var col: Color = shooters[o].marble_color

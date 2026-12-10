@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Megáfono · Canicas</title>
+<style>
+	:root { --bg: #1d1428; --card: #2a1f3a; --line: #44365a; --txt: #f4eefc; --dim: #b4a7c8;
+		--ok: #3fcf8e; --mal: #ef5a6f; --acento: #ffc93c; }
+	* { box-sizing: border-box; }
+	body { margin: 0; font: 16px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--txt); }
+	header { position: sticky; top: 0; background: var(--bg); padding: 14px 16px 10px; border-bottom: 1px solid var(--line); z-index: 2; }
+	h1 { margin: 0 0 4px; font-size: 20px; }
+	.dim { color: var(--dim); font-size: 14px; }
+	main { padding: 12px 16px 120px; max-width: 760px; margin: 0 auto; }
+	.login { display: flex; gap: 8px; margin-top: 40px; }
+	input[type=password] { flex: 1; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--txt); font-size: 16px; }
+	button { padding: 12px 16px; border: 0; border-radius: 10px; font-weight: 700; font-size: 15px; cursor: pointer; min-height: 44px; }
+	button:disabled { opacity: .45; cursor: default; }
+	.pub { background: var(--ok); color: #0d2a1d; }
+	.desc { background: var(--mal); color: #2a0a10; }
+	.neutro { background: var(--line); color: var(--txt); }
+	.tabs { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+	.tabs button { background: var(--card); color: var(--dim); padding: 8px 12px; min-height: 36px; }
+	.tabs button.on { background: var(--acento); color: #2a1d00; }
+	.idea { display: flex; gap: 12px; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 10px 0; cursor: pointer; }
+	.idea.sel { border-color: var(--acento); box-shadow: 0 0 0 2px var(--acento) inset; }
+	.idea input { width: 22px; height: 22px; margin-top: 2px; accent-color: var(--acento); flex: none; }
+	.cat { display: inline-block; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 99px; margin-right: 6px; color: #160f20; }
+	.festejo { background: #ffb74d; } .sonido { background: #64b5f6; } .skin { background: #f48fb1; } .evento { background: #9ccc65; }
+	.texto { margin: 6px 0 4px; word-break: break-word; }
+	.votos { margin-left: auto; text-align: right; font-weight: 800; font-size: 20px; flex: none; }
+	.votos small { display: block; font-size: 11px; color: var(--dim); font-weight: 600; }
+	.barra { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 10px 16px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+	.vacio { text-align: center; color: var(--dim); margin: 40px 0; }
+	#aviso { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); background: var(--acento); color: #2a1d00; padding: 10px 16px; border-radius: 10px; font-weight: 700; display: none; z-index: 5; }
+</style>
+</head>
+<body>
+<div id="aviso"></div>
+<header>
+	<h1>📣 Megáfono</h1>
+	<div class="dim" id="resumen">Ideas que mandan los jugadores de Canicas</div>
+	<div class="tabs" id="tabs" hidden>
+		<button data-f="nueva" class="on">Nuevas</button>
+		<button data-f="publicada">En tablero</button>
+		<button data-f="descartada">Descartadas</button>
+		<button data-f="todas">Todas</button>
+	</div>
+</header>
+<main id="main">
+	<form class="login" id="login">
+		<input type="password" id="clave" placeholder="Clave del panel" autocomplete="current-password">
+		<button class="pub">Entrar</button>
+	</form>
+</main>
+<div class="barra" id="barra" hidden>
+	<button class="pub" data-e="publicada" disabled>Publicar en el tablero de esta semana</button>
+	<button class="desc" data-e="descartada" disabled>Descartar</button>
+	<button class="neutro" data-e="nueva" disabled>Regresar a nuevas</button>
+</div>
+<script>
+const $ = (s) => document.querySelector(s);
+let clave = localStorage.getItem("canicas_panel") || "";
+let datos = null, filtro = "nueva";
+const sel = new Set();
+
+async function rpc(fn, body) {
+	const r = await fetch("/rpc/" + fn, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+	if (!r.ok) throw new Error("HTTP " + r.status);
+	return r.json();
+}
+function aviso(t) { const a = $("#aviso"); a.textContent = t; a.style.display = "block"; setTimeout(() => a.style.display = "none", 2200); }
+function esc(t) { const d = document.createElement("div"); d.textContent = t; return d.innerHTML; }
+
+async function cargar() {
+	try {
+		const d = await rpc("panel_ideas", { clave });
+		if (d.error) { localStorage.removeItem("canicas_panel"); clave = ""; aviso("Clave incorrecta"); return; }
+		localStorage.setItem("canicas_panel", clave);
+		datos = d; sel.clear(); pintar();
+	} catch (e) { aviso("No se pudo conectar"); }
+}
+
+function pintar() {
+	$("#tabs").hidden = false; $("#barra").hidden = false;
+	const n = (e) => datos.ideas.filter((i) => i.estado === e).length;
+	$("#resumen").textContent = `${datos.jugadores} jugadores · ${n("nueva")} nuevas · tablero actual: ${datos.tablero_semana || "ninguno"} · semana ${datos.semana}`;
+	const lista = datos.ideas.filter((i) => filtro === "todas" || i.estado === filtro);
+	if (!lista.length) { $("#main").innerHTML = '<p class="vacio">Nada por aquí.</p>'; return botones(); }
+	$("#main").innerHTML = lista.map((i) => `
+		<label class="idea ${sel.has(i.id) ? "sel" : ""}" data-id="${i.id}">
+			<input type="checkbox" ${sel.has(i.id) ? "checked" : ""}>
+			<div>
+				<span class="cat ${i.categoria}">${i.categoria.toUpperCase()}</span><span class="dim">de ${esc(i.credito)} · ${new Date(i.creado).toLocaleDateString("es-MX")}${i.tablero ? " · tablero " + i.tablero : ""}</span>
+				<div class="texto">${esc(i.texto)}</div>
+			</div>
+			<div class="votos">${i.votos}<small>votos</small></div>
+		</label>`).join("");
+	document.querySelectorAll(".idea").forEach((el) => el.querySelector("input").addEventListener("change", (ev) => {
+		const id = Number(el.dataset.id);
+		ev.target.checked ? sel.add(id) : sel.delete(id);
+		el.classList.toggle("sel", ev.target.checked); botones();
+	}));
+	botones();
+}
+function botones() { document.querySelectorAll(".barra button").forEach((b) => b.disabled = sel.size === 0); }
+
+$("#login").addEventListener("submit", (e) => { e.preventDefault(); clave = $("#clave").value.trim(); cargar(); });
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
+	filtro = b.dataset.f; document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b)); sel.clear(); pintar();
+}));
+document.querySelectorAll(".barra button").forEach((b) => b.addEventListener("click", async () => {
+	const estado = b.dataset.e;
+	if (estado === "publicada" && !confirm(`¿Publicar ${sel.size} idea(s) en el tablero de esta semana?`)) return;
+	const r = await rpc("panel_marcar", { clave, ids: [...sel], estado });
+	if (r.ok) { aviso(`Listo: ${r.cambiadas} idea(s)`); cargar(); } else aviso("Error: " + r.error);
+}));
+if (clave) cargar();
+</script>
+</body>
+</html>

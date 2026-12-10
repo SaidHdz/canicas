@@ -1,0 +1,102 @@
+# Servidor de Canicas: Postgres propio + PostgREST (igual que Wiener Crossing).
+# Solo PostgREST, el panel y el relay de salas salen a internet (por Traefik, con HTTPS); la base no abre puertos.
+name: canicas
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: canicas_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: canicas_admin
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: canicas
+      AUTH_PASSWORD: ${AUTH_PASSWORD}
+      PANEL_CLAVE: ${PANEL_CLAVE}
+    volumes:
+      - ./data:/var/lib/postgresql/data
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U canicas_admin -d canicas"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - canicas-net
+
+  rest:
+    image: postgrest/postgrest:v12.2.0
+    container_name: canicas_rest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${AUTH_PASSWORD}@canicas_db:5432/canicas
+      PGRST_DB_SCHEMAS: api
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_OPENAPI_MODE: disabled
+      PGRST_DB_MAX_ROWS: 100
+      PGRST_DB_POOL: 5
+      PGRST_LOG_LEVEL: warn
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=n8n_default
+      - traefik.http.routers.canicas-api.rule=Host(`${API_HOST}`)
+      - traefik.http.routers.canicas-api.tls=true
+      - traefik.http.routers.canicas-api.entrypoints=web,websecure
+      - traefik.http.routers.canicas-api.tls.certresolver=mytlschallenge
+      - traefik.http.routers.canicas-api.middlewares=canicas-limit
+      # por IP: 5 peticiones por segundo de promedio, ráfagas de 20
+      - traefik.http.middlewares.canicas-limit.ratelimit.average=5
+      - traefik.http.middlewares.canicas-limit.ratelimit.burst=20
+      - traefik.http.services.canicas-api.loadbalancer.server.port=3000
+    networks:
+      - canicas-net
+      - n8n_default
+
+  # panel del megáfono en /panel (pide la clave del panel; las funciones la revisan en la base)
+  web:
+    image: nginx:1.27-alpine
+    container_name: canicas_web
+    restart: unless-stopped
+    volumes:
+      - ./web:/usr/share/nginx/html:ro
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=n8n_default
+      - traefik.http.routers.canicas-web.rule=Host(`${API_HOST}`) && PathPrefix(`/panel`)
+      - traefik.http.routers.canicas-web.tls=true
+      - traefik.http.routers.canicas-web.entrypoints=web,websecure
+      - traefik.http.routers.canicas-web.tls.certresolver=mytlschallenge
+      - traefik.http.routers.canicas-web.middlewares=canicas-web-limit
+      - traefik.http.middlewares.canicas-web-limit.ratelimit.average=5
+      - traefik.http.middlewares.canicas-web-limit.ratelimit.burst=20
+      - traefik.http.routers.canicas-web.service=canicas-web
+      - traefik.http.services.canicas-web.loadbalancer.server.port=80
+    networks:
+      - n8n_default
+
+  # relay para jugar por internet: wss://${API_HOST}/sala (salas con código; solo pasa mensajes)
+  relay:
+    build: ./relay
+    image: canicas-relay:latest
+    container_name: canicas_relay
+    restart: unless-stopped
+    mem_limit: 192m
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=n8n_default
+      - traefik.http.routers.canicas-sala.rule=Host(`${API_HOST}`) && PathPrefix(`/sala`)
+      - traefik.http.routers.canicas-sala.tls=true
+      - traefik.http.routers.canicas-sala.entrypoints=web,websecure
+      - traefik.http.routers.canicas-sala.tls.certresolver=mytlschallenge
+      - traefik.http.routers.canicas-sala.service=canicas-sala
+      - traefik.http.services.canicas-sala.loadbalancer.server.port=8080
+    networks:
+      - n8n_default
+
+networks:
+  canicas-net:
+  n8n_default:
+    external: true

@@ -51,6 +51,8 @@ func _ready() -> void:
 	_layout()
 	_go_to(1, false)
 	_announce_unlocks.call_deferred()
+	# saliste de una partida en red y tu amigo aún te espera: NO / ENTRAR
+	(func() -> void: ReturnPrompt.open_if_needed(_ui)).call_deferred()
 
 
 ## Si ganaste fotos de perfil jugando, te avisa con el panel de novedades.
@@ -236,6 +238,8 @@ func _build_ui() -> void:
 	# de ajustes y abajo de él las canicas y las monedas.
 	var top := HBoxContainer.new()
 	top.name = "TopBar"
+	# solo sus botones reciben toques; el hueco de abajo del perfil es del Inicio (Megáfono)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_theme_constant_override("separation", 10)
 	_ui.add_child(top)
 	_title = UiKit.label("", 44, Color.WHITE, 10)

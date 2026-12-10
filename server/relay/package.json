@@ -1,0 +1,10 @@
+{
+  "name": "canicas-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Relay de salas para jugar Canicas por internet",
+  "main": "relay.js",
+  "dependencies": {
+    "ws": "8.18.0"
+  }
+}

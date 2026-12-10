@@ -22,6 +22,9 @@ var _mode_desc: Label
 var _count_btn: Button
 var _slots: Array[Button] = []
 var _arena_label: Label
+var _mega_btn: Button
+var _friend_btn: Button
+var _mega_bang: Control
 var _armed_speedup: int = -1
 var _armed_until: int = 0
 var _tick: float = 0.0
@@ -110,10 +113,17 @@ func _ready() -> void:
 	_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mode_btn.pressed.connect(_on_mode)
 	row.add_child(_mode_btn)
+	# Billar contra un amigo: por internet con código de sala, o en la misma Wi-Fi (ver Lan.gd)
+	_friend_btn = UiKit.button("VS AMIGO", UiKit.PURPLE, 24, 76)
+	_friend_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_friend_btn.pressed.connect(func() -> void: LanLobby.open(_overlay_parent()))
+	row.add_child(_friend_btn)
 	_count_btn = UiKit.button("", UiKit.PURPLE, 24, 76, "jugadores")
 	_count_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_count_btn.pressed.connect(_on_count)
 	row.add_child(_count_btn)
+
+	_build_megafono()
 
 	var play := UiKit.button("JUGAR", UiKit.YELLOW, 52, 118, "jugar")
 	play.add_theme_constant_override("icon_max_width", 64)
@@ -124,7 +134,7 @@ func _ready() -> void:
 
 func refresh() -> void:
 	var vs_ai := GameConfig.game_mode == GameConfig.GameMode.VS_AI
-	_mode_btn.text = "VS IA" if vs_ai else "LOCAL"
+	_mode_btn.text = "VS IA" if vs_ai else "MISMO CEL"
 	_mode_btn.icon = UiKit.icon("vs_ia" if vs_ai else "jugadores")
 	_count_btn.text = "%d JUG." % GameConfig.player_count
 	var mt := GameConfig.match_type
@@ -146,6 +156,7 @@ func refresh() -> void:
 	_count_btn.visible = false
 	_mode_btn.visible = not solo
 	_mode_btn.get_parent().visible = not solo
+	_friend_btn.visible = mt == "billar"
 
 
 func _on_type() -> void:
@@ -229,6 +240,52 @@ func _on_bag_slot(i: int) -> void:
 			else:
 				UiKit.toast(self, "YA SE ESTÁ ABRIENDO OTRA BOLSA")
 	_refresh_bags()
+
+
+## Botón del Megáfono: píldora chica justo debajo del perfil. El "!" sale cuando hay tablero de la
+## semana y todavía no votas.
+func _build_megafono() -> void:
+	_mega_btn = UiKit.button("", UiKit.PANEL_SOLID, 20, 58)
+	# sube hasta pegarse a la foto del perfil (la barra de arriba es más alta por las monedas)
+	_mega_btn.position = Vector2(6, -70)
+	_mega_btn.size = Vector2(206, 58)
+	_mega_btn.pressed.connect(func() -> void:
+		var p := MegafonoPanel.open(_overlay_parent())
+		p.closed.connect(_refresh_megafono))
+	add_child(_mega_btn)
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 10
+	h.offset_right = -12
+	h.offset_bottom = -6
+	h.add_theme_constant_override("separation", 6)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mega_btn.add_child(h)
+	var ico := MegafonoPanel.MegaIcon.new()
+	ico.custom_minimum_size = Vector2(46, 46)
+	ico.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(ico)
+	var cap := UiKit.label("MEGÁFONO", 22, Color.WHITE, 7)
+	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(cap)
+	_mega_bang = UiKit.tag("!", UiKit.CORAL, 20)
+	_mega_bang.position = Vector2(192, -80)
+	_mega_bang.visible = false
+	add_child(_mega_bang)
+	_refresh_megafono()
+
+
+func _refresh_megafono() -> void:
+	Api.megafono(func(d: Dictionary) -> void:
+		if not is_instance_valid(_mega_bang):
+			return
+		var pending := not d.has("error") and not (d.get("tablero", []) as Array).is_empty() and d.get("mi_voto") == null
+		_mega_bang.visible = pending
+		if pending:
+			var tw := _mega_bang.create_tween().set_loops(3)
+			_mega_bang.pivot_offset = _mega_bang.size * 0.5
+			tw.tween_property(_mega_bang, "scale", Vector2.ONE * 1.25, 0.18)
+			tw.tween_property(_mega_bang, "scale", Vector2.ONE, 0.22))
 
 
 func _overlay_parent() -> Control:

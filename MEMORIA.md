@@ -85,6 +85,54 @@ Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias
 - **Perfil:** nombre, foto (avatares que se desbloquean), 4 frases equipadas y festejo.
 - **Ajustes:** volumen de música (0 = sin música) y créditos.
 
+## Servidor y Megáfono (`server/`, `scripts/net/Api.gd`, `scripts/menu/MegafonoPanel.gd`)
+- **Servidor:** Postgres + PostgREST propios (igual que Wiener Crossing) en el VPS de Hostinger, carpeta `/docker/canicas`, dominio `canicas.ravynstudio.mx` (DNS en Netlify, registro A → 2.24.29.189).
+  - Se instala o actualiza con `sh server/instalar.sh` (llave `~/.ssh/wiener_server`). Las contraseñas viven solo en `/docker/canicas/.env`; la clave del panel se copia a `server/.clave_panel` (ignorado por git).
+  - Esquema `canicas` (tablas cerradas) y `api` (solo funciones). Si cambias `server/init/schema.psql` con la base ya creada, hay que aplicar el cambio a mano con `docker exec -i canicas_db psql -U canicas_admin -d canicas`.
+- **Jugadores:** cada teléfono se registra solo (`api.registrar`) y guarda uid + token en `user://red.cfg`. Ese uid es la base para nombres únicos, amigos y multijugador.
+- **Megáfono** (botón a la izquierda en Inicio, con "!" si hay tablero sin votar):
+  - una idea por semana (festejo, sonido, skin o evento; 120 letras; nombre para créditos);
+  - las ideas llegan al panel `https://canicas.ravynstudio.mx/panel/`, donde se publican al tablero de la semana o se descartan;
+  - un voto por semana en el tablero; votar da 50 canicas + 1 moneda (`Api.VOTE_*`).
+
+## Jugar en red local (`scripts/net/Lan.gd`, `scripts/menu/LanLobby.gd`)
+- Botón **VS AMIGO** en Inicio (solo con BILLAR 1V1). El modo de un solo teléfono ahora se llama "MISMO CEL".
+- El host abre la sala (ENet, puerto 47801) y la anuncia cada segundo por UDP (puerto 47800). El invitado la ve en "SALAS CERCA", o entra con el código de la sala (la IP del host en 7 letras, p. ej. `52CJ-T24`).
+- Al entrar se mandan el perfil: nombre, foto, skin, colores, mazo y niveles. Lo que llega se valida (`Lan.clean_profile`). `Lan.PROTO` debe coincidir en los dos.
+- Partida en red: `scenes/NetBilliard.tscn` + `scripts/billiard/NetBilliardMatch.gd` (hereda del billar).
+  - El host simula todo y manda: la mesa al empezar (semilla, forma, canicas), fotos de posiciones a 30 por segundo y momentos con su hora (tiro, hoyo, choques, avisos, turno, dorada, fin).
+  - El invitado no simula (`Marble.net_mirror`): dibuja 110 ms atrás, interpolando entre fotos. Manda su tiro, su bola en mano y lo que apunta o arrastra; el host lo valida.
+  - En los dos teléfonos el lugar 0 es "yo". El invitado voltea los lugares (1 - p) y gira la cámara 180°. Cada canica tiene un número igual en los dos (meta `nid`).
+  - Amistosa: solo da canicas (sin monedas, puntos de arena ni bolsa). Revancha cuando los dos la piden; si uno sale, el otro ve "TU AMIGO SALIÓ".
+  - Tazos en red: quien lo usa lo activa en su teléfono con una semilla de azar y manda {id, semilla, siguiente nid}; el otro lo corre igual. Lo de media tirada (onda, pintura, trueque, freno, dados) lo manda el host. Los dados del invitado son copias que siguen a los del host.
+  - En cada turno el host manda la lista completa de canicas (dueño, lugar, Adrenalina, Tazo usado) y el invitado corrige diferencias. El festejo lo decide el host, con el que eligió quien metió.
+  - El perfil trae "mods" (lo que suben los Tazos por nivel) y "festejo". `Lan.PROTO` = 2.
+  - Volado: el host decide en la mesa inicial (`vev` evento, `vsd` semilla); cuando su moneda sale manda `coin` con la semilla y el invitado la tira igual. Cambio de papeles se hace con el orden de lugares del host (`shooters.reverse()` en el invitado). Explota se resuelve como el Terremoto: el host manda un turno `cont` (sigue el mismo turno, sin `_begin_turn`).
+  - Mesas con trucos: todas las formas. Zonas, hoyo que se cierra y bumpers salen iguales por la semilla de la mesa; la manecilla va en los snapshots (`ck`) y en el turno (`clk`), las hornillas en el turno (`brn`); piedras (`brk`, por `bid`), canicas en llamas (`burn`) y mesa resbalosa (`slip_off`) como momentos.
+  - Canicas especiales: van en la mesa inicial (5º campo = tipo). Golpes (`sph`), bomba (`bomb`, su onda no se manda doble) y piñata (`pinata`, con `nn`). En amistosa la piñata da +3 canicas solo a quien tiró y nunca monedas.
+  - Pruebas: `-- --volado_evento=ciclo` (uno distinto cada partida) y `-- --especiales` (las cuatro especiales en la mesa).
+  - Conexión (paso 5, PROTO 3): latido `hb`/`hbr` cada 0.25 s (mide la ida y vuelta). Si no se oye al otro 1.2 s, o avisó `away` (app en segundo plano) o `left` (salió al menú), sale "ESPERANDO A X" / "X SALIÓ DE LA APP" / "RECONECTANDO..." con cuenta de 60 s; el reloj de tiro se detiene y nadie tira. El reloj del amigo lleva un extra de 0.6 s + ida y vuelta, y el turno trae `sk` (el reloj que debe ver).
+  - ENet aguanta 15-45 s sin oírse. Si se cae, el host guarda el lugar (`friend.peer = 0`) y el invitado reintenta (un intento a la vez); el host lo reconoce por su ficha (`tok`) y manda `turn` "cont"/"place" o el final.
+  - Volver a la mesa: el invitado que sale con SALIR (o al que el sistema le cierra la app; se guarda `user://volver_partida.cfg` al irse a segundo plano) ve en el menú el modal ReturnPrompt "SALISTE DE LA PARTIDA · X AÚN TE ESPERA" con NO / ENTRAR (55 s). ENTRAR abre la mesa y pide `need`: el host manda la mesa como está (`setup` con `re`) y el turno. El host no puede volver: si sale, se acaba.
+  - Frases: el botón JAJA funciona en red (`emote`, máximo una cada 1.5 s del amigo).
+- Para probar: dos copias del juego en la misma PC se encuentran por 127.0.0.1.
+
+## Jugar por internet (fase 2: relay con código de sala)
+- **CREAR SALA** (botón verde en VS AMIGO) es en línea. La sala en la Wi-Fi quedó como "SIN INTERNET: SALA EN LA WI-FI". ENTRAR CON CÓDIGO acepta 5 letras (en línea) o 7 (Wi-Fi). Hay botón COPIAR CÓDIGO.
+- **Relay:** `server/relay/relay.js` (Node + `ws`), contenedor `canicas_relay`, publicado por Traefik en `wss://canicas.ravynstudio.mx/sala` (si lo abres en el navegador dice "canicas relay ok · salas N").
+  - Se sube con `sh server/instalar.sh` (hace `docker compose up -d --build`).
+  - No sabe nada del juego. Los mensajes de texto (JSON) son de control: create, join, rejoin, free, leave, ping. Los binarios se pasan tal cual al otro de la sala.
+  - Si alguien se cae, guarda su lugar 90 s. Límites por IP (8 conexiones, 12 salas/min, 30 entradas/min, 200 mensajes/s). Una sala dura máximo 4 h; hay 3000 salas como máximo.
+- **Cliente:** en `Lan.gd`, `Mode.ONLINE` con `WebSocketPeer`. Es el mismo saludo de la Wi-Fi (hello/welcome/rej/go), pero viaja en diccionarios `var_to_bytes` con `_k`. Los mensajes de la partida van como `{"_k":"m"}`. `Lan.PROTO` = 4.
+  - Si la conexión se cae (o el relay no contesta 11 s a los pings), los dos reintentan con `rejoin` y su ficha. El modal "AÚN TE ESPERA" guarda modo y código.
+  - En línea el invitado dibuja 200 ms atrás (`Lan.render_delay()`), y el aviso de espera sale tras 2.2 s sin oír al otro (`Lan.stale_ms()`).
+  - Si el amigo se va con el resultado en pantalla, el resultado se queda y el botón de revancha dice "X SE FUE".
+- **Para probar en la PC contra un relay local:**
+  ```
+  cd server/relay && npm install && node relay.js
+  ```
+  Luego abre el juego con `-- --relay=ws://127.0.0.1:8080`. Sin ese argumento usa el servidor real.
+
 ## Música (créditos obligatorios)
 - Menú: "December Festivity", de Alex McCulloch.
 - Partida: "Busy Day At The Market". Crédito: *"This project contains music created by David McKee (ViRiX) soundcloud.com/virix"*.

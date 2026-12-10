@@ -25,6 +25,9 @@ const MARBLE_STYLES := [
 	{"id": "holo", "name": "HOLOGRÁFICA", "desc": "Foil de figuritas que brillan de colores", "look": 17},
 	{"id": "metalica", "name": "METÁLICA", "desc": "Cromo con reflejo y destellos", "look": 18},
 	{"id": "peluche", "name": "PELUCHE", "desc": "Peludita con costura de pelota", "look": 19},
+	# De artista: el logo flota adentro del vidrio y siempre ve a la cámara
+	{"id": "babyxxita", "name": "BABYXXITA MOR", "desc": "La X de cromo verde flotando en vidrio negro", "look": 20},
+	{"id": "omakase", "name": "OMAKASE", "desc": "Tentáculos adentro y el símbolo chorreando", "look": 21},
 ]
 
 const COLOR_PRESETS := [
@@ -154,7 +157,12 @@ const SHOP_STYLES := {
 	"metalica": {"price": 100, "currency": "monedas"},
 	"holo": {"price": 150, "currency": "monedas"},
 	"peluche": {"price": 200, "currency": "monedas"},
+	"babyxxita": {"price": 250, "currency": "monedas"},
+	"omakase": {"price": 250, "currency": "monedas"},
 }
+
+## Skins recién llegadas: salen primero en la tienda con etiqueta NUEVA.
+const SHOP_NEW := ["babyxxita", "omakase"]
 
 var game_mode: GameMode = GameMode.VS_AI
 var player_count: int = 4

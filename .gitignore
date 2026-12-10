@@ -4,3 +4,7 @@
 
 build/
 *.apk
+
+# clave del panel del megáfono (no se sube)
+server/.clave_panel
+server/relay/node_modules/

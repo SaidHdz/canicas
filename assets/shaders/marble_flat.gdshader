@@ -6,6 +6,7 @@ render_mode unshaded, cull_back;
 // 6 Cuadros · 7 Lunares · 8 Galaxia · 9 Remolino · 10 Bola ocho
 // Canicas de verdad: 11 Agüita · 12 Perla · 13 Cebolla · 14 Mármol · 15 Lechosa · 16 Trebolito
 // Como los Tazos: 17 Holográfica (foil arcoíris de las cartas) · 18 Metal (cromo de caricatura) · 19 Peluche
+// De artista: 20 BABYXXITA MOR · 21 Omakase (logo adentro, siempre de frente)
 
 uniform int look = 0;
 uniform vec4 primary_color : source_color = vec4(0.90, 0.25, 0.25, 1.0);
@@ -91,6 +92,167 @@ vec4 vanes3d(vec3 o, vec3 vo, float chord, float nb, float reach, vec3 c1, vec3 
 	return res;
 }
 
+// ---------- Skins de artista (20 BABYXXITA MOR · 21 Omakase) ----------
+// El logo flota adentro del vidrio y SIEMPRE ve a la cámara (coordenadas de pantalla);
+// el fondo rueda con la canica.
+
+vec2 rot2(vec2 p, float a) {
+	float c = cos(a);
+	float s = sin(a);
+	return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+}
+
+float sd_seg(vec2 p, vec2 a, vec2 b) {
+	vec2 pa = p - a;
+	vec2 ba = b - a;
+	float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+	return length(pa - ba * h);
+}
+
+float smin(float a, float b, float k) {
+	float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+	return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+// La X de BABYXXITA MOR en 3D: dos anillos ovalados de cromo verde (abiertos y afilados en una
+// punta), inclinados como órbitas. Se traza con rayos adentro del vidrio.
+float x_ring(vec3 p, float ang, float tilt) {
+	p.xy = rot2(p.xy, -ang);
+	p.yz = rot2(p.yz, -tilt);
+	vec2 ab = vec2(0.72, 0.26);
+	float k0 = length(p.xy / ab);
+	float k1 = length(p.xy / (ab * ab));
+	float d2 = k0 * (k0 - 1.0) / max(k1, 0.0001);
+	float th = atan(p.y / ab.y, p.x / ab.x);
+	float g = abs(mod(th + 1.88 + 3.14159, 6.28318) - 3.14159);
+	float w = 0.10 * smoothstep(0.15, 1.4, g) * (0.40 + 0.60 * abs(sin(th)));
+	return length(vec2(d2, p.z)) - w;
+}
+
+float x_sdf(vec3 p) {
+	// se balancea para que se note que es 3D
+	p.xz = rot2(p.xz, 0.45 * sin(TIME * 0.7));
+	p.yz = rot2(p.yz, 0.15 * sin(TIME * 0.5));
+	return min(x_ring(p, 0.7854, 0.55), x_ring(p, -0.7854, -0.55));
+}
+
+vec4 x_logo3d(vec3 ro, vec3 rd, float tmax) {
+	float t = 0.0;
+	float hit = -1.0;
+	for (int i = 0; i < 56; i++) {
+		float d = x_sdf(ro + rd * t);
+		if (d < 0.002) { hit = t; break; }
+		t += d * 0.8;
+		if (t > tmax) { break; }
+	}
+	if (hit < 0.0) { return vec4(0.0); }
+	vec3 p = ro + rd * hit;
+	vec2 e = vec2(0.003, -0.003);
+	vec3 nn = normalize(e.xyy * x_sdf(p + e.xyy) + e.yyx * x_sdf(p + e.yyx) + e.yxy * x_sdf(p + e.yxy) + e.xxx * x_sdf(p + e.xxx));
+	// cromo de cómic: el reflejo se parte en bandas (cielo verde claro, horizonte blanco, suelo oscuro)
+	vec3 r = reflect(rd, nn);
+	float y = r.y * 0.8 + (fbm(r * 1.3 + p * 1.1 + vec3(TIME * 0.15)) - 0.5) * 1.3;
+	vec3 c = y > 0.50 ? vec3(0.60, 1.0, 0.48) : (y > 0.30 ? vec3(0.97, 1.0, 0.95) : (y > 0.04 ? vec3(0.08, 0.68, 0.14) : (y > -0.10 ? vec3(0.50, 0.96, 0.40) : mix(vec3(0.0, 0.16, 0.03), vec3(0.02, 0.40, 0.08), smoothstep(-1.0, -0.25, y)))));
+	float spec = pow(max(dot(r, normalize(vec3(-0.5, 0.6, 0.6))), 0.0), 40.0);
+	c = mix(c, vec3(1.0), step(0.5, spec));
+	float edge = 1.0 - abs(dot(nn, rd));
+	c = mix(c, vec3(0.0, 0.12, 0.02), smoothstep(0.58, 0.74, edge));   // contorno de cómic
+	return vec4(c, 1.0);
+}
+
+// Un tentáculo enrollado (espiral logarítmica): grueso en la base, afilado en la punta y con
+// ventosas por dentro. rgb + alfa.
+vec4 tentacle(vec2 p, float spin) {
+	float k = 0.20;
+	float r = max(length(p), 0.0001);
+	float a = atan(p.y, p.x) + spin;
+	float n = floor((log(r / 0.1) / k - a) / 6.2831 + 0.5);
+	float th = a + 6.2831 * n;
+	float rs = 0.1 * exp(k * th);
+	float w = min(0.40 * rs, 0.30);
+	float u = (r - rs) / w;   // -1 adentro de la curva, 1 afuera
+	float on = (1.0 - smoothstep(0.93, 1.0, abs(u))) * smoothstep(0.03, 0.055, rs);
+	if (on <= 0.0) { return vec4(0.0); }
+	float cyl = sqrt(max(1.0 - u * u, 0.0));
+	// lomo rojizo, panza rosa clarita (como el pulpo)
+	vec3 col = mix(vec3(1.0, 0.80, 0.76), vec3(0.84, 0.30, 0.36), smoothstep(-0.2, 0.6, u));
+	col *= 0.60 + 0.40 * cyl;
+	col *= 0.93 + 0.12 * vnoise(vec3(p * 40.0, 0.0));
+	col = mix(col, vec3(1.0, 0.94, 0.94), (1.0 - smoothstep(0.05, 0.12, abs(u - 0.38))) * 0.6);
+	// ventosas en fila por el lado de adentro (crecen con el tentáculo)
+	float dth = 0.42;
+	float cx = (fract(th / dth) - 0.5) * dth * 1.02;
+	float cy = (r - rs) / rs + 0.17;
+	float d = length(vec2(cx, cy));
+	float R = 0.12;
+	vec3 sk = mix(vec3(1.0, 0.90, 0.88), vec3(0.88, 0.50, 0.52), smoothstep(R * 0.4, R * 0.9, d));
+	sk = mix(sk, vec3(0.50, 0.12, 0.18), 1.0 - smoothstep(R * 0.22, R * 0.32, d));
+	sk = mix(sk, vec3(1.0), (1.0 - smoothstep(0.02, 0.035, length(vec2(cx, cy) - vec2(-0.04, 0.05)))) * 0.7);
+	col = mix(col, vec3(0.50, 0.12, 0.18), 1.0 - smoothstep(R, R + 0.03, d));
+	col = mix(col, sk, 1.0 - smoothstep(R - 0.02, R, d));
+	col = mix(col, vec3(0.30, 0.04, 0.09), smoothstep(0.80, 0.93, abs(u)));   // contorno
+	return vec4(col, on);
+}
+
+// Pared de atrás de Omakase: carne oscura y 4 tentáculos que se enroscan y se desenroscan
+vec3 tentacles(vec3 p) {
+	vec3 col = mix(vec3(0.20, 0.03, 0.06), vec3(0.42, 0.08, 0.14), fbm(p * 3.0));
+	for (int i = 0; i < 4; i++) {
+		vec3 ax = normalize(i == 0 ? vec3(1.0, 1.0, 1.0) : (i == 1 ? vec3(1.0, -1.0, -1.0) : (i == 2 ? vec3(-1.0, 1.0, -1.0) : vec3(-1.0, -1.0, 1.0))));
+		float f = dot(p, ax);
+		if (f < 0.0) { continue; }
+		vec2 q = decal(p, ax) * 1.1;
+		if (i == 1 || i == 3) { q.x = -q.x; }
+		float spin = 0.7 * sin(TIME * 0.5 + float(i) * 1.7) + float(i) * 1.7;
+		vec4 t = tentacle(q, spin);
+		col = mix(col, t.rgb, t.a * smoothstep(0.0, 0.3, f));
+	}
+	return col;
+}
+
+// Símbolo de Omakase  >|<
+float omk_sdf(vec2 p) {
+	float d = sd_seg(p, vec2(0.0, 0.64), vec2(0.0, -0.56)) - 0.095;
+	vec2 q = vec2(abs(p.x), p.y);
+	d = min(d, sd_seg(q, vec2(0.64, 0.34), vec2(0.20, -0.02)) - 0.085);
+	d = min(d, sd_seg(q, vec2(0.20, -0.02), vec2(0.62, -0.38)) - 0.085);
+	// chorreado (escurre despacito)
+	float t = TIME;
+	d = smin(d, sd_seg(p, vec2(0.02, -0.56), vec2(0.02, -0.70 - 0.04 * sin(t * 0.7))) - 0.035, 0.05);
+	d = min(d, length(p - vec2(0.02, -0.72 - 0.04 * sin(t * 0.7))) - 0.045);
+	d = smin(d, sd_seg(p, vec2(-0.52, -0.30), vec2(-0.52, -0.40 - 0.03 * sin(t * 0.9 + 1.0))) - 0.03, 0.05);
+	d = min(d, length(p - vec2(-0.52, -0.42 - 0.03 * sin(t * 0.9 + 1.0))) - 0.038);
+	d = smin(d, sd_seg(p, vec2(0.56, -0.34), vec2(0.56, -0.50 - 0.05 * sin(t * 0.5 + 2.0))) - 0.028, 0.05);
+	d = min(d, length(p - vec2(0.56, -0.52 - 0.05 * sin(t * 0.5 + 2.0))) - 0.036);
+	d = smin(d, sd_seg(p, vec2(-0.22, -0.04), vec2(-0.22, -0.12 - 0.02 * sin(t * 1.1))) - 0.025, 0.04);
+	return d;
+}
+
+vec4 omk_logo(vec2 p) {
+	float d = omk_sdf(p);
+	float a = 1.0 - smoothstep(-0.006, 0.006, d);
+	vec3 c = vec3(0.04, 0.03, 0.05);
+	// ventosas grabadas en lo negro, como en la portada
+	vec2 q = p * 8.5;
+	vec2 cell = floor(q);
+	vec2 f = fract(q) - 0.5;
+	float h = hash(cell + 2.0);
+	float rad = 0.26 + 0.10 * h;
+	float on = step(0.30, h) * (1.0 - smoothstep(-0.08, -0.03, d));
+	float dd = length(f);
+	float ringm = 1.0 - smoothstep(0.03, 0.06, abs(dd - rad));
+	float lit = smoothstep(-0.2, 0.6, dot(normalize(f + 0.0001), vec2(-0.7, 0.7)));
+	c = mix(c, vec3(0.34, 0.31, 0.38), ringm * on * (0.35 + 0.65 * lit));
+	c = mix(c, vec3(0.0), (1.0 - smoothstep(rad * 0.55, rad * 0.7, dd)) * on);
+	c = mix(c, vec3(0.22, 0.20, 0.25), (1.0 - smoothstep(0.04, 0.07, dd)) * on);
+	// bisel brilloso: orilla de arriba a la izquierda y un reflejo que pasa
+	float bev = step(0.0, omk_sdf(p + vec2(-0.025, 0.025))) * a;
+	c = mix(c, vec3(0.92, 0.90, 0.96), bev * 0.85);
+	float sweep = 1.0 - smoothstep(0.0, 0.05, abs(dot(p, vec2(0.7, 0.7)) - (fract(TIME * 0.18) * 3.0 - 1.5)));
+	c = mix(c, vec3(1.0), sweep * a * 0.35);
+	return vec4(c, a);
+}
+
 // Destello de 4 picos
 float glint(vec2 p, vec2 c, float s) {
 	vec2 d = abs(p - c);
@@ -116,6 +278,8 @@ void fragment() {
 	bool glass = false;
 	float rimlight = 0.0;
 	float sparkle = 0.0;     // destellos animados (premium)
+	vec4 logo = vec4(0.0);   // logo de las skins de artista (rgb, alfa)
+	float logo_shade = 0.4;  // cuánto le pega la sombra al logo
 
 	if (look == 0) {
 		// Lisa: degradado brilloso y luz de orilla del color secundario
@@ -372,6 +536,43 @@ void fragment() {
 		albedo = mix(albedo, pastel * 0.55, groove);
 		float stitch = (1.0 - smoothstep(0.06, 0.09, abs(fract(phi * 7.0) - 0.5))) * (1.0 - smoothstep(0.08, 0.12, abs(seam)));
 		albedo = mix(albedo, mix(sec, vec3(1.0), 0.3), stitch);
+	} else if (look == 20 || look == 21) {
+		// Skins de artista: vidrio con el fondo pegado a la pared de atrás (rueda con la canica)
+		// y el logo flotando en medio, siempre de frente a la cámara.
+		glass = true;
+		vec3 back = normalize(o - vo * chord);
+		// marco centro->cámara: el logo queda centrado aunque la canica esté en la orilla de la pantalla
+		vec3 cd = normalize(-NODE_POSITION_VIEW);
+		vec3 cr = normalize(cross(vec3(0.0, 1.0, 0.0), cd));
+		vec3 cu = cross(cd, cr);
+		vec2 lp = rot2(vec2(dot(n, cr), dot(n, cu)), 0.06 * sin(TIME * 0.9));
+		lp *= 1.0 + 0.30 * pow(1.0 - max(dot(n, cd), 0.0), 2.0);   // la lupa del vidrio
+		if (look == 20) {
+			// BABYXXITA MOR: vidrio negro con neblina y chispitas verdes, la X de cromo
+			float hz = fbm(back * 2.4 + vec3(0.0, TIME * 0.05, 0.0));
+			albedo = vec3(0.012, 0.03, 0.018) + vec3(0.04, 0.30, 0.07) * smoothstep(0.45, 0.85, hz) * 0.7;
+			for (int k = 0; k < 2; k++) {
+				vec3 pq = (o - vo * chord * (0.3 + 0.3 * float(k))) * 7.0 + float(k) * 3.1;
+				float h = hash3(floor(pq));
+				float tw = 0.5 + 0.5 * sin(TIME * 2.5 + h * 30.0);
+				albedo = mix(albedo, vec3(0.55, 1.0, 0.45), (1.0 - smoothstep(0.05, 0.11, length(fract(pq) - 0.5))) * step(0.85, h) * tw);
+			}
+			albedo += vec3(0.05, 0.40, 0.08) * exp(-dot(lp, lp) * 3.0) * 0.35;
+			// rayo de vista en el marco de la cámara, con un poco de refracción del vidrio
+			vec3 ro = vec3(dot(n, cr), dot(n, cu), dot(n, cd));
+			vec3 vv = normalize(VIEW);
+			vec3 rd = refract(-vec3(dot(vv, cr), dot(vv, cu), dot(vv, cd)), ro, 0.8);
+			logo = x_logo3d(ro, rd, 2.0 * max(dot(ro, -rd), 0.0));
+			logo_shade = 0.0;
+		} else if (look == 21) {
+			// Omakase: tentáculos rosas adentro y el símbolo negro chorreando
+			albedo = tentacles(back);
+			float shd = 1.0 - smoothstep(0.0, 0.06, omk_sdf((lp - vec2(0.05, -0.06)) / 0.74));
+			albedo *= 1.0 - 0.45 * shd;
+			logo = omk_logo(lp / 0.74);
+		}
+		sparkle = 0.35;
+		rimlight = 0.0;
 	}
 
 	vec3 col = (look == 1) ? albedo : shade(albedo, lam, FRAGCOORD.xy);
@@ -381,12 +582,23 @@ void fragment() {
 	if (look == 8 || look == 12) {
 		col = mix(col, albedo, 0.45);  // la nebulosa y el nácar no se apagan tanto
 	}
+	if (logo.a > 0.0) {
+		// el logo con la sombra a medias para que se lea siempre
+		vec3 lc = mix(logo.rgb, shade(logo.rgb, lam, FRAGCOORD.xy), logo_shade);
+		col = mix(col, lc, logo.a);
+		albedo = mix(albedo, logo.rgb, logo.a);
+	}
 	if (glass) {
 		// vidrio: la sombra pesa menos, orilla clarita y un segundo brillo
 		col = mix(col, albedo, 0.5);
 		col = mix(col, vec3(1.0), smoothstep(0.82, 0.96, length(sp)) * 0.35);
 		float h2 = length((sp - vec2(0.30, -0.38)) * vec2(1.0, 1.6));
 		col = mix(col, vec3(1.0), (1.0 - smoothstep(0.06, 0.08, h2)) * 0.7);
+	}
+	if (look == 20 || look == 21) {
+		// aro delgado del color del jugador (para distinguir equipos)
+		float fr = 1.0 - max(dot(n, normalize(-NODE_POSITION_VIEW)), 0.0);
+		col = mix(col, mix(base, vec3(1.0), 0.15), smoothstep(0.50, 0.62, fr) * 0.85);
 	}
 	if (rimlight > 0.0) {
 		float rl = smoothstep(0.6, 0.88, length(sp)) * smoothstep(0.15, -0.45, lam);
