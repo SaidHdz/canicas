@@ -114,7 +114,7 @@ const ENVASES := {
 }
 ## Festejo al meter canica (se elige en Perfil)
 const FESTEJOS := {"aleatorio": "AL AZAR", "kaboom": "EXPLOSIÓN", "faahhh": "FAAAHHH", "nuclear": "HONGO NUCLEAR",
-	"ovni": "OVNI GATO", "scuba": "GATITO SCUBA", "ninguno": "NINGUNO"}
+	"ovni": "OVNI GATO", "scuba": "GATITO SCUBA", "aplauso": "GATO APLAUSOS", "ninguno": "NINGUNO"}
 var festejo := "aleatorio"
 ## Festejos que tienes. No viene ninguno: se compran en la tienda (los sencillos son gratis) o salen en bolsas.
 var owned_festejos: Array = []
@@ -124,6 +124,7 @@ const SHOP_FESTEJOS := {
 	"nuclear": {"price": 900, "currency": "canicas"},
 	"ovni": {"price": 120, "currency": "monedas"},
 	"scuba": {"price": 700, "currency": "canicas"},
+	"aplauso": {"price": 600, "currency": "canicas"},
 }
 
 

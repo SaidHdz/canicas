@@ -794,6 +794,9 @@ msgstr ""
 msgid "GATITO SCUBA"
 msgstr ""
 
+msgid "GATO APLAUSOS"
+msgstr ""
+
 msgid "GIS"
 msgstr ""
 

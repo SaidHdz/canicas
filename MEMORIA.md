@@ -2,7 +2,7 @@
 
 Nombre oficial del juego: **Super Cursed Pool** (en tienda: "Super Cursed Pool: Billiards"). El repo, la carpeta, el servidor y el paquete Android (`com.canicas.juego`) siguen con "canicas"; la moneda común del juego sigue llamándose CANICAS.
 
-Estado al 10 de diciembre de 2026 (última versión publicada: **v0.9.16**, code 44, paquete `com.devdiavlo.supercursedpool`).
+Estado al 10 de diciembre de 2026 (última versión publicada: **v0.9.17**, code 45, paquete `com.devdiavlo.supercursedpool`).
 
 ## Qué es
 Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias", con estilo cel-shading (contornos de tinta, halftone).
@@ -395,6 +395,10 @@ Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias
 - Festejo GATITO SCUBA (`scuba`, 700 canicas): tira de 36 cuadros `assets/festejos/scuba_cat.png` (138x200 c/u, 8
   columnas, 15 fps) recortada del video de pantalla verde con borde de tinta; sale bailando parado en el hoyo 2.2 s.
   Clip de tienda `assets/festejo_clips/scuba.ogv`.
+- Festejo GATO APLAUSOS (`aplauso`, 600 canicas): `assets/festejos/aplauso_cat.png` (58 cuadros de 245x260, 8 columnas):
+  aplaude dos veces (0-1.55 s del video) y luego saluda con la pata a la cámara (5.1-6.4 s; se brinca donde se lame
+  la pata). Sonido `aplauso.wav` (los aplausos). Todo a x1.3 (26 fps), sale UNA vez, ~2.2 s. Cuadro con renglón de pies
+  fijo (CLAP_FEET) porque la pata del saludo baja más que los pies. Borde crema + tinta (gato negro en mesas oscuras).
 - Cono de la vergüenza (`Cono.gd`): el que pierde lo trae en su tiradora en la revancha (también en línea, cada
   teléfono lo decide con su `_finish`); si gana, sale volando ("¡ADIÓS CONO!"). Sigue a la canica sin rodar y va muy
   ladeado para que desde arriba se vea triángulo.

@@ -794,6 +794,9 @@ msgstr "KITTY"
 msgid "GATITO SCUBA"
 msgstr "SCUBA CAT"
 
+msgid "GATO APLAUSOS"
+msgstr "CLAPPING CAT"
+
 msgid "GIS"
 msgstr "SIDEWALK CHALK"
 

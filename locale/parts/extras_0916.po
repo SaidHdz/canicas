@@ -35,3 +35,6 @@ msgstr "TAP WHERE YOU WANT THE POCKET"
 
 msgid "TOMATAZO EN %d s"
 msgstr "TOMATO IN %d s"
+
+msgid "GATO APLAUSOS"
+msgstr "CLAPPING CAT"

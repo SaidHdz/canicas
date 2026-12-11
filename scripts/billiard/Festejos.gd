@@ -6,7 +6,7 @@ class_name Festejos
 ##   "faahhh" — letrero gigante "FAAAHHH" con su sonido (assets/festejos/faahhh.*)
 ##   "nuclear" — hongo nuclear visto desde arriba (como la cámara): destello, onda con polvo y sombrero que se enrolla
 
-const KINDS := ["kaboom", "faahhh", "nuclear", "ovni", "scuba"]
+const KINDS := ["kaboom", "faahhh", "nuclear", "ovni", "scuba", "aplauso"]
 ## Gatito scuba: tira de 36 cuadros (15 por segundo) recortada del video de pantalla verde, con borde de tinta
 const SCUBA_TEX := preload("res://assets/festejos/scuba_cat.png")
 const SCUBA_CELL := Vector2(138, 200)
@@ -14,6 +14,16 @@ const SCUBA_N := 36
 const SCUBA_COLS := 8
 const SCUBA_FPS := 15.0
 const SCUBA_SECS := 2.2
+## Gato aplaudiendo: aplaude dos veces (31 cuadros) y luego saluda con la pata a la cámara (27 cuadros); se brinca
+## la parte donde se lame la pata. Sonido de los aplausos. Todo a x1.3 (26 fps), una sola vez, ~2.2 s.
+const CLAP_TEX := preload("res://assets/festejos/aplauso_cat.png")
+const CLAP_SFX := preload("res://assets/festejos/aplauso.wav")
+const CLAP_CELL := Vector2(245, 260)
+const CLAP_N := 58
+const CLAP_COLS := 8
+const CLAP_FPS := 26.0
+const CLAP_FEET := 215.0 / 260.0   # renglón de los pies dentro del cuadro (la pata del saludo baja más)
+const CLAP_BODY := 206.0 / 260.0   # alto del gato parado (cabeza a pies) dentro del cuadro
 const UFO_MODEL := "res://assets/models/ovni_gato.glb"
 const UFO_BOX := Vector2(300, 560)   # recuadro del ovni 3D (alto: el rayo baja hasta la canica dentro de la misma vista)
 const UFO_REF_H := 240.0             # alto con el que se ajustó el tamaño del gato (la cámara abre más para no cambiarlo)
@@ -154,6 +164,15 @@ func _start() -> void:
 			tw.tween_interval(SCUBA_SECS)
 			tw.tween_property(self, "_pop", 0.0, 0.16).set_ease(Tween.EASE_IN)
 			tw.tween_callback(queue_free)
+		"aplauso":
+			# sale de golpe, aplaude, saluda con la pata (una sola vez) y se va
+			_t = 0.0
+			_sfx(CLAP_SFX, 1.0, 0.0)
+			var tw := create_tween().set_ignore_time_scale(true)
+			tw.tween_property(self, "_pop", 1.0, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_interval(CLAP_N / CLAP_FPS - 0.24)
+			tw.tween_property(self, "_pop", 0.0, 0.12).set_ease(Tween.EASE_IN)
+			tw.tween_callback(queue_free)
 		"faahhh":
 			var snd := _find("faahhh", ["ogg", "wav", "mp3"])
 			var p := AudioStreamPlayer.new()
@@ -175,7 +194,7 @@ func _start() -> void:
 
 
 func _process(delta: float) -> void:
-	if kind == "scuba":
+	if kind == "scuba" or kind == "aplauso":
 		_t += delta
 	if kind == "ovni":
 		_t += delta
@@ -267,6 +286,8 @@ func _draw() -> void:
 			_draw_nuclear()
 		"scuba":
 			_draw_scuba()
+		"aplauso":
+			_draw_aplauso()
 
 
 func _draw_scuba() -> void:
@@ -280,6 +301,19 @@ func _draw_scuba() -> void:
 	# sombrita en el piso
 	_ellipse(feet + Vector2(0, -h * 0.03), Vector2(w * 0.34, h * 0.06), Color(INK, 0.35 * _pop))
 	draw_texture_rect_region(SCUBA_TEX, Rect2(feet - Vector2(w * 0.5, h * 0.97), Vector2(w, h)), src)
+
+
+func _draw_aplauso() -> void:
+	if _pop <= 0.01:
+		return
+	var fr := mini(int(_t * CLAP_FPS), CLAP_N - 1)
+	var src := Rect2(Vector2(fr % CLAP_COLS, fr / CLAP_COLS) * CLAP_CELL, CLAP_CELL)
+	var body := clampf(hole_px * 2.6, 135.0, 190.0) * _pop
+	var h := body / CLAP_BODY
+	var w := h * CLAP_CELL.x / CLAP_CELL.y
+	var feet := _a + Vector2(0, -hole_px * 0.1)
+	_ellipse(feet + Vector2(0, -body * 0.03), Vector2(body * 0.26, body * 0.06), Color(INK, 0.35 * _pop))
+	draw_texture_rect_region(CLAP_TEX, Rect2(feet - Vector2(w * 0.5, h * CLAP_FEET), Vector2(w, h)), src)
 
 
 func _draw_nuclear() -> void:
