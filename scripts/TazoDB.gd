@@ -103,7 +103,7 @@ const TAZOS := {
 	"hoyo_portatil": {
 		"name": "HOYO PORTÁTIL", "role": Role.TACTICO, "cost": 45,
 		"color": Color(0.40, 0.85, 0.55),
-		"desc": "Suelta un hoyo extra en medio de la mesa durante tu tiro",
+		"desc": "Toca la mesa y pon un hoyo extra donde quieras (dura tu tiro)",
 	},
 	"humo": {
 		"name": "BOMBA DE HUMO", "role": Role.DEFENSIVO, "cost": 40,

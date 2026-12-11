@@ -45,9 +45,13 @@ void fragment() {
 	float rise = 0.34 * ease_out3(t * 1.4);
 	vec2 c = vec2(0.0, -rise);
 	float cool = smoothstep(0.15, 0.85, t);
-	float stem_w = mix(0.05, 0.1, ease_out3(t * 2.0)) * (0.85 + 0.3 * vnoise(vec2(q.y * 8.0 - t * 6.0, 0.0), seed));
+	// el tronco se adelgaza y se deshace ANTES que el sombrero: si no, al comerse la nube quedaba
+	// un rectángulo gris suelto
+	float stem_fade = 1.0 - smoothstep(0.42, 0.6, t);
+	float stem_w = mix(0.05, 0.1, ease_out3(t * 2.0)) * (0.85 + 0.3 * vnoise(vec2(q.y * 8.0 - t * 6.0, 0.0), seed)) * stem_fade;
 	float stem_d = abs(q.x) - stem_w;
-	bool in_stem = q.y < 0.04 && q.y > c.y && rise > 0.02;
+	bool stem_eaten = vfbm(q * 6.0 + seed * 1.7, seed + 5.0) < (1.0 - stem_fade) * 1.2;
+	bool in_stem = q.y < 0.04 && q.y > c.y && rise > 0.02 && stem_w > 0.008 && !stem_eaten;
 	if (in_stem && stem_d < px) {
 		if (stem_d < 0.0) {
 			float heat = (1.0 - abs(q.x) / max(stem_w, 0.001)) * 0.9 + 0.2 - cool * 0.75;

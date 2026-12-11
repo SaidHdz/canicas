@@ -165,7 +165,7 @@ func _on_menu_pressed() -> void:
 	if juice:
 		juice.reset_state()
 	if ResourceLoader.exists(MENU_SCENE_PATH):
-		get_tree().change_scene_to_file(MENU_SCENE_PATH)
+		Transition.go_to(MENU_SCENE_PATH)
 
 
 func start_round(skip_opening: bool = false, randomize_map: bool = false) -> void:

@@ -1,0 +1,63 @@
+msgid "CONSEJO DE PRO"
+msgstr "PRO TIP"
+
+msgid "Mete las canicas en los hoyos. De nada."
+msgstr "Put the marbles in the pockets. You're welcome."
+
+msgid "Si no le pegas a nada, no pasa nada."
+msgstr "If you hit nothing, nothing happens. Science."
+
+msgid "Las canicas son redondas. Úsalo a tu favor."
+msgstr "Marbles are round. Use that."
+
+msgid "Tirar más fuerte hace que la canica vaya más fuerte."
+msgstr "Hitting harder makes it go harder. Trust."
+
+msgid "Meter tu tiradora es malo. Muy malo."
+msgstr "Pocketing your shooter is bad. Like, really bad."
+
+msgid "El bot no tiene sentimientos. Todavía."
+msgstr "The bot has no feelings. Yet."
+
+msgid "Si pierdes, intenta ganar."
+msgstr "If you lose, try winning instead."
+
+msgid "Los hoyos no muerden. Casi nunca."
+msgstr "Pockets don't bite. Usually."
+
+msgid "Apuntar ayuda bastante."
+msgstr "Aiming helps. A lot. No cap."
+
+msgid "La mesa no se mueve. Bueno, a veces sí."
+msgstr "The table doesn't move. Okay, sometimes it does."
+
+msgid "Tu rival también quiere ganar. Qué raro."
+msgstr "Your rival also wants to win. Weird, right?"
+
+msgid "Los Tazos sirven más si los usas."
+msgstr "Caps work better when you actually use them."
+
+msgid "Respirar entre tiros es opcional, pero se recomienda."
+msgstr "Breathing between shots is optional, but recommended."
+
+msgid "Ninguna canica salió lastimada en este juego. Bueno, algunas."
+msgstr "No marbles were harmed in this game. Well, some."
+
+msgid "Si la canica entra, cuenta."
+msgstr "If it goes in, it counts."
+
+msgid "Las canicas de tu color son tuyas. Quién lo diría."
+msgstr "Your color marbles are yours. Plot twist."
+
+msgid "Practica. O no. Tú sabrás."
+msgstr "Practice. Or don't. Your call."
+
+msgid "Echarle la culpa al lag también es una estrategia."
+msgstr "Blaming lag is also a strategy."
+
+msgid "El 100% de los tiros que no haces no entran."
+msgstr "You miss 100% of the shots you don't take."
+
+msgid "Cuando dudes, tira."
+msgstr "When in doubt, shoot."
+

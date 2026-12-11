@@ -104,8 +104,8 @@ msgstr "One die picks the direction, the other how many seconds your marbles mov
 msgid "HOYO PORTÁTIL"
 msgstr "TO-GO POCKET"
 
-msgid "Suelta un hoyo extra en medio de la mesa durante tu tiro"
-msgstr "Drops an extra pocket mid-table during your shot"
+msgid "Toca la mesa y pon un hoyo extra donde quieras (dura tu tiro)"
+msgstr "Tap the table and drop an extra pocket wherever you want (lasts your shot)"
 
 msgid "BOMBA DE HUMO"
 msgstr "SMOKE BOMB"
@@ -592,8 +592,8 @@ msgstr "Take 5 L's"
 msgid "Llega al nivel 10 de Carrera"
 msgstr "Reach level 10 in Career"
 
-msgid "Haz 300 puntos en Contrarreloj"
-msgstr "Score 300 points in Rush"
+msgid "Sale en las bolsas de botana"
+msgstr "Drops from snack bags. Pure luck, bro"
 
 
 # GameConfig: frases (emotes)
@@ -705,6 +705,12 @@ msgstr "THE DONUT"
 
 msgid "Isla gigante en medio: hay que rodearla con rebotes."
 msgstr "Giant island in the middle: bank your shots around it."
+
+msgid "NAVIDAD"
+msgstr "CHRISTMAS"
+
+msgid "Un pino en medio y regalos que estorban: todo rebota. Ojo con dónde dejas tu tiradora."
+msgstr "A tree in the middle and presents in the way: everything bounces. Watch where you leave your shooter."
 
 msgid "EL RELOJ"
 msgstr "THE CLOCK"

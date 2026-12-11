@@ -1,0 +1,25 @@
+# Tutorial de la primera partida (scripts/billiard/Tutorial.gd y BilliardMatch.gd)
+
+msgid "SALTAR"
+msgstr "SKIP"
+
+msgid "CÓMO TIRAR"
+msgstr "HOW TO SHOOT"
+
+msgid "Arrastra hacia atrás para apuntar y suelta para tirar. ¡Pégale a TU canica!"
+msgstr "Drag back to aim and let go to shoot. Hit YOUR marble!"
+
+msgid "LA BOTELLA"
+msgstr "THE BOTTLE"
+
+msgid "Cada canica TUYA que metes llena tu botella. Si se cae tu tiradora es FALTA."
+msgstr "Every marble of YOURS you sink fills your bottle. If your shooter falls in, it's a FOUL."
+
+msgid "LOS TAZOS"
+msgstr "THE CAPS"
+
+msgid "¡Te llenamos la ADRENALINA! Toca un Tazo para usar su poder."
+msgstr "We filled up your ADRENALINE! Tap a Cap to use its power."
+
+msgid "Cuando llenas tu botella sale la DORADA: métela para ganar. Si la metes antes, ¡pierdes!"
+msgstr "Fill your bottle and the GOLDEN marble shows up: sink it to win. Sink it too early and you lose!"

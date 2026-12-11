@@ -50,6 +50,9 @@ msgstr "%s  LV.%d"
 msgid "%s AÚN TE ESPERA"
 msgstr "%s IS STILL WAITING"
 
+msgid "%s ESCOGE DÓNDE VA EL HOYO"
+msgstr "%s IS PICKING WHERE THE POCKET GOES"
+
 msgid "%s NV%d: %s"
 msgstr "%s LV%d: %s"
 
@@ -61,6 +64,9 @@ msgstr "%s LEFT THE MATCH"
 
 msgid "%s SE FUE"
 msgstr "%s LEFT"
+
+msgid "%s TRAE EL CONO"
+msgstr "%s WEARS THE CONE"
 
 msgid "%s · %d PTS"
 msgstr "%s · %d PTS"
@@ -209,8 +215,14 @@ msgstr "When you shoot, it drags whatever rolls over it in a circle. If a marble
 msgid "Algo falló. Vuelve a intentar."
 msgstr "Something broke. Try again."
 
+msgid "Apuntar ayuda bastante."
+msgstr "Aiming helps. A lot. No cap."
+
 msgid "Aro verde neón y humo oscuro"
 msgstr "Neon green ring and dark smoke"
+
+msgid "Arrastra hacia atrás para apuntar y suelta para tirar. ¡Pégale a TU canica!"
+msgstr "Drag back to aim and let go to shoot. Hit YOUR marble!"
 
 msgid "Atraviesas las canicas rivales este tiro"
 msgstr "You phase right through rival marbles this shot"
@@ -383,6 +395,9 @@ msgstr "BUY  %d"
 msgid "CONECTANDO CON %s..."
 msgstr "CONNECTING TO %s..."
 
+msgid "CONSEJO DE PRO"
+msgstr "PRO TIP"
+
 msgid "CONSÍGUELO EN LA TIENDA"
 msgstr "GET IT IN THE SHOP"
 
@@ -412,6 +427,9 @@ msgstr "CHECKERED"
 
 msgid "CUÉNTANOS TU IDEA"
 msgstr "TELL US YOUR IDEA"
+
+msgid "Cada canica TUYA que metes llena tu botella. Si se cae tu tiradora es FALTA."
+msgstr "Every marble of YOURS you sink fills your bottle. If your shooter falls in, it's a FOUL."
 
 msgid "Cada semana publicamos aquí las mejores ideas que nos mandan.\n¡Manda la tuya en TU IDEA!"
 msgstr "Every week we post the best ideas you send us right here.\nSend yours in YOUR IDEA!"
@@ -449,6 +467,12 @@ msgstr "Chrome with reflections and glints"
 msgid "Cuadros de dos colores"
 msgstr "Two-color checkerboard"
 
+msgid "Cuando dudes, tira."
+msgstr "When in doubt, shoot."
+
+msgid "Cuando llenas tu botella sale la DORADA: métela para ganar. Si la metes antes, ¡pierdes!"
+msgstr "Fill your bottle and the GOLDEN marble shows up: sink it to win. Sink it too early and you lose!"
+
 msgid "CÓDIGO"
 msgstr "CODE"
 
@@ -458,11 +482,17 @@ msgstr "CODE COPIED"
 msgid "CÓDIGO DE TU SALA"
 msgstr "YOUR ROOM CODE"
 
+msgid "CÓMO TIRAR"
+msgstr "HOW TO SHOOT"
+
 msgid "Círculo blanco con estrella"
 msgstr "White circle with a star"
 
 msgid "DADOS"
 msgstr "PURE RNG"
+
+msgid "DESASTRE TOTAL"
+msgstr "TOTAL DISASTER"
 
 msgid "DESLIZA PARA GIRARLO · DOBLE TOQUE LO ENDEREZA"
 msgstr "SWIPE TO SPIN · DOUBLE TAP TO RESET"
@@ -635,8 +665,17 @@ msgstr "KABOOM"
 msgid "EXTRAS POR SER %s: %d"
 msgstr "%s BONUS STATS: %d"
 
+msgid "Echarle la culpa al lag también es una estrategia."
+msgstr "Blaming lag is also a strategy."
+
 msgid "Ej: que salga un pollo gritando cuando metes 3 seguidas"
 msgstr "Ex: a screaming chicken pops up when you sink 3 in a row"
+
+msgid "El 100% de los tiros que no haces no entran."
+msgstr "You miss 100% of the shots you don't take."
+
+msgid "El bot no tiene sentimientos. Todavía."
+msgstr "The bot has no feelings. Yet."
 
 msgid "El hoyo que más le sirve al rival se encoge en su próximo turno"
 msgstr "The rival's best pocket shrinks on their next turn"
@@ -710,6 +749,9 @@ msgstr "GAME OVER"
 msgid "FIN DE LA RONDA"
 msgstr "ROUND OVER"
 
+msgid "FOTO DE PERFIL NUEVA"
+msgstr "NEW PFP UNLOCKED"
+
 msgid "FRANCOTIRADOR"
 msgstr "AIMBOT"
 
@@ -748,6 +790,9 @@ msgstr "WATER COOLER"
 
 msgid "GATITO"
 msgstr "KITTY"
+
+msgid "GATITO SCUBA"
+msgstr "SCUBA CAT"
 
 msgid "GIS"
 msgstr "SIDEWALK CHALK"
@@ -806,9 +851,6 @@ msgstr "Until your turn, if the rival sinks your marbles, they come back"
 msgid "Hay poca gente buscando ahorita. Puedes seguir esperando o jugar contra la IA."
 msgstr "Not many people searching right now. Keep waiting or play the bot."
 
-msgid "Haz 300 puntos en Contrarreloj"
-msgstr "Score 300 points in Rush"
-
 msgid "IA %d"
 msgstr "BOT %d"
 
@@ -863,6 +905,9 @@ msgstr "Play 10 matches"
 msgid "LA BANQUETA"
 msgstr "THE SIDEWALK"
 
+msgid "LA BOTELLA"
+msgstr "THE BOTTLE"
+
 msgid "LA CANCHA"
 msgstr "THE COURT"
 
@@ -908,6 +953,9 @@ msgstr "READY"
 msgid "LLENO"
 msgstr "FULL"
 
+msgid "LOS TAZOS"
+msgstr "THE CAPS"
+
 msgid "LUMBRE"
 msgstr "LIT"
 
@@ -919,6 +967,9 @@ msgstr "The green chrome X floating in black glass"
 
 msgid "La manecilla barre la mesa mientras ruedan las canicas y brinca una hora cada turno."
 msgstr "The clock hand sweeps the table while marbles roll, and jumps an hour every turn."
+
+msgid "La mesa no se mueve. Bueno, a veces sí."
+msgstr "The table doesn't move. Okay, sometimes it does."
 
 msgid "La mesa se inclina hacia un lado durante tu tiro y todo rueda para allá"
 msgstr "The table tilts to one side during your shot and everything rolls that way"
@@ -941,8 +992,14 @@ msgstr "Launches a ghost clone at a wide angle"
 msgid "Las bandas y bumpers rebotan con mucha más fuerza este tiro"
 msgstr "Rails and bumpers bounce way harder this shot"
 
+msgid "Las canicas de tu color son tuyas. Quién lo diría."
+msgstr "Your color marbles are yours. Plot twist."
+
 msgid "Las canicas patinan: casi no frenan encima."
 msgstr "Marbles skate on it and barely slow down."
+
+msgid "Las canicas son redondas. Úsalo a tu favor."
+msgstr "Marbles are round. Use that."
 
 msgid "Las tiradoras cambian de lugar"
 msgstr "The shooters switch places"
@@ -953,11 +1010,17 @@ msgstr "Twisted color ribbons in the glass. It has layers"
 msgid "Llega al nivel 10 de Carrera"
 msgstr "Reach level 10 in Career"
 
+msgid "Los Tazos sirven más si los usas."
+msgstr "Caps work better when you actually use them."
+
 msgid "Los hoyos cambian de lugar cada turno durante 4 turnos"
 msgstr "Pockets move to a new spot every turn for 4 turns"
 
 msgid "Los hoyos jalan tus canicas este tiro"
 msgstr "Pockets pull your marbles in this shot"
+
+msgid "Los hoyos no muerden. Casi nunca."
+msgstr "Pockets don't bite. Usually."
 
 msgid "Lunares grandes y chiquitos"
 msgstr "Big dots and tiny dots"
@@ -1043,6 +1106,12 @@ msgstr "FLY"
 msgid "Mate con chispitas de colores"
 msgstr "Matte with rainbow sprinkles"
 
+msgid "Mete las canicas en los hoyos. De nada."
+msgstr "Put the marbles in the pockets. You're welcome."
+
+msgid "Meter tu tiradora es malo. Muy malo."
+msgstr "Pocketing your shooter is bad. Like, really bad."
+
 msgid "Mi abuelita tira mejor"
 msgstr "My grandma shoots better"
 
@@ -1066,6 +1135,9 @@ msgstr "Sink it once you're out of marbles to win. Sink it too early and you los
 
 msgid "NADIE ROMPE, LO HAGO YO"
 msgstr "NOBODY BREAKS, I GOT THIS"
+
+msgid "NAVIDAD"
+msgstr "CHRISTMAS"
 
 msgid "NINGUNO"
 msgstr "NONE"
@@ -1132,6 +1204,9 @@ msgstr "LV%d · %d/%d"
 
 msgid "Nebulosa que se mueve y estrellas que titilan"
 msgstr "Drifting nebula and twinkling stars"
+
+msgid "Ninguna canica salió lastimada en este juego. Bueno, algunas."
+msgstr "No marbles were harmed in this game. Well, some."
 
 msgid "Niveles sin fin: limpia la mesa con pocos tiros y gana estrellas"
 msgstr "Endless levels: clear the table in few shots and earn stars"
@@ -1301,6 +1376,9 @@ msgstr "Add your name or nickname"
 msgid "Por internet desde donde sea, o en la misma Wi-Fi sin internet"
 msgstr "Online from anywhere, or on the same Wi-Fi with no internet"
 
+msgid "Practica. O no. Tú sabrás."
+msgstr "Practice. Or don't. Your call."
+
 msgid "Puedes mandar otra idea %s (el lunes)."
 msgstr "You can send another idea %s (on Monday)."
 
@@ -1400,6 +1478,9 @@ msgstr "Marbles bounce off them way harder, pinball-style."
 msgid "Resbaloso: la canica sigue de largo y no se para."
 msgstr "Slippery: the marble just keeps going and won't stop."
 
+msgid "Respirar entre tiros es opcional, pero se recomienda."
+msgstr "Breathing between shots is optional, but recommended."
+
 msgid "RÉCORD: %d"
 msgstr "BEST: %d"
 
@@ -1420,6 +1501,9 @@ msgstr "LEAVE ROOM"
 
 msgid "SALISTE DE LA PARTIDA"
 msgstr "YOU LEFT THE MATCH"
+
+msgid "SALTAR"
+msgstr "SKIP"
 
 msgid "SE ABREN AL COMPRARLAS"
 msgstr "THEY OPEN RIGHT WHEN YOU BUY"
@@ -1493,6 +1577,9 @@ msgstr "Shakes the table and scrambles every marble"
 msgid "Sale echando lumbre con chispitas"
 msgstr "Blasts off spitting fire and sparks"
 
+msgid "Sale en las bolsas de botana"
+msgstr "Drops from snack bags. Pure luck, bro"
+
 msgid "Sale forrada de magma y va goteando"
 msgstr "Launches coated in magma, dripping all the way"
 
@@ -1508,6 +1595,15 @@ msgstr "It stays on the table as a bumper all match"
 msgid "Se vuelve una luz con su raya dorada"
 msgstr "Turns into a light with a golden streak"
 
+msgid "Si la canica entra, cuenta."
+msgstr "If it goes in, it counts."
+
+msgid "Si no le pegas a nada, no pasa nada."
+msgstr "If you hit nothing, nothing happens. Science."
+
+msgid "Si pierdes, intenta ganar."
+msgstr "If you lose, try winning instead."
+
 msgid "Si tu tiradora toca una canica rival, el rival pierde su turno. 2 veces por partida"
 msgstr "If your shooter touches a rival marble, the rival loses their turn. 2 uses per match"
 
@@ -1519,9 +1615,6 @@ msgstr "Just you searching right now"
 
 msgid "Sopla hacia un lado durante 3 tiros de cada uno"
 msgstr "It blows to one side for 3 shots each"
-
-msgid "Suelta un hoyo extra en medio de la mesa durante tu tiro"
-msgstr "Drops an extra pocket mid-table during your shot"
 
 msgid "TABLERO"
 msgstr "BOARD"
@@ -1574,8 +1667,14 @@ msgstr "THINKING TIGER"
 msgid "TIROS %d"
 msgstr "SHOTS %d"
 
+msgid "TOCA DONDE QUIERES EL HOYO"
+msgstr "TAP WHERE YOU WANT THE POCKET"
+
 msgid "TOCA EL TAZO DE TU MAZO QUE QUIERES CAMBIAR POR %s"
 msgstr "TAP THE CAP IN YOUR DECK TO SWAP FOR %s"
+
+msgid "TOCA PARA SALIR"
+msgstr "TAP TO EXIT"
 
 msgid "TOCA PARA SEGUIR"
 msgstr "TAP TO CONTINUE"
@@ -1591,6 +1690,12 @@ msgstr "TAP ONE OF YOUR MARBLES"
 
 msgid "TODOS"
 msgstr "ALL"
+
+msgid "TOMATAZO (%d)"
+msgstr "TOMATO (%d)"
+
+msgid "TOMATAZO EN %d s"
+msgstr "TOMATO IN %d s"
 
 msgid "TORMENTA DE CORCHOLATAS"
 msgstr "SODA CAP STORM"
@@ -1682,6 +1787,12 @@ msgstr "Tentacles inside and the symbol dripping"
 msgid "Tiene otra versión del juego"
 msgstr "Different game version"
 
+msgid "Tirar más fuerte hace que la canica vaya más fuerte."
+msgstr "Hitting harder makes it go harder. Trust."
+
+msgid "Toca la mesa y pon un hoyo extra donde quieras (dura tu tiro)"
+msgstr "Tap the table and drop an extra pocket wherever you want (lasts your shot)"
+
 msgid "Toca la pantalla mientras ruedas para frenar en seco"
 msgstr "Tap the screen while rolling to stop dead"
 
@@ -1711,6 +1822,9 @@ msgstr "Your game is on a different version. Update it to play online."
 
 msgid "Tu primer turno tiras 2 veces y +50 de adrenalina"
 msgstr "Shoot twice on your first turn, plus +50 hype"
+
+msgid "Tu rival también quiere ganar. Qué raro."
+msgstr "Your rival also wants to win. Weird, right?"
 
 msgid "Tu tiradora crece 40% en tamaño y peso este tiro"
 msgstr "Your shooter gets 40% bigger and heavier this shot"
@@ -1744,6 +1858,9 @@ msgstr "One die picks the direction, the other how many seconds your marbles mov
 
 msgid "Un ovni se lleva 2 de tus canicas y las deja junto a los hoyos"
 msgstr "A UFO picks up 2 of your marbles and drops them next to pockets"
+
+msgid "Un pino en medio y regalos que estorban: todo rebota. Ojo con dónde dejas tu tiradora."
+msgstr "A tree in the middle and presents in the way: everything bounces. Watch where you leave your shooter."
 
 msgid "Un planeta que te sigue con la mirada"
 msgstr "A planet that won't stop staring at you"
@@ -1907,6 +2024,9 @@ msgstr "OPEN!"
 msgid "¡ACEPTAR REVANCHA!"
 msgstr "ACCEPT REMATCH!"
 
+msgid "¡ADIÓS CONO!"
+msgstr "BYE BYE, CONE!"
+
 msgid "¡AL HOYO!"
 msgstr "IN THE HOLE!"
 
@@ -1969,6 +2089,9 @@ msgstr "COMBO x%d!"
 
 msgid "¡COMBO x%d! OTRA VEZ"
 msgstr "COMBO x%d! GO AGAIN"
+
+msgid "¡CONO DE LA VERGÜENZA!"
+msgstr "CONE OF SHAME!"
 
 msgid "¡CORCHOLATA!"
 msgstr "SODA CAP!"
@@ -2186,6 +2309,9 @@ msgstr "PLOP!"
 msgid "¡PUM!"
 msgstr "POW!"
 
+msgid "¡PURA SUERTE!"
+msgstr "PURE LUCK!"
+
 msgid "¡PÚAS! LAS CANICAS REGRESAN"
 msgstr "SPIKES! THE MARBLES COME BACK"
 
@@ -2279,6 +2405,9 @@ msgstr "SHOOTER POCKETED! BACK TO ITS SPOT"
 msgid "¡TIRADORA!"
 msgstr "SCRATCH!"
 
+msgid "¡TIRAZO ÉPICO!"
+msgstr "EPIC SHOT!"
+
 msgid "¡TOC!"
 msgstr "TOK!"
 
@@ -2299,6 +2428,9 @@ msgstr "TURBO SHIELD!"
 
 msgid "¡TURNO DOBLE! TIRA OTRA VEZ"
 msgstr "DOUBLE TURN! SHOOT AGAIN"
+
+msgid "¡Te llenamos la ADRENALINA! Toca un Tazo para usar su poder."
+msgstr "We filled up your ADRENALINE! Tap a Cap to use its power."
 
 msgid "¡TÓMALAS!"
 msgstr "CLAIM 'EM!"

@@ -139,7 +139,7 @@ func _process(delta: float) -> void:
 func _play(n: int, b: Button) -> void:
 	UiKit.press_pop(b)
 	GameConfig.casual_level = n
-	get_tree().change_scene_to_file("res://scenes/Casual.tscn")
+	Transition.go_to("res://scenes/Casual.tscn")
 
 
 class PathCanvas extends Control:

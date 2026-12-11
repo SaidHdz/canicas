@@ -12,6 +12,7 @@ var _bag_icon: TextureRect
 var _stage: Control
 var _hint: Label
 var _busy: bool = false
+var _last_tap_ms: int = -1000
 var _thumb: Thumb3D
 var _scratch: float = 0.0       # 0..1 progreso de "rasca para abrir"
 var _bar: ScratchBar
@@ -260,6 +261,11 @@ func _gui_input(event: InputEvent) -> void:
 		or (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed)
 	if tapped and not _busy:
 		accept_event()
+		# un toque llega dos veces (toque + clic emulado): sin esto se brincaba una carta de cada dos
+		var now := Time.get_ticks_msec()
+		if now - _last_tap_ms < 150:
+			return
+		_last_tap_ms = now
 		_advance()
 
 
@@ -370,6 +376,11 @@ func _summary_card() -> Control:
 		var fel := UiKit.label(String(GameConfig.FESTEJOS.get(String(_result["festejo"]), "")), 32, Color.WHITE, 8)
 		fel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(fel)
+	if _result.has("foto"):
+		v.add_child(UiKit.label("FOTO DE PERFIL NUEVA", 26, UiKit.YELLOW, 7))
+		var fol := UiKit.label(String(GameConfig.AVATAR_NAMES.get(String(_result["foto"]), "")), 32, Color.WHITE, 8)
+		fol.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(fol)
 	if _result.has("emote"):
 		v.add_child(UiKit.label("FRASE NUEVA", 26, UiKit.YELLOW, 7))
 		var eb := EmoteBubble.make(GameConfig.emote_text(String(_result["emote"])), 26)

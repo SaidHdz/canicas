@@ -115,12 +115,12 @@ func _on_enter() -> void:
 	_busy = true
 	_btns.visible = false
 	if Lan.come_back():
-		get_tree().change_scene_to_file(NET_SCENE)   # la conexión seguía viva
+		Transition.go_to(NET_SCENE)   # la conexión seguía viva
 
 
 func _on_link(up: bool) -> void:
 	if up and _busy and Lan.resume:
-		get_tree().change_scene_to_file(NET_SCENE)
+		Transition.go_to(NET_SCENE)
 
 
 func _on_failed(_reason: String) -> void:

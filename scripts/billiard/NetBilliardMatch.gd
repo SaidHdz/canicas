@@ -52,6 +52,8 @@ var _jit := 25.0               # invitado: cuánto llegan tarde las fotos (ms, s
 const DELAY_MIN := 38.0        # una foto cada 17 ms (rodando) + margen
 const DELAY_MAX := 220.0
 var _snap_frame := 0
+var _tick_us := 0                # invitado: hora real del cuadro anterior
+var _last_snap_ms := 0.0         # host: cuándo salió la última foto
 var _hits: Array = []          # host: choques desde la última foto
 var _applying := false         # invitado: aplicando algo que mandó el host
 var _own_shot := false         # invitado: el tiro en curso es suyo (ignora el eco del host)
@@ -234,6 +236,9 @@ func _build_from_setup(st: Dictionary) -> void:
 	_volado_seed = int(st.get("vsd", 0))
 	current = 1 - int(st.get("cur", 0))
 	_apply_avatars()
+	_apply_cone()
+	_k4_reset()
+	_tomatoes_left = TOMATOES_PER_MATCH
 	_update_hud()
 	_build_trays()
 	if bool(st.get("re", false)):
@@ -361,7 +366,17 @@ func _on_menu_pressed() -> void:
 
 func _physics_process(delta: float) -> void:
 	if not _host:
-		return   # el invitado no simula: solo dibuja lo que manda el host
+		# el invitado no simula: solo dibuja lo que manda el host. Pero sí graba lo que ve para
+		# su CAUGHT IN 4K (el host le avisa cuál tiro valió la pena)
+		if state == State.MOVING:
+			if not _k4_guest_on:
+				_k4_guest_on = true
+				_k4_begin()
+			_k4_record()
+		elif _k4_guest_on:
+			_k4_guest_on = false
+			_k4_rec = false
+		return
 	super._physics_process(delta)
 	_snap_frame += 1
 	if state == State.MOVING:
@@ -390,6 +405,10 @@ func _process(delta: float) -> void:
 	if not _emote_placed and _emote_btn:
 		_emote_placed = true
 		_place_emote_btn.call_deferred()   # la tarjeta de perfil ya existe
+	# host en hit-stop o cámara lenta: casi no hay cuadros de física, pero el invitado necesita fotos
+	# seguido (aunque digan lo mismo) o cree que se quedó sin datos y se pone en cámara lenta
+	if _host and state == State.MOVING and _now() - _last_snap_ms > 24.0:
+		_send_snap()
 	_tick_windup()
 	_tick_remote_aim(delta)
 	if not _host:
@@ -405,6 +424,7 @@ func _send_snap() -> void:
 			continue
 		arr.append_array([float(m.get_meta("nid")), m.global_position.x, m.global_position.z,
 			m.linear_velocity.x, m.linear_velocity.z])
+	_last_snap_ms = _now()
 	var msg := {"t": "snap", "ms": _now(), "d": arr, "h": _hits}
 	if _clock_hand and is_instance_valid(_clock_hand):
 		msg["ck"] = _clock_hand.rotation.y
@@ -797,6 +817,8 @@ func _finish(winner: int) -> void:
 	elif not _applying:
 		return
 	state = State.GAME_OVER
+	_cone_result(winner)
+	_k4_on_finish.call_deferred()
 	Lan.clear_return()   # ya terminó: no hay a qué volver
 	aim_visual.clear_aim()
 	_status.visible = false
@@ -924,6 +946,10 @@ func _on_msg(msg: Dictionary) -> void:
 		"emote":
 			_remote_emote(String(msg.get("id", "")))
 			return
+		"tomate":
+			if shooters.size() >= 2:
+				super._throw_tomato(1)
+			return
 		"bye":
 			_friend_gone("TU AMIGO SALIÓ DE LA PARTIDA")
 		"rematch":
@@ -968,6 +994,12 @@ func _host_msg(t: String, msg: Dictionary) -> void:
 				_curve_vec = Vector2(float(cv[0]), float(cv[1]))
 		"tazo":
 			_host_remote_tazo(msg)
+		"hoyo":
+			if state == State.AIMING and current == 1 and _trap_pocket_idx < 0:
+				_applying = true
+				_place_hole_at(Vector2(float(msg.get("x", 0.0)), float(msg.get("z", 0.0))))
+				_applying = false
+				_status.visible = false
 		"relevo":
 			var b: Marble = _by_nid(int(msg.get("nid", -1)))
 			if state == State.AIMING and current == 1 and b and is_instance_valid(b) and int(ball_owner.get(b.get_instance_id(), -2)) == 1:
@@ -1054,7 +1086,11 @@ func _guest_tick() -> void:
 		_render_delay = Lan.render_delay()
 	# el atraso se acerca a lo que pide la conexión sin brincos (máx. 40 ms por segundo)
 	var want := clampf(28.0 + _jit * 1.4, DELAY_MIN, DELAY_MAX)
-	var dt := get_process_delta_time() * 1000.0
+	# tiempo REAL (no el del juego): el hit-stop y la cámara lenta del host ya vienen en sus fotos;
+	# si el reloj del invitado también se frenaba, el congelón salía doble y luego se atrasaba
+	var now_us := Time.get_ticks_usec()
+	var dt := 16.7 if _tick_us == 0 else clampf((now_us - _tick_us) / 1000.0, 0.0, 100.0)
+	_tick_us = now_us
 	_render_delay = move_toward(_render_delay, want, dt * 0.04)
 	var rt := _play_clock(dt)
 	_tick_dice_frames(rt)
@@ -1222,6 +1258,14 @@ func _apply(msg: Dictionary) -> void:
 			if b and is_instance_valid(b):
 				_swap_with(shooters[current], b)
 				_status.visible = false
+		"k4":
+			_guest_k4(msg)
+		"hoyo":
+			if _trap_pocket_idx < 0:
+				_applying = true
+				_place_hole_at(Vector2(float(msg.get("x", 0.0)), float(msg.get("z", 0.0))))
+				_applying = false
+				_status.visible = false
 		"brake":
 			if _own_brake:
 				_own_brake = false   # el mío: ya lo vi
@@ -1283,6 +1327,7 @@ func _apply(msg: Dictionary) -> void:
 				shot_cancelled = true
 				aim_visual.clear_aim()
 				_relevo_picking = false
+				_hole_picking = false
 		"dice_end":
 			_guest_dice_end(int(msg.get("secs", 1)))
 		"coin":
@@ -1496,6 +1541,34 @@ func _sync_positions(pos: PackedFloat32Array) -> void:
 			var to := Vector3(pos[i + 1], m.global_position.y, pos[i + 2])
 			if m.global_position.distance_to(to) > 0.05:
 				m.create_tween().tween_property(m, "global_position", to, 0.2)
+
+
+## Hoyo Portátil: el que lo pone lo pone aquí y le avisa al otro (en coordenadas de la mesa).
+func _place_hole_at(c: Vector2) -> void:
+	super._place_hole_at(c)
+	if not _applying:
+		Lan.send({"t": "hoyo", "ms": _now(), "x": c.x, "z": c.y})
+
+
+## CAUGHT IN 4K: el host decide qué tiro fue épico y le avisa al invitado, que arma el clip con lo
+## que él mismo grabó (sus canicas, como las vio).
+var _k4_guest_on := false
+
+
+func _k4_eval(p: int, own_in: int, shooter_in: bool) -> void:
+	var before := _k4_clip
+	super._k4_eval(p, own_in, shooter_in)
+	if _host and not _k4_clip.is_empty() and not is_same(_k4_clip, before):
+		Lan.send({"t": "k4", "ms": _now(), "kind": String(_k4_clip["kind"]), "score": int(_k4_clip["score"])})
+
+
+func _guest_k4(msg: Dictionary) -> void:
+	if _k4_frames.size() < 20:
+		return
+	var score := int(msg.get("score", 0))
+	_k4_clip = {"frames": _k4_frames, "src": _k4_src, "kind": String(msg.get("kind", "epico")), "score": score}
+	if _k4_best.is_empty() or score >= int(_k4_best.get("score", 0)):
+		_k4_best = _k4_clip
 
 
 ## Relevo: el que escoge su canica la cambia aquí y le avisa al otro.
@@ -2014,6 +2087,17 @@ func _say(p: int, id: String) -> void:
 	super._say(p, id)
 	if _is_local(p):
 		Lan.send({"t": "emote", "id": id})
+
+
+func _throw_tomato(from_p: int) -> void:
+	super._throw_tomato(from_p)
+	if _is_local(from_p):
+		Lan.send({"t": "tomate"})
+
+
+## En línea no se pausa a media partida: la repetición sale al final.
+func _k4_live_ok() -> bool:
+	return false
 
 
 func _remote_emote(id: String) -> void:

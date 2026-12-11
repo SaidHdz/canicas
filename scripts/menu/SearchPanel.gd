@@ -217,7 +217,7 @@ func _on_failed(reason: String) -> void:
 
 func _on_start(_setup: Dictionary) -> void:
 	Lan.match_on = true
-	get_tree().change_scene_to_file("res://scenes/NetBilliard.tscn")
+	Transition.go_to("res://scenes/NetBilliard.tscn")
 
 
 func _on_play_ai() -> void:

@@ -145,11 +145,13 @@ func _exit_tree() -> void:
 
 func start_round() -> void:
 	_reset_round_state()
+	_drop_pending = true   # la mesa cae desde arriba antes de acomodar las canicas
+	_tuto_reset()
 
 	var hw := arena.half_width
 	var hl := arena.half_length
 	_build_table(_pick_shape())
-	_theme_seed = randi()
+	_theme_seed = TUTO_THEME_SEED if _tuto_on else randi()
 	arena.apply_table_theme.call_deferred(_theme_seed)
 	for p in range(2):
 		var ps := _player_setup(p)
@@ -171,6 +173,11 @@ func start_round() -> void:
 		owners.append(1)
 	owners.shuffle()
 	var spots := _rack_spots(owners.size())
+	if _tuto_on:
+		# primera partida: siempre igual (el rombo normal, 3 y 3, los colores siempre en el mismo orden)
+		balls_per_player = TUTO_OWNERS.size() / 2
+		owners.assign(TUTO_OWNERS)
+		spots = _rack_spots(owners.size())
 	for k in range(owners.size()):
 		var o := owners[k]
 		var col: Color = shooters[o].marble_color
@@ -179,12 +186,17 @@ func start_round() -> void:
 		balls.append(b)
 		ball_owner[b.get_instance_id()] = o
 
-	current = 0 if randf() < 0.5 else 1
+	current = 0 if (_tuto_on or randf() < 0.5) else 1
 	_apply_avatars()
+	_apply_cone()
+	_k4_reset()
+	_tomatoes_left = TOMATOES_PER_MATCH
+	_ai_tomato_used = false
 	_update_hud()
 	_build_trays()
 	_toss_in(balls.duplicate(), tr("EMPIEZA %s") % _name(current))
-	_spawn_random_specials()
+	if not _tuto_on:
+		_spawn_random_specials()
 
 
 var _theme_seed := 0
@@ -195,7 +207,7 @@ func _player_setup(p: int) -> Dictionary:
 	var cfg := GameConfig.get_player_config(p)
 	var sty := String(cfg.get("style_id", "trebol"))
 	var bot := GameConfig.is_slot_ai(p)
-	if bot and randf() < 0.4:
+	if bot and not _tuto_on and randf() < 0.4:
 		# De vez en cuando la IA trae skin
 		sty = String((GameConfig.MARBLE_STYLES.pick_random() as Dictionary)["id"])
 	return {
@@ -337,6 +349,7 @@ func _begin_turn() -> void:
 	_stove_new_turn()
 	_clock_tick()
 	state = State.AIMING
+	_hole_picking = false
 	_tazo_used = false
 	_used_tazo_id = ""
 	_shot_clock = SHOT_CLOCK_SEC
@@ -348,6 +361,11 @@ func _begin_turn() -> void:
 	for i in range(2):
 		shooters[i].is_active_turn = (i == current)
 	_update_hud()
+	if _tuto_on:
+		_tuto_on_turn()
+	if _cone_announce:
+		_cone_announce = false
+		_cone_callout()
 	if shooters[current].is_bot:
 		_ai_maybe_use_tazo()
 		_plan_ai_shot()
@@ -365,6 +383,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if state == State.MOVING and event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
 		if _is_local(current):
 			_try_hand_brake()
+		return
+	if _hole_picking and state == State.AIMING and _is_local(current):
+		if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+			if not _on_controls((event as InputEventScreenTouch).position):
+				_try_hole((event as InputEventScreenTouch).position)
+			get_viewport().set_input_as_handled()
 		return
 	if _relevo_picking and state == State.AIMING and _is_local(current):
 		if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
@@ -721,6 +745,9 @@ func _shot_trail_fx() -> String:
 
 
 func _launch(vel: Vector3) -> void:
+	if _tuto_on:
+		_tuto_on_shot()
+	_k4_begin()
 	var s := shooters[current]
 	s.is_active_turn = false
 	s.clear_aim_charge()
@@ -783,7 +810,7 @@ func _process(delta: float) -> void:
 		_guide.hide_guide()
 	if state == State.AIMING or state == State.MOVING:
 		camera_rig.set_follow_target(shooters[current].global_position if not _shooter_pocketed[current] else Vector3.ZERO)
-	if state == State.AIMING and not shooters[current].is_bot and not game_over_modal.visible:
+	if state == State.AIMING and not shooters[current].is_bot and not game_over_modal.visible and not _tuto_on:
 		_tick_clock(delta)
 	elif _clock_label.visible:
 		_clock_label.visible = false
@@ -806,6 +833,7 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if state != State.MOVING:
 		return
+	_k4_record()
 	_shot_elapsed += delta
 	if _bomb_timer > 0.0:
 		_bomb_timer -= delta
@@ -1190,6 +1218,7 @@ func _resolve_shot() -> void:
 	scores[p] += own_in
 	scores[q] += rival_in
 	_end_shot_effects(p)
+	_k4_eval(p, own_in, own_shooter_in)
 
 	# Adrenalina: lo que más da es METER (ADR_POCKET cada una, +ADR_MULTI si metes 2 o más en el
 	# mismo tiro); choques y rebotes dan poquito y con tope, para que tirar al montón no convenga.
@@ -1276,7 +1305,7 @@ func _maybe_spawn_gold() -> void:
 
 ## ¿Se pueden enseñar avisos de ¡NOVEDAD!? (pausan el juego: en red no)
 func _news_allowed() -> bool:
-	return true
+	return not _tuto_on
 
 
 func _spawn_gold_at(spot: Vector2) -> void:
@@ -1411,7 +1440,7 @@ func _shooters_place(xz: Vector2) -> void:
 # ------------------------------------------------------------------ IA
 
 func _plan_ai_shot() -> void:
-	var plan := _ai_best_plan()
+	var plan := _tuto_bot_plan() if _tuto_on else _ai_best_plan()
 	var vel: Vector3 = plan.get("vel", Vector3.ZERO)
 	_ai_vel = vel
 	_ai_timer = 0.0
@@ -1504,6 +1533,10 @@ func _segment_blocked(a: Vector2, b: Vector2, ignore: Array) -> bool:
 
 func _finish(winner: int) -> void:
 	state = State.GAME_OVER
+	if _tuto_on:
+		_tuto_end()
+	_cone_result(winner)
+	_k4_on_finish.call_deferred()
 	aim_visual.clear_aim()
 	_status.visible = false
 	var place := 1 if winner == 0 else 2
@@ -1843,7 +1876,7 @@ func _on_resume_pressed() -> void:
 
 ## OTRA PARTIDA (contra la IA): si toca anuncio, sale antes de la siguiente.
 func _on_play_again() -> void:
-	Ads.before_leave(start_round)
+	Ads.before_leave(func() -> void: Transition.cover_then(start_round))
 
 
 func _on_menu_pressed() -> void:
@@ -1858,7 +1891,7 @@ func _go_menu() -> void:
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	juice.reset_state()
-	get_tree().change_scene_to_file(MENU_SCENE_PATH)
+	Transition.go_to(MENU_SCENE_PATH)
 
 
 func _restyle_modals() -> void:
@@ -1910,6 +1943,8 @@ func _on_tazo_pressed(slot_idx: int) -> void:
 	var v := _tazo_viewer()
 	if not _can_use_tazo(v) or slot_idx < 0 or slot_idx >= v.deck.size():
 		return
+	if _tuto_on:
+		_tuto_on_shot()   # el paso de los Tazos ya se cumplió
 	# diferido: los Tazos que mueven canicas (Chiras Pelas, Relevo...) no deben correr a media física
 	_activate_tazo.call_deferred(v, String(v.deck[slot_idx]))
 
@@ -1949,7 +1984,7 @@ func _activate_tazo(m: Marble, id: String) -> bool:
 		if _is_local(m.player_id):
 			floating_hud._on_tazo_denied(-1, "NO CABE OTRO HOYO")
 		return false
-	if id == "hoyo_portatil" and (pockets.size() >= 6 or _center_free_spot().x > 900.0 or _trap_pocket_idx >= 0):
+	if id == "hoyo_portatil" and (pockets.size() >= HOLE_MAX_POCKETS or _center_free_spot().x > 900.0 or _trap_pocket_idx >= 0):
 		if _is_local(m.player_id):
 			floating_hud._on_tazo_denied(-1, "NO CABE OTRO HOYO")
 		return false
@@ -1973,7 +2008,7 @@ func _activate_tazo(m: Marble, id: String) -> bool:
 		"pegamento":
 			_glue_armed = true
 		"hoyo_portatil":
-			_drop_portable_hole()
+			_begin_hole_pick(m)
 		"humo":
 			_smoke_for = 1 - current
 			_smoke_armed = true
@@ -2229,6 +2264,8 @@ func _end_shot_effects(p: int) -> void:
 
 
 func _ai_maybe_use_tazo() -> void:
+	if _tuto_on:
+		return
 	var s := shooters[current]
 	var opts: Array[String] = []
 	for id in s.deck:
@@ -2949,7 +2986,7 @@ class StarLayer extends Node2D:
 ## ninguna de las últimas RECENT_SHAPES: así los mapas raros salen tanto como los comunes.
 const SHAPES := ["rect", "ovalo", "estadio", "hexagono", "cacahuate", "cruz", "octagono", "redondo", "cuadrado",
 	"dona", "reloj", "pinball", "islas", "hex_plano", "muescas", "reloj_arena", "estufa",
-	"mesa_l", "mesa_t", "estrella", "ruleta", "porteria"]
+	"mesa_l", "mesa_t", "estrella", "ruleta", "porteria", "navidad"]
 const RECENT_SHAPES := 8
 static var _recent_shapes: Array = []
 const SHAPES_IN_1V1 := true
@@ -2963,6 +3000,12 @@ var force_shape := ""   # pruebas: fuerza una forma de mesa
 func _pick_shape() -> String:
 	if force_shape != "":
 		return force_shape
+	if _tuto_on:
+		return "rect"
+	# pruebas: `-- --mesa=navidad` fuerza una forma
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--mesa="):
+			return arg.trim_prefix("--mesa=")
 	# pruebas: `-- --mesas_nuevas` saca solo las mesas nuevas
 	if "--mesas_nuevas" in OS.get_cmdline_user_args():
 		return String(["dona", "reloj", "estufa"].pick_random())
@@ -3000,6 +3043,7 @@ func _build_table(kind: String) -> void:
 	_round_obs.clear()
 	_mod_blocks.clear()
 	_clear_table_extras()
+	arena.christmas = kind == "navidad"
 	match kind:
 		"dona":
 			# Isla grande al centro: hay que rodearla con rebotes
@@ -3028,6 +3072,13 @@ func _build_table(kind: String) -> void:
 				pk_raw.append(Vector2(cos(a2) * W, sin(a2) * H))
 			_center_obstacle_r = CLOCK_HUB_R
 			_rack_ring_r = CLOCK_HAND_LEN + R + 1.0
+		"navidad":
+			# NAVIDAD: mesa nevada con un pino al centro (tapón) y regalos que estorban
+			poly = [Vector2(-W, -H), Vector2(W, -H), Vector2(W, H), Vector2(-W, H)]
+			pk_raw = poly.duplicate()
+			pk_raw.append(Vector2(W, 0))
+			pk_raw.append(Vector2(-W, 0))
+			_center_obstacle_r = PINE_R
 		"estufa":
 			# LA ESTUFA: rectángulo con 4 hornillas; cada turno se prenden 1 o 2
 			poly = [Vector2(-W, -H), Vector2(W, -H), Vector2(W, H), Vector2(-W, H)]
@@ -3608,6 +3659,12 @@ func _spawn_center_plug(r: float) -> void:
 	if table_shape == "dona":
 		_build_donut_visual(body, r)
 		mi = body.get_child(body.get_child_count() - 1) as MeshInstance3D
+	elif table_shape == "navidad":
+		# el pino: choca como tapón redondo; las ramas de abajo quedan arriba de las canicas
+		var pino: Node3D = PINE_SCRIPT.new()
+		body.add_child(pino)
+		mi.visible = false
+		body.add_child(mi)
 	elif table_shape == "reloj":
 		# eje del reloj: tuerca oscura con tapa dorada
 		var cmh := CylinderMesh.new()
@@ -4161,6 +4218,17 @@ func _toss_in(list: Array, msg: String) -> void:
 	for b in list:
 		if is_instance_valid(b):
 			(b as Marble).visible = false
+	if _drop_pending:
+		_drop_pending = false
+		arena.visible = false   # se destapa la pantalla con el puro suelo del nivel y luego cae la mesa
+		await get_tree().process_frame
+		if Transition.busy:
+			await Transition.revealed
+		if gen != _toss_gen or not is_inside_tree():
+			return
+		await _drop_table()
+		if gen != _toss_gen or not is_inside_tree():
+			return
 	# las botellas empiezan llenas con las canicas de cada quien
 	await get_tree().process_frame
 	for o in range(_bottles.size()):
@@ -4205,6 +4273,53 @@ func _toss_in(list: Array, msg: String) -> void:
 	_begin_turn()
 
 
+var _drop_pending := false
+
+
+## Inicio de partida: la mesa cae desde arriba (se ve grande y se va achicando, porque la cámara la ve
+## desde arriba), rebota tantito con polvo y temblor, y luego aparecen las tiradoras.
+func _drop_table() -> void:
+	var hidden: Array[Marble] = []
+	for c in marbles_container.get_children():
+		if c is Marble and (c as Marble).visible:
+			hidden.append(c)
+			(c as Marble).visible = false
+	var frozen: Array[bool] = []
+	for m in hidden:
+		frozen.append(m.freeze)
+		m.freeze = true   # sin piso mientras la mesa va cayendo
+	var cam_y := camera.global_position.y if is_instance_valid(camera) else 40.0
+	var h := maxf(cam_y * 0.5, 6.0)
+	arena.position.y = h
+	arena.visible = true
+	var tw := create_tween()
+	tw.tween_property(arena, "position:y", 0.0, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await tw.finished
+	if not is_inside_tree():
+		return
+	camera_rig.add_trauma(0.45, -2.5, Vector3.ZERO)
+	var hw := arena.half_width
+	var hl := arena.half_length
+	for k in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(0, -1), Vector2(0, 1)]:
+		juice.spawn_dust_puff(Vector3(k.x * hw, 0.0, k.y * hl), Vector3(k.x, 0.0, k.y), 1.0)
+	var tw2 := create_tween()
+	tw2.tween_property(arena, "position:y", h * 0.025, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw2.tween_property(arena, "position:y", 0.0, 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await tw2.finished
+	if not is_inside_tree():
+		return
+	arena.position.y = 0.0
+	# las tiradoras (y especiales) aparecen con un brinquito de polvo
+	for i in hidden.size():
+		var m := hidden[i]
+		if not is_instance_valid(m):
+			continue
+		m.freeze = frozen[i]
+		m.visible = true
+		juice.spawn_dust_puff(m.global_position, Vector3.ZERO, 0.6)
+	await get_tree().create_timer(0.2).timeout
+
+
 ## Lo que trae esta mesa que podría ser nuevo para el jugador (ver NewsPanel.CATALOG).
 func _table_news() -> Array:
 	var out: Array = []
@@ -4216,7 +4331,7 @@ func _table_news() -> Array:
 		out.append("portales")
 	if table_shape == "pinball":
 		out.append("pinball")
-	if table_shape in ["dona", "reloj", "estufa", "ruleta", "porteria"]:
+	if table_shape in ["dona", "reloj", "estufa", "ruleta", "porteria", "navidad"]:
 		out.append(table_shape)
 	if not _mod_blocks.is_empty():
 		out.append("paredes")
@@ -4283,6 +4398,8 @@ var _slip_overlay: MeshInstance3D = null
 
 ## Para probar: correr el juego con `-- --volado_evento` (siempre al azar) o `--volado_evento=pesada`.
 func _roll_volado_event() -> String:
+	if _tuto_on:
+		return ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--volado_evento"):
 			var parts := arg.split("=")
@@ -4693,6 +4810,7 @@ func _build_emote_button() -> void:
 	floating_hud.move_bank_to_top()
 	_place_emote_btn.call_deferred()
 	_emote_btn.pressed.connect(_toggle_emote_menu)
+	Tomatazo.prewarm(hud)   # el tomate 3D se arma desde ya (que el primero no dé tirón)
 
 
 func _place_emote_btn() -> void:
@@ -4724,6 +4842,26 @@ func _toggle_emote_menu() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	box.mouse_filter = Control.MOUSE_FILTER_STOP
+	if _tomato_allowed():
+		var wait_s := ceili((_tomato_ready_at - Time.get_ticks_msec()) / 1000.0)
+		var txt := tr("TOMATAZO (%d)") % _tomatoes_left
+		if _tomatoes_left > 0 and wait_s > 0:
+			txt = tr("TOMATAZO EN %d s") % wait_s
+		var tb := UiKit.button(txt, UiKit.CORAL, 20, 72)
+		tb.custom_minimum_size.x = 300
+		if Tomatazo.icon_tex:
+			tb.icon = Tomatazo.icon_tex
+			tb.add_theme_constant_override("icon_max_width", 50)
+		tb.disabled = _tomatoes_left <= 0 or wait_s > 0
+		tb.pressed.connect(func() -> void:
+			_toggle_emote_menu()
+			var h := _human_slot()
+			if h >= 0 and _tomatoes_left > 0 and Time.get_ticks_msec() > maxi(_emote_cd, _tomato_ready_at):
+				_emote_cd = Time.get_ticks_msec() + 2500
+				_tomato_ready_at = Time.get_ticks_msec() + TOMATO_WAIT_MS
+				_tomatoes_left -= 1
+				_throw_tomato(h))
+		box.add_child(tb)
 	for id in GameConfig.equipped_emotes:
 		var eid := String(id)
 		var b := UiKit.button(GameConfig.emote_text(eid), UiKit.CREAM, 20, 60)
@@ -4788,6 +4926,10 @@ func _ai_react(p: int, own_in: int, rival_in: int, shooter_in: bool) -> void:
 	if pool.is_empty():
 		return
 	_ai_emote_cd = Time.get_ticks_msec() + 7000
+	if pool == AI_MOCK and not _ai_tomato_used and _tomato_allowed() and randf() < 0.5:
+		_ai_tomato_used = true
+		get_tree().create_timer(0.5).timeout.connect(func() -> void: _throw_tomato(ai))
+		return
 	var id := String(pool.pick_random())
 	get_tree().create_timer(0.5).timeout.connect(func() -> void: _say(ai, id))
 
@@ -4838,11 +4980,11 @@ var _blink_label: Label3D = null
 
 ## ¿Esta mesa puede traer hielo/aceite/bandas y hoyos que parpadean? (los modos lo cambian)
 func _gimmicks_allowed() -> bool:
-	return true
+	return not _tuto_on
 
 
 func _blink_allowed() -> bool:
-	return true
+	return not _tuto_on
 
 
 ## Modo Caos: siempre zonas, hoyos que se tapan, más especiales y adrenalina rápida.
@@ -4869,6 +5011,8 @@ func _clear_table_extras() -> void:
 
 func _build_table_extras(_poly: Array) -> void:
 	match table_shape:
+		"navidad":
+			_build_navidad()
 		"islas":
 			_build_islas()
 		"pinball":
@@ -4881,7 +5025,7 @@ func _build_table_extras(_poly: Array) -> void:
 			_build_porteria()
 	for bl in _mod_blocks:
 		_spawn_block(bl[0], bl[1])
-	if not _gimmicks_allowed() or table_shape in ["reloj", "estufa", "dona", "ruleta", "doble_piso", "porteria"] \
+	if not _gimmicks_allowed() or table_shape in ["reloj", "estufa", "dona", "ruleta", "doble_piso", "porteria", "navidad"] \
 			or not _mod_blocks.is_empty():
 		return   # las mesas con gimmick propio no llevan además zonas al azar
 	var chaos := _chaos()
@@ -5412,41 +5556,78 @@ var _smoke_on: bool = false
 var _smoke_node: MeshInstance3D = null
 
 
+## ¿Cabe un hoyo aquí? (dentro de la mesa, lejos de canicas, hoyos, obstáculos y paredes)
+func _hole_spot_ok(c: Vector2) -> bool:
+	if not _inside_table(c, POCKET_R + 0.3):
+		return false
+	for m in _table_marbles():
+		if Vector2(m.global_position.x, m.global_position.z).distance_to(c) < POCKET_R + 0.35:
+			return false
+	for pk in pockets:
+		if pk.distance_to(c) < POCKET_R * 3.0:
+			return false
+	for ob in _round_obs:
+		if c.distance_to(ob["c"]) < float(ob["r"]) + POCKET_R + 0.3:
+			return false
+	for bp in _blocker_polys:
+		if Geometry2D.is_point_in_polygon(c, bp):
+			return false
+	return true
+
+
 func _center_free_spot() -> Vector2:
 	for ring in range(0, 7):
 		for k in range(maxi(1, ring * 6)):
 			var a := TAU * float(k) / float(maxi(1, ring * 6))
 			var c := Vector2(cos(a), sin(a)) * float(ring) * 1.1
-			if not _inside_table(c, POCKET_R + 0.3):
-				continue
-			var ok := true
-			for m in _table_marbles():
-				if Vector2(m.global_position.x, m.global_position.z).distance_to(c) < POCKET_R + 0.35:
-					ok = false
-					break
-			for pk in pockets:
-				if pk.distance_to(c) < POCKET_R * 3.0:
-					ok = false
-			for ob in _round_obs:
-				if c.distance_to(ob["c"]) < float(ob["r"]) + POCKET_R + 0.3:
-					ok = false
-			for bp in _blocker_polys:
-				if Geometry2D.is_point_in_polygon(c, bp):
-					ok = false
-			if ok:
+			if _hole_spot_ok(c):
 				return c
 	return Vector2(999, 999)
 
 
-func _drop_portable_hole() -> void:
-	var c := _center_free_spot()
-	if c.x > 900.0:
+# Hoyo Portátil: el humano toca la mesa donde quiere el hoyo (dura su tiro); la IA lo pone en medio.
+const HOLE_MAX_POCKETS := 8
+var _hole_picking := false
+
+
+func _begin_hole_pick(m: Marble) -> void:
+	if m.is_bot:
+		_place_hole_at(_center_free_spot())
+		return
+	if m.is_remote:
+		_status_persist(tr("%s ESCOGE DÓNDE VA EL HOYO") % _name(current), TazoDB.get_color("hoyo_portatil"))
+		return
+	is_dragging = false
+	if _stick:
+		_stick.stop()
+	aim_visual.clear_aim()
+	_hole_picking = true
+	_status_persist("TOCA DONDE QUIERES EL HOYO", TazoDB.get_color("hoyo_portatil"))
+
+
+func _try_hole(screen_pos: Vector2) -> void:
+	var hit: Variant = Plane(Vector3.UP, 0.0).intersects_ray(camera.project_ray_origin(screen_pos), camera.project_ray_normal(screen_pos))
+	if hit == null:
+		return
+	var c := Vector2((hit as Vector3).x, (hit as Vector3).z)
+	if not _hole_spot_ok(c):
+		juice.spawn_callout(hud, screen_pos + Vector2(0, -60), tr("AHÍ NO CABE"), UiKit.CORAL)
+		juice.haptic(20)
+		return
+	_hole_picking = false
+	_status.visible = false
+	_place_hole_at.call_deferred(c)
+
+
+func _place_hole_at(c: Vector2) -> void:
+	if c.x > 900.0 or _trap_pocket_idx >= 0:
 		return
 	pockets.append(c)
 	_trap_pocket_idx = pockets.size() - 1
 	arena.set_pockets(pockets, POCKET_R)
 	juice.spawn_impact_vfx(Vector3(c.x, 0.2, c.y), 1.0, TazoDB.get_color("hoyo_portatil"), true)
 	juice.spawn_callout(hud, camera.unproject_position(Vector3(c.x, 1.0, c.y)), "¡HOYO PORTÁTIL!", TazoDB.get_color("hoyo_portatil"))
+	juice.haptic(30)
 
 
 func _maybe_smoke() -> void:
@@ -6657,6 +6838,36 @@ func _place_mod_blocks(W: float, H: float) -> void:
 			_round_obs.append({"c": q, "r": sd * 0.6})
 
 
+## Mesa NAVIDAD: radio del pino (tapón) y regalos parejos para los dos lados.
+const PINE_R := 2.5
+const PINE_SCRIPT := preload("res://scripts/billiard/Pino.gd")
+const NAV_DECO := preload("res://scripts/billiard/NavidadDeco.gd")
+const NAV_GIFTS := [[Vector2(-5.2, -8.2), 1.7], [Vector2(5.2, 8.2), 1.7], [Vector2(5.0, -6.6), 1.4], [Vector2(-5.0, 6.6), 1.4]]
+
+
+func _build_navidad() -> void:
+	var W := arena.half_width - 0.15
+	var H := arena.half_length - 0.15
+	for k in NAV_GIFTS.size():
+		var c: Vector2 = NAV_GIFTS[k][0]
+		var sd: float = NAV_GIFTS[k][1]
+		_spawn_block(c, sd)
+		# el bloque se ve como regalo (mismo choque que un bloque normal)
+		var body: Node3D = _table_nodes.back()
+		for ch in body.get_children():
+			if ch is MeshInstance3D:
+				ch.queue_free()
+		var g := NAV_DECO.gift(Vector3(sd, sd * randf_range(0.62, 0.8), sd), k)
+		g.rotation.y = 0.0
+		body.add_child(g)
+	var lights: Node3D = NAV_DECO.rail_lights(W, H)
+	arena.add_child(lights)
+	_table_nodes.append(lights)
+	var snow: Node3D = NAV_DECO.snowfall(W, H)
+	add_child(snow)
+	_table_nodes.append(snow)
+
+
 ## Pared cuadrada adentro de la mesa (para la guía también cuenta como 4 bandas).
 func _spawn_block(c: Vector2, sd: float) -> void:
 	_spawn_wall(c - Vector2(0.005, 0), c + Vector2(0.005, 0), sd, arena._rail_color)
@@ -7152,7 +7363,7 @@ var _ev_salt := 0
 
 
 func _maybe_world_event() -> void:
-	if not _is_authority() or state == State.GAME_OVER:
+	if not _is_authority() or state == State.GAME_OVER or _tuto_on:
 		return
 	_world_turns += 1
 	var forced := ""
@@ -7224,3 +7435,371 @@ func _world_event(id: String, salt: int) -> void:
 			_clean_match = true
 			_set_clean(true)
 
+
+
+# ------------------------------------------------------------------ Tutorial (primera partida)
+# La primera partida de alguien nuevo siempre es igual: mesa normal, 3 y 3 canicas acomodadas, rompes
+# tú, sin eventos ni reloj, y la IA tira flojito a donde no hay nada (la ganas). Mientras se enseña un
+# paso de "lee esto" el juego está en pausa; los de "haz esto" esperan a que lo hagas.
+
+const TUTO_THEME_SEED := 20261210
+## de quién es cada canica del rombo (en el orden de _rack_spots)
+const TUTO_OWNERS := [1, 0, 1, 1, 0, 0]
+
+var _tuto_on := false
+var _tuto: Tutorial = null
+var _tuto_stage := 0          # 0 cómo tirar, 1 esperando el tiro, 2 botella, 3 Tazos, 4 ya nada (salvo la dorada)
+var _tuto_turn := 0
+var _tuto_tazo_after := 0
+var _tuto_gold_shown := false
+
+
+## ¿Esta partida es la del tutorial? Solo la primera de alguien que nunca ha jugado (contra la IA).
+func _tutorial_wanted() -> bool:
+	if "--tutorial" in OS.get_cmdline_user_args():
+		return get_script() != null and String(get_script().resource_path) == "res://scripts/billiard/BilliardMatch.gd"
+	if get_script() == null or String(get_script().resource_path) != "res://scripts/billiard/BilliardMatch.gd":
+		return false
+	if GameConfig.game_mode != GameConfig.GameMode.VS_AI:
+		return false
+	return not GameConfig.seen.has("tutorial") and int(GameConfig.stats.get("games", 0)) == 0
+
+
+func _tuto_reset() -> void:
+	if _tuto and is_instance_valid(_tuto):
+		_tuto.close()
+		_tuto.queue_free()
+	_tuto = null
+	_tuto_on = _tutorial_wanted()
+	_tuto_stage = 0
+	_tuto_turn = 0
+	_tuto_tazo_after = 0
+	_tuto_gold_shown = false
+
+
+func _tuto_ui() -> Tutorial:
+	if _tuto == null or not is_instance_valid(_tuto):
+		_tuto = Tutorial.new()
+		hud.add_child(_tuto)
+		_tuto.skipped.connect(_tuto_skip)
+		_tuto.closed.connect(_tuto_closed)
+	hud.move_child(_tuto, -1)   # encima de las botellas y los Tazos
+	return _tuto
+
+
+func _tuto_screen(p: Vector3) -> Vector2:
+	return camera.unproject_position(p)
+
+
+func _tuto_on_turn() -> void:
+	_tuto_turn += 1
+	if _tuto_stage == 0 and current == 0:
+		_tuto_stage = 1
+		var s := shooters[0]
+		var sp := _tuto_screen(s.global_position)
+		var target := sp + Vector2(0, -200)
+		for b in balls:
+			if is_instance_valid(b) and not b.is_eliminated and int(ball_owner.get(b.get_instance_id(), -2)) == 0:
+				target = _tuto_screen(b.global_position)
+				break
+		var back := sp - (target - sp).normalized() * 170.0
+		_tuto_ui().show_step(tr("CÓMO TIRAR"), tr("Arrastra hacia atrás para apuntar y suelta para tirar. ¡Pégale a TU canica!"),
+			[Vector3(sp.x, sp.y, 70.0), Vector3(target.x, target.y, 46.0)], [], "drag", sp, back, false)
+		return
+	if _tuto_stage == 2:
+		_tuto_stage = 3
+		_tuto_tazo_after = _tuto_turn
+		var rects: Array = []
+		if _bottles.size() > 0 and is_instance_valid(_bottles[0]):
+			rects.append(_bottles[0].get_global_rect())
+		var pk := pockets[0] if not pockets.is_empty() else Vector2.ZERO
+		for q in pockets:
+			if q.y > pk.y or (q.y == pk.y and q.x > pk.x):
+				pk = q
+		var pp := _tuto_screen(Vector3(pk.x, 0, pk.y))
+		_tuto_ui().show_step(tr("LA BOTELLA"), tr("Cada canica TUYA que metes llena tu botella. Si se cae tu tiradora es FALTA."),
+			[Vector3(pp.x, pp.y, 58.0)], rects, "tap", pp, pp, true)
+		return
+	if _tuto_stage == 3 and current == 0 and _tuto_turn > _tuto_tazo_after:
+		_tuto_stage = 4
+		var s := shooters[0]
+		s.add_adrenaline(TazoDB.ADRENALINE_MAX)
+		_fly_adrenaline(s, TazoDB.ADRENALINE_MAX)
+		_update_hud()
+		var bar: Control = floating_hud._tazo_bar
+		if bar and is_instance_valid(bar):
+			var r := bar.get_global_rect()
+			var tap := Vector2(r.get_center().x, r.position.y + r.size.y * 0.68)
+			_tuto_ui().show_step(tr("LOS TAZOS"), tr("¡Te llenamos la ADRENALINA! Toca un Tazo para usar su poder."),
+				[], [r], "tap", tap, tap, false)
+		return
+	if gold != null and is_instance_valid(gold) and not _tuto_gold_shown and current == 0:
+		_tuto_gold_shown = true
+		_tuto_show_gold.call_deferred()
+
+
+## La dorada sale creciendo: se espera tantito para que se vea dentro del hueco de luz.
+func _tuto_show_gold() -> void:
+	var gen := _toss_gen
+	await get_tree().create_timer(0.45).timeout
+	if gen != _toss_gen or gold == null or not is_instance_valid(gold) or state != State.AIMING or current != 0:
+		return
+	if not is_dragging:
+		var gp := _tuto_screen(gold.global_position)
+		_tuto_ui().show_step(tr("LA DORADA"), tr("Cuando llenas tu botella sale la DORADA: métela para ganar. Si la metes antes, ¡pierdes!"),
+				[Vector3(gp.x, gp.y, 52.0)], [], "", gp, gp, true)
+
+
+## Ya tiró (o usó un Tazo): se quita el paso de "haz esto" que estuviera.
+func _tuto_on_shot() -> void:
+	if _tuto and is_instance_valid(_tuto) and _tuto.is_showing() and not _tuto.is_modal():
+		_tuto.close()
+	if _tuto_stage == 1:
+		_tuto_stage = 2
+
+
+func _tuto_closed() -> void:
+	pass
+
+
+func _tuto_skip() -> void:
+	_tuto_stage = 4
+	_tuto_gold_shown = true
+	GameConfig.mark_seen("tutorial")
+
+
+func _tuto_end() -> void:
+	if _tuto and is_instance_valid(_tuto):
+		_tuto.close()
+	GameConfig.mark_seen("tutorial")
+
+
+## La IA del tutorial juega "de verdad" (apunta a sus canicas, con su fuerza normal) pero falla por
+## poquito: la canica pega cerca del hoyo y no entra. Si por suerte mete una, no pasa nada, pero nunca
+## se le deja quedarse sin canicas (ni meter la dorada).
+func _tuto_bot_plan() -> Dictionary:
+	var plan := _ai_best_plan()
+	var vel: Vector3 = plan.get("vel", Vector3.ZERO)
+	if vel.length() < 0.5:
+		return plan
+	var p := current
+	var left := _own_left(p)
+	var miss := randf_range(5.0, 8.0) if left > 1 else (randf_range(11.0, 15.0) if left == 1 else randf_range(16.0, 22.0))
+	vel = vel.rotated(Vector3.UP, deg_to_rad(miss) * (1.0 if randf() < 0.5 else -1.0))
+	plan["vel"] = vel * randf_range(0.85, 1.0)
+	return plan
+
+
+# ------------------------------------------------------------------ Cono de la vergüenza
+# El que pierde trae un cono en su tiradora en la revancha; si la gana, se le cae.
+
+var _cone_for := -1        # quién lo trae en la siguiente ronda (lugar local)
+var _cone: Cono = null
+var _cone_announce := false
+
+
+func _apply_cone() -> void:
+	if _cone and is_instance_valid(_cone):
+		_cone.queue_free()
+	_cone = null
+	if _cone_for < 0 or _cone_for >= shooters.size() or _tuto_on:
+		return
+	_cone = Cono.put_on(shooters[_cone_for])
+	_cone_announce = true
+
+
+func _cone_callout() -> void:
+	if _cone == null or not is_instance_valid(_cone) or _cone_for < 0:
+		return
+	var sp := camera.unproject_position(shooters[_cone_for].global_position + Vector3(0, 1.8, 0))
+	var txt := tr("¡CONO DE LA VERGÜENZA!") if _cone_for == 0 else tr("%s TRAE EL CONO") % _name(_cone_for)
+	juice.spawn_callout(hud, sp, txt, Cono.ORANGE)
+
+
+func _cone_result(winner: int) -> void:
+	if _cone and is_instance_valid(_cone):
+		if winner == _cone_for:
+			_cone.knock_off()
+			var sp := camera.unproject_position(shooters[winner].global_position + Vector3(0, 1.8, 0))
+			juice.spawn_callout(hud, sp, tr("¡ADIÓS CONO!"), Cono.ORANGE)
+	_cone = null if winner == _cone_for else _cone
+	_cone_for = 1 - winner
+
+
+# ------------------------------------------------------------------ Tomatazo
+# Desde el menú de frases: un tomate vuela de tu tarjeta de perfil a la del rival. Solo se ve.
+
+const TOMATOES_PER_MATCH := 2
+const TOMATO_WAIT_MS := 20000     # entre un tomatazo y otro (para que no se spamee)
+var _tomatoes_left := TOMATOES_PER_MATCH
+var _tomato_ready_at := 0
+var _ai_tomato_used := false
+
+
+func _tomato_allowed() -> bool:
+	return not _tuto_on and shooters.size() >= 2
+
+
+func _throw_tomato(from_p: int) -> void:
+	if from_p < 0 or from_p > 1 or floating_hud._cards.size() < 2:
+		return
+	var a: Control = floating_hud._cards[from_p]
+	var b: Control = floating_hud._cards[1 - from_p]
+	if not is_instance_valid(a) or not is_instance_valid(b):
+		return
+	Tomatazo.throw(hud, a.get_global_rect().get_center(), b.get_global_rect().get_center(), b)
+	juice.play_bounce_sfx(0.4, 1.3, -6.0)
+	get_tree().create_timer(Tomatazo.FLY).timeout.connect(func() -> void:
+		juice.play_bounce_sfx(0.9, 0.55, -2.0)
+		juice.haptic(25))
+
+
+# ------------------------------------------------------------------ CAUGHT IN 4K
+# Cada tiro se va guardando (dónde está cada canica en cada cuadro de física). Si al final salió algo
+# épico, de suerte o un desastre, aparece el botón CAUGHT IN 4K y se puede ver otra vez en cámara lenta.
+# En línea no se puede pausar a media partida: ahí el botón sale al final con el mejor tiro.
+
+const K4_MAX_FRAMES := 60 * 10
+var _k4_frames: Array = []
+var _k4_src := {}
+var _k4_nodes := {}
+var _k4_rec := false
+var _k4_clip: Dictionary = {}      # el último que vale la pena
+var _k4_best: Dictionary = {}      # el mejor de la partida (para el final)
+var _k4_btn: Button = null
+var _k4_over_btn: Button = null
+var _k4_btn_gen := 0
+
+
+func _k4_reset() -> void:
+	_k4_frames = []
+	_k4_src = {}
+	_k4_nodes = {}
+	_k4_rec = false
+	_k4_clip = {}
+	_k4_best = {}
+	_k4_hide_btn()
+	if _k4_over_btn and is_instance_valid(_k4_over_btn):
+		_k4_over_btn.queue_free()
+	_k4_over_btn = null
+
+
+func _k4_begin() -> void:
+	_k4_frames = []
+	_k4_src = {}
+	_k4_rec = true
+
+
+func _k4_record() -> void:
+	if not _k4_rec or _k4_frames.size() >= K4_MAX_FRAMES:
+		return
+	var fr := {}
+	for c in marbles_container.get_children():
+		var m := c as Marble
+		if m == null:
+			continue
+		var id := m.get_instance_id()
+		var sm: MeshInstance3D = _k4_nodes.get(id)
+		if sm == null or not is_instance_valid(sm):
+			sm = m.get_node_or_null("Visual/DeformPivot/SphereMesh") as MeshInstance3D
+			if sm == null:
+				continue
+			_k4_nodes[id] = sm
+		if not _k4_src.has(id):
+			_k4_src[id] = [sm.mesh, sm.material_override, sm.get_surface_override_material(0)]
+		fr[id] = [sm.global_transform, sm.is_visible_in_tree() and not m.is_eliminated]
+	_k4_frames.append(fr)
+
+
+## ¿Qué tan bueno (o malo) fue el tiro? "" = nada especial.
+func _k4_kind(own_in: int, shooter_in: bool) -> Array:
+	if own_in >= 3:
+		return ["epico", 10]
+	if own_in == 2 and _shot_hits >= 5:
+		return ["epico", 7]
+	if own_in >= 1 and _shot_walls >= 7:
+		return ["suerte", 6]
+	if shooter_in and own_in == 0 and _shot_hits == 0:
+		return ["desastre", 6]
+	return ["", 0]
+
+
+func _k4_eval(_p: int, own_in: int, shooter_in: bool) -> void:
+	_k4_rec = false
+	if _tuto_on or _k4_frames.size() < 20:
+		return
+	var r := _k4_kind(own_in, shooter_in)
+	if String(r[0]) == "":
+		return
+	_k4_clip = {"frames": _k4_frames, "src": _k4_src, "kind": r[0], "score": r[1]}
+	if _k4_best.is_empty() or int(r[1]) >= int(_k4_best.get("score", 0)):
+		_k4_best = _k4_clip
+	if _k4_live_ok():
+		_k4_show_btn()
+
+
+## ¿Se puede ver la repetición a media partida? (en línea no: el juego no se puede pausar)
+func _k4_live_ok() -> bool:
+	return true
+
+
+func _k4_show_btn() -> void:
+	_k4_hide_btn()
+	_k4_btn_gen += 1
+	var gen := _k4_btn_gen
+	var b := UiKit.button("● CAUGHT IN 4K", Replay4K.RED, 24, 70)
+	b.custom_minimum_size = Vector2(320, 70)
+	hud.add_child(b)
+	b.reset_size()
+	var vs := get_viewport().get_visible_rect().size
+	b.position = Vector2(vs.x * 0.5 - b.size.x * 0.5, vs.y * 0.17)
+	b.pivot_offset = b.size * 0.5
+	b.scale = Vector2(0.4, 0.4)
+	b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var clip := _k4_clip
+	b.pressed.connect(func() -> void:
+		_k4_hide_btn()
+		_k4_play(clip))
+	_k4_btn = b
+	# se quita solo después de un ratito
+	get_tree().create_timer(5.0).timeout.connect(func() -> void:
+		if gen == _k4_btn_gen:
+			_k4_hide_btn())
+
+
+func _k4_hide_btn() -> void:
+	if _k4_btn and is_instance_valid(_k4_btn):
+		_k4_btn.queue_free()
+	_k4_btn = null
+
+
+func _k4_play(clip: Dictionary) -> void:
+	if clip.is_empty():
+		return
+	is_dragging = false
+	if _stick:
+		_stick.stop()
+	aim_visual.clear_aim()
+	var over := game_over_modal.visible
+	game_over_modal.visible = false
+	var r := Replay4K.play(hud, self, marbles_container, clip)
+	r.finished.connect(func() -> void:
+		if over and is_inside_tree():
+			game_over_modal.visible = true)
+
+
+func _k4_on_finish() -> void:
+	_k4_hide_btn()
+	if _k4_best.is_empty() or not is_inside_tree():
+		return
+	if _k4_over_btn and is_instance_valid(_k4_over_btn):
+		_k4_over_btn.queue_free()
+	var vb := modal_restart_button.get_parent().get_parent() as Container
+	if vb == null:
+		return
+	var b := UiKit.button("● CAUGHT IN 4K", Replay4K.RED, 22, 64)
+	var clip := _k4_best
+	b.pressed.connect(func() -> void: _k4_play(clip))
+	vb.add_child(b)
+	vb.move_child(b, modal_restart_button.get_parent().get_index())
+	_k4_over_btn = b

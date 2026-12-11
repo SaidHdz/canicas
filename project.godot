@@ -33,6 +33,7 @@ Api="*res://scripts/net/Api.gd"
 Lan="*res://scripts/net/Lan.gd"
 Ads="*res://scripts/ads/Ads.gd"
 BackNav="*res://scripts/BackNav.gd"
+Transition="*res://scripts/Transition.gd"
 
 [display]
 

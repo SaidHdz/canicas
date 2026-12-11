@@ -1,0 +1,37 @@
+# Gatito scuba, cono de la vergüenza, tomatazo y CAUGHT IN 4K
+
+msgid "GATITO SCUBA"
+msgstr "SCUBA CAT"
+
+msgid "TOMATAZO (%d)"
+msgstr "TOMATO (%d)"
+
+msgid "¡CONO DE LA VERGÜENZA!"
+msgstr "CONE OF SHAME!"
+
+msgid "%s TRAE EL CONO"
+msgstr "%s WEARS THE CONE"
+
+msgid "¡ADIÓS CONO!"
+msgstr "BYE BYE, CONE!"
+
+msgid "¡TIRAZO ÉPICO!"
+msgstr "EPIC SHOT!"
+
+msgid "¡PURA SUERTE!"
+msgstr "PURE LUCK!"
+
+msgid "DESASTRE TOTAL"
+msgstr "TOTAL DISASTER"
+
+msgid "TOCA PARA SALIR"
+msgstr "TAP TO EXIT"
+
+msgid "%s ESCOGE DÓNDE VA EL HOYO"
+msgstr "%s IS PICKING WHERE THE POCKET GOES"
+
+msgid "TOCA DONDE QUIERES EL HOYO"
+msgstr "TAP WHERE YOU WANT THE POCKET"
+
+msgid "TOMATAZO EN %d s"
+msgstr "TOMATO IN %d s"

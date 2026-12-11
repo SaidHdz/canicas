@@ -114,7 +114,7 @@ const ENVASES := {
 }
 ## Festejo al meter canica (se elige en Perfil)
 const FESTEJOS := {"aleatorio": "AL AZAR", "kaboom": "EXPLOSIÓN", "faahhh": "FAAAHHH", "nuclear": "HONGO NUCLEAR",
-	"ovni": "OVNI GATO", "ninguno": "NINGUNO"}
+	"ovni": "OVNI GATO", "scuba": "GATITO SCUBA", "ninguno": "NINGUNO"}
 var festejo := "aleatorio"
 ## Festejos que tienes. No viene ninguno: se compran en la tienda (los sencillos son gratis) o salen en bolsas.
 var owned_festejos: Array = []
@@ -123,6 +123,7 @@ const SHOP_FESTEJOS := {
 	"faahhh": {"price": 0, "currency": "canicas"},
 	"nuclear": {"price": 900, "currency": "canicas"},
 	"ovni": {"price": 120, "currency": "monedas"},
+	"scuba": {"price": 700, "currency": "canicas"},
 }
 
 
@@ -304,6 +305,8 @@ var game_mode: GameMode = GameMode.VS_AI
 var player_count: int = 4
 ## Modo de partida: "billar" (1v1), "caos" (billar 1v1 con todo encendido), "casual", "rush", "reto"
 var match_type: String = "billar"
+## Modos que se ven en el inicio. Apagados por ahora: "caos", "rush", "reto" (su código sigue ahí).
+const MODES_ON := ["billar", "casual"]
 ## Acabado de las canicas en billar/casual (ver marble_flat.gdshader). -1 = brilloso.
 var marble_look: int = 0
 ## Modo Casual: nivel elegido, nivel más alto desbloqueado y estrellas por nivel
@@ -320,7 +323,7 @@ const AVATAR_UNLOCKS := {
 	"tigre": ["games", 10, "Juega 10 partidas"],
 	"michi_triste": ["losses", 5, "Pierde 5 partidas"],
 	"yoga": ["casual", 10, "Llega al nivel 10 de Carrera"],
-	"miles": ["rush", 300, "Haz 300 puntos en Contrarreloj"],
+	"miles": ["bolsa", 1, "Sale en las bolsas de botana"],   # Contrarreloj está apagado: ahora sale en bolsas
 }
 var avatar_id: String = "gatito"
 var user_name: String = ""
@@ -370,6 +373,8 @@ const EMOTES := {
 }
 const DEFAULT_EMOTES := ["six_seven", "skill_issue", "resbalo", "ez"]
 var owned_emotes: Array = []
+## Fotos de perfil que salieron en bolsas de botana (las de AVATAR_UNLOCKS con "bolsa")
+var owned_avatars: Array = []
 var equipped_emotes: Array = []
 var last_gift_day: String = ""
 var arena_points: int = 0
@@ -423,6 +428,7 @@ func load_economy() -> void:
 	if not FESTEJOS.has(festejo) or not owns_festejo(festejo):   # uno que ya no existe o que no tienes
 		festejo = "aleatorio"
 	owned_emotes = cfg.get_value("economy", "owned_emotes", [])
+	owned_avatars = cfg.get_value("economy", "owned_avatars", [])
 	shop_rot_period = int(cfg.get_value("economy", "shop_rot_period", -1))
 	shop_rot_ids = cfg.get_value("economy", "shop_rot_ids", [])
 	owned_shot_fx = cfg.get_value("economy", "owned_shot_fx", ["resortera"])
@@ -458,6 +464,8 @@ func load_economy() -> void:
 	game_mode = clampi(int(cfg.get_value("settings", "game_mode", GameMode.VS_AI)), 0, 1) as GameMode
 	player_count = clampi(int(cfg.get_value("settings", "player_count", 4)), 2, 4)
 	match_type = String(cfg.get_value("settings", "match_type", "billar"))
+	if not match_type in MODES_ON:
+		match_type = "billar"
 	marble_look = int(cfg.get_value("settings", "marble_look", 0))
 	casual_unlocked = int(cfg.get_value("economy", "casual_unlocked", 1))
 	casual_stars = cfg.get_value("economy", "casual_stars", {})
@@ -500,6 +508,7 @@ func save_economy() -> void:
 	cfg.set_value("economy", "festejo", festejo)
 	cfg.set_value("economy", "owned_festejos", owned_festejos)
 	cfg.set_value("economy", "owned_emotes", owned_emotes)
+	cfg.set_value("economy", "owned_avatars", owned_avatars)
 	cfg.set_value("economy", "owned_shot_fx", owned_shot_fx)
 	cfg.set_value("economy", "shop_rot_period", shop_rot_period)
 	cfg.set_value("economy", "shop_rot_ids", shop_rot_ids)
@@ -619,6 +628,8 @@ func avatar_progress(id: String) -> int:
 			return casual_unlocked
 		"rush":
 			return rush_best
+		"bolsa":
+			return 1 if owned_avatars.has(id) else 0
 		var k:
 			return int(stats.get(k, 0))
 
@@ -855,6 +866,7 @@ func _new_profile() -> void:
 	bags = [{"kind": "chica", "ready_at": 1}]  # la primera bolsa viene lista para abrir
 	owned_styles = STARTER_STYLES.duplicate()
 	owned_emotes = []
+	owned_avatars = []
 	owned_shot_fx = ["resortera"]
 	shop_rot_ids = []
 	shop_rot_period = -1
@@ -1166,6 +1178,17 @@ func open_bag(kind: String) -> Dictionary:
 		var fe := String(locked_fe.pick_random())
 		owned_festejos.append(fe)
 		result["festejo"] = fe
+	# Chance de foto de perfil de las que solo salen en bolsas
+	var locked_av: Array = []
+	for aid in AVATAR_UNLOCKS:
+		if String(AVATAR_UNLOCKS[aid][0]) == "bolsa" and not owned_avatars.has(aid):
+			locked_av.append(String(aid))
+	var av_chance := {"chica": 0.08, "mediana": 0.15, "familiar": 0.3}
+	if not locked_av.is_empty() and randf() < float(av_chance.get(kind, 0.1)):
+		var av := String(locked_av.pick_random())
+		owned_avatars.append(av)
+		result["foto"] = av
+		avatar_changed.emit()
 	if not missing.is_empty() and randf() < float(skin_chance.get(kind, 0.1)):
 		var sk := String(missing.pick_random())
 		owned_styles.append(sk)

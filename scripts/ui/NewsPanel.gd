@@ -17,6 +17,7 @@ const CATALOG := {
 	"reloj": ["EL RELOJ", "La manecilla barre la mesa mientras ruedan las canicas y brinca una hora cada turno.", Color(0.95, 0.3, 0.3)],
 	"estufa": ["LA ESTUFA", "Cada turno se prenden hornillas: si una canica pasa encima, sale disparada.", Color(1.0, 0.5, 0.1)],
 	"ruleta": ["LA RULETA", "Al tirar, arrastra en círculo lo que pasa encima. Si una canica se queda parada en ella, gira: verde = directo a tu botella, roja = +20 de adrenalina, negra = la escupe.", Color(0.85, 0.15, 0.2)],
+	"navidad": ["NAVIDAD", "Un pino en medio y regalos que estorban: todo rebota. Ojo con dónde dejas tu tiradora.", Color(0.30, 0.62, 0.30)],
 	"porteria": ["LA PORTERÍA", "No hay hoyos en las esquinas: mete gol en las porterías de las cabeceras.", Color(0.95, 0.95, 0.92)],
 	"paredes": ["PAREDES", "Bloques en medio de la mesa: rebotan como banda.", Color(0.8, 0.7, 0.55)],
 	"pinball": ["TRIANGULITOS", "Rebotan las canicas mucho más fuerte, como pinball.", Color(0.94, 0.86, 0.74)],

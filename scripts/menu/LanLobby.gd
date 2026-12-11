@@ -446,7 +446,7 @@ func _on_start(_setup: Dictionary) -> void:
 	# los dos teléfonos abren la mesa; el host la arma cuando el invitado avisa que ya cargó
 	Lan.match_on = true
 	Lan.stop_discovery()
-	get_tree().change_scene_to_file("res://scenes/NetBilliard.tscn")
+	Transition.go_to("res://scenes/NetBilliard.tscn")
 
 
 # ---------------------------------------------------------------- piezas

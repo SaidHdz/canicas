@@ -2,7 +2,7 @@
 
 Nombre oficial del juego: **Super Cursed Pool** (en tienda: "Super Cursed Pool: Billiards"). El repo, la carpeta, el servidor y el paquete Android (`com.canicas.juego`) siguen con "canicas"; la moneda común del juego sigue llamándose CANICAS.
 
-Estado al 10 de diciembre de 2026 (última versión publicada: **v0.9.15**, code 43, paquete `com.devdiavlo.supercursedpool`).
+Estado al 10 de diciembre de 2026 (última versión publicada: **v0.9.16**, code 44, paquete `com.devdiavlo.supercursedpool`).
 
 ## Qué es
 Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias", con estilo cel-shading (contornos de tinta, halftone).
@@ -340,6 +340,28 @@ Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias
   guardada en el nodo "UfoPool" del HUD), aro "carga" y globo ¡PAM! de ShotFX (nodos FxCargaRing / FxComicBurst).
 - JuiceManager e ImpactFX burst/polvo ya eran pools. Shader del KABOOM en EffectWarmup.
 
+## Transición entre partidas y modos apagados (sin publicar)
+- Autoload `Transition` (`scripts/Transition.gd`, shader `assets/shaders/transition_squares.gdshader`): los
+  cuadros del fondo del menú tapan la pantalla en diagonal (abajo-derecha → arriba-izquierda), sale un
+  "CONSEJO DE PRO" tonto (mínimo 1.5 s, traducido en `locale/parts/transicion.po`) y se destapa igual.
+  `Transition.go_to(escena)` / `Transition.cover_then(callable)` (OTRA PARTIDA). Se usa en jugar, volver al
+  menú, Carrera y en línea.
+- Billar: al empezar la ronda la mesa cae desde arriba (`_drop_table`, espera a `Transition.revealed`),
+  rebota con polvo y temblor, y luego aparecen las tiradoras y se reparten las canicas como antes.
+- Inicio: solo BILLAR 1V1 y CARRERA (`GameConfig.MODES_ON`). Caos, Contrarreloj y Reto diario siguen en el
+  código pero no se ven. Ojo: la foto "EL ASUSTADO" se gana en Contrarreloj y ahora no se puede conseguir.
+- Hoyos bordeados: `pocket_disc.gdshader` dibuja aro con tinta por dentro y por fuera. Donde la banda tapa
+  un hoyo, Arena pone copias encima (`_build_pocket_caps`, `SKIN_CAPS`: una a la altura del cojín y otra
+  de los ladrillos) que solo se pintan fuera del tapete (polígono `felt_poly` en el shader).
+- Foto "EL ASUSTADO" (miles): ya no es de Contrarreloj; sale en bolsas de botana (`owned_avatars`,
+  tipo "bolsa" en AVATAR_UNLOCKS; 8/15/30% según la bolsa).
+- Bolsas: cada toque llegaba doble (toque + clic emulado) y se brincaba una carta de cada dos;
+  BagOpener ignora el segundo toque en menos de 150 ms.
+- Pruebas de mapas en `wip/` (fuera del APK): `wip/navidad` (pino, luces, nieve; `MapaNevado.gd` usa la Arena real)
+  y `wip/agua` (estanque turquesa). Ideas y propuestas en `IDEAS.md`.
+- Shaders con `light()` propio: Godot multiplica DIFFUSE_LIGHT por ALBEDO al final y LIGHT_COLOR trae PI;
+  en `light()` va solo el factor de sombra (`mix(sombra/color, 1, lit) * LIGHT_COLOR / PI`).
+
 ## Ideas de mesas (pendientes; los modelos 3D los hace un amigo del usuario)
 - **Sartén:** el mapa es una sartén.
   - Un hoyo que cambia de lugar cada 2 tiros, con aviso antes de moverse.
@@ -362,3 +384,35 @@ Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias
 - Tirones: `EffectWarmup` ahora también precalienta los shaders de estelas (y cabeza), festejos (fuego, nuclear,
   rayo y luz del ovni), el rayo, y carga en otro hilo los modelos ovni_gato, diablero y tentáculo (se quedan en caché en
   `_keep`). Medido en PC: la primera vez de cada uno bajó de 3-8 ms a 0.1-0.6 ms (en el teléfono el ahorro es mayor).
+- Mesa NAVIDAD (`navidad` en SHAPES): pino en medio (`Pino.gd`, choca como tapón de radio 2.5), 4 regalos que
+  estorban (bloques de mod con modelo de `NavidadDeco.gift`), foquitos en la banda y nieve cayendo. Usa el material
+  de objetos del juego (`toon_object` + borde negro) y el tapete normal en azul nieve. Novedad "navidad" en NewsPanel.
+- Tutorial (`scripts/billiard/Tutorial.gd` + `_tuto_*` en BilliardMatch): solo en la primera partida contra la IA de
+  alguien sin partidas (`GameConfig.seen` "tutorial"; pruebas: `-- --tutorial`). Partida fija: mesa rect, rombo 3 y 3
+  con colores en orden fijo, rompes tú, sin eventos/zonas/reloj. Pasos: CÓMO TIRAR (deja pasar el dedo), LA BOTELLA
+  (pausa + ¡VA!), LOS TAZOS (+100 de adrenalina, toca un Tazo), LA DORADA (pausa). SALTAR lo quita. La IA apunta de
+  verdad pero falla 5-22° (más entre menos canicas le quedan), así el jugador gana sin que se note.
+- Festejo GATITO SCUBA (`scuba`, 700 canicas): tira de 36 cuadros `assets/festejos/scuba_cat.png` (138x200 c/u, 8
+  columnas, 15 fps) recortada del video de pantalla verde con borde de tinta; sale bailando parado en el hoyo 2.2 s.
+  Clip de tienda `assets/festejo_clips/scuba.ogv`.
+- Cono de la vergüenza (`Cono.gd`): el que pierde lo trae en su tiradora en la revancha (también en línea, cada
+  teléfono lo decide con su `_finish`); si gana, sale volando ("¡ADIÓS CONO!"). Sigue a la canica sin rodar y va muy
+  ladeado para que desde arriba se vea triángulo.
+- Tomatazo (`Tomatazo.gd`): botón rojo arriba del menú de JAJA, 2 por partida; la IA avienta 1 a veces cuando haces
+  falta. Tomate 3D (SubViewport, se arma desde el inicio con `prewarm` y se reusa) que vuela girando de tarjeta a
+  tarjeta; al pegar revienta: pedazos, semillas, gotas que se quedan pegadas, tallito y embarrado con shader
+  `tomate_splat` (manchas con mínimo suave, escurridos, brillo). En línea manda {"t": "tomate"}. Al usuario NO le
+  gustó el círculo blanco con rayos ni el anillo blanco del golpe (quitados).
+- CAUGHT IN 4K (`Replay4K.gd` + `_k4_*`): cada tiro guarda la posición de cada canica por cuadro de física; si fue
+  épico (3+ propias, 2 con 5+ choques), suerte (7+ rebotes) o desastre (tiradora adentro sin tocar nada) sale el botón
+  rojo 5 s. La repetición pausa, esconde las canicas y el HUD y dibuja copias en cámara lenta (x0.45) con barras, REC
+  y marca SUPER CURSED POOL. En línea no se pausa: el botón sale al final con el mejor tiro.
+- 4K en línea: el host decide qué tiro fue épico y manda {"t": "k4"}; el invitado arma el clip con lo que él grabó
+  (graba en su `_physics_process` mientras está en MOVING). Al final los dos tienen el botón.
+- Hoyo Portátil (cambiado): el humano toca la mesa donde lo quiere (`_hole_picking`, "AHÍ NO CABE" si no se puede);
+  la IA lo pone en medio; en línea manda {"t": "hoyo", x, z}. Tomatazo: 20 s de espera entre uno y otro, ícono =
+  el tomate 3D retratado una vez (`Tomatazo.icon_tex`).
+- Tironcitos del invitado en línea (ya pasaban en 0.9.15). Arreglado: el reloj de reproducción del invitado usa
+  tiempo REAL (antes usaba el del juego y el hit-stop se congelaba doble) y el host manda fotos cada <=24 ms aunque
+  esté en hit-stop. Quedan: congelones de hit-stop que vienen del host (a propósito, 0 por falta de datos) y
+  frenaditos leves (x0.8-0.9) cuando la red llega tarde.

@@ -252,7 +252,7 @@ func _build_ui() -> void:
 		if GameConfig.match_type == "casual":
 			_open_casual_map()
 		else:
-			get_tree().change_scene_to_file(GameConfig.get_match_scene()))
+			Transition.go_to(GameConfig.get_match_scene()))
 	if GameConfig.open_casual_map:
 		GameConfig.open_casual_map = false
 		_open_casual_map.call_deferred()

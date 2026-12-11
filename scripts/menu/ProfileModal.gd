@@ -101,7 +101,10 @@ func _ready() -> void:
 					_refresh_pics()
 				else:
 					var req: Array = GameConfig.AVATAR_UNLOCKS[id]
-					UiKit.toast(self, "%s (%d/%d)" % [tr(String(req[2])).to_upper(), GameConfig.avatar_progress(id), int(req[1])]))
+					if String(req[0]) == "bolsa":
+						UiKit.toast(self, tr(String(req[2])).to_upper())
+					else:
+						UiKit.toast(self, "%s (%d/%d)" % [tr(String(req[2])).to_upper(), GameConfig.avatar_progress(id), int(req[1])]))
 		pics.add_child(pic)
 		_pics[id] = pic
 	_refresh_pics()

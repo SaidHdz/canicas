@@ -8,7 +8,7 @@ signal config_changed
 
 var _mode_btn: Button
 var _type_btn: Button
-const MODES := ["billar", "casual", "caos", "rush", "reto"]
+const MODES := GameConfig.MODES_ON   # los demás (caos, rush, reto) están apagados por ahora
 const MODE_NAMES := {"billar": "BILLAR 1V1", "casual": "CARRERA", "caos": "CAOS", "rush": "CONTRARRELOJ", "reto": "RETO DIARIO"}
 const MODE_DESC := {
 	"billar": "1 contra 1: mete tus canicas antes que el rival",
@@ -82,7 +82,7 @@ func _ready() -> void:
 	mv.add_theme_constant_override("separation", 6)
 	mode_panel.add_child(mv)
 	var seg := GridContainer.new()
-	seg.columns = 3
+	seg.columns = MODES.size()
 	seg.add_theme_constant_override("h_separation", 8)
 	seg.add_theme_constant_override("v_separation", 8)
 	mv.add_child(seg)

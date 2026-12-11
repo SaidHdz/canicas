@@ -256,6 +256,22 @@ func apply_table_theme(idx: int) -> void:
 			m.set_shader_parameter("color_b", th["bg_b"])
 			m.set_shader_parameter("square_size", 2.4)
 			m.set_shader_parameter("grid_strength", 0.0)
+	if christmas:
+		_apply_christmas_colors()
+
+
+func _apply_christmas_colors() -> void:
+	var deco = load("res://scripts/billiard/NavidadDeco.gd")
+	_felt_color = deco.FELT
+	if _skin_felt_mat:
+		_skin_felt_mat.set_shader_parameter("felt_color", _felt_color)
+	set_rail_color(deco.RAIL)
+	var bg := get_parent().get_node_or_null("BackgroundFloor") as MeshInstance3D
+	if bg:
+		var m := bg.get_surface_override_material(0) as ShaderMaterial
+		if m:
+			m.set_shader_parameter("color_a", deco.BG_A)
+			m.set_shader_parameter("color_b", deco.BG_B)
 
 
 var _shape_body: StaticBody3D = null
@@ -993,6 +1009,14 @@ var _skin_felt_mat: ShaderMaterial = null
 var _skin_rail_mat: ShaderMaterial = null
 var _skin_pocket_mat: ShaderMaterial = null
 var _skin_pocket_mmi: MultiMeshInstance3D = null
+var _skin_cap_mmis: Array[MultiMeshInstance3D] = []   # hoyos recortados en la banda (donde la banda los tapa)
+var _skin_cap_mat: ShaderMaterial = null
+var _skin_cap_mat_hi: ShaderMaterial = null
+var _skin_poly := PackedVector2Array()
+## Mesa "navidad": tapete nevado, ladrillos de galleta y fondo nevado (lo pone BilliardMatch)
+var christmas := false
+## Copias del hoyo encima de la banda (ver RailBuilder): [altura, desde, hasta] (distancia a la orilla)
+const SKIN_CAPS := [[0.64, 0.0, 0.32], [1.13, 0.32, 99.0]]
 var _skin_pockets: Array[Vector2] = []
 var _skin_pocket_r: float = 1.1
 var _skin_lids: Dictionary = {}       # índice de hoyo -> 0..1
@@ -1012,6 +1036,7 @@ func build_table_skin(pts: Array) -> void:
 	var poly := PackedVector2Array(pts)
 	if Geometry2D.is_polygon_clockwise(poly):
 		poly.reverse()
+	_skin_poly = poly
 	_skin_felt_mat = ShaderMaterial.new()
 	_skin_felt_mat.shader = FELT_SHADER
 	_skin_rail_mat = ShaderMaterial.new()
@@ -1030,6 +1055,20 @@ func build_table_skin(pts: Array) -> void:
 	_skin_pocket_mat = ShaderMaterial.new()
 	_skin_pocket_mat.shader = POCKET_SHADER
 	_skin_pocket_mmi = null
+	var fp := PackedVector2Array()
+	for k in mini(poly.size(), 64):
+		fp.append(poly[k])
+	_skin_cap_mat = ShaderMaterial.new()
+	_skin_cap_mat.shader = POCKET_SHADER
+	_skin_cap_mat.set_shader_parameter("cap", true)
+	_skin_cap_mat.set_shader_parameter("felt_poly", fp)
+	_skin_cap_mat.set_shader_parameter("felt_n", fp.size())
+	_skin_cap_mat_hi = _skin_cap_mat.duplicate()
+	_skin_cap_mat.set_shader_parameter("band_min", SKIN_CAPS[0][1])
+	_skin_cap_mat.set_shader_parameter("band_max", SKIN_CAPS[0][2])
+	_skin_cap_mat_hi.set_shader_parameter("band_min", SKIN_CAPS[1][1])
+	_skin_cap_mat_hi.set_shader_parameter("band_max", SKIN_CAPS[1][2])
+	_skin_cap_mmis.clear()
 	_build_pocket_discs()
 	_update_skin_colors()
 
@@ -1128,6 +1167,51 @@ func _build_pocket_discs() -> void:
 	_skin_root.add_child(_skin_pocket_mmi)
 	_skin_pocket_mat.set_shader_parameter("radius", _skin_pocket_r)
 	_skin_pocket_mat.set_shader_parameter("half_size", half)
+	_build_pocket_caps(quad, half)
+
+
+## Copias de los hoyos a la altura de la banda, solo para los que la banda tapa (se ven recortados).
+func _build_pocket_caps(quad: Mesh, half: float) -> void:
+	for m in _skin_cap_mmis:
+		if is_instance_valid(m):
+			m.queue_free()
+	_skin_cap_mmis.clear()
+	if _skin_cap_mat == null or _skin_poly.size() < 3:
+		return
+	var reach := _skin_pocket_r * 1.12 + 0.17
+	var idx: Array[int] = []
+	for i in range(_skin_pockets.size()):
+		var pk := _skin_pockets[i]
+		var inside := Geometry2D.is_point_in_polygon(pk, _skin_poly)
+		var near := 99.0
+		for k in range(_skin_poly.size()):
+			var cp := Geometry2D.get_closest_point_to_segment(pk, _skin_poly[k], _skin_poly[(k + 1) % _skin_poly.size()])
+			near = minf(near, cp.distance_to(pk))
+		if not inside or near < reach:
+			idx.append(i)
+	if idx.is_empty():
+		return
+	for c in range(SKIN_CAPS.size()):
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = quad
+		mm.instance_count = idx.size()
+		for j in range(idx.size()):
+			var pk := _skin_pockets[idx[j]]
+			mm.set_instance_transform(j, Transform3D(Basis.IDENTITY, Vector3(pk.x, float(SKIN_CAPS[c][0]), pk.y)))
+			mm.set_instance_custom_data(j, Color(float(_skin_lids.get(idx[j], 0.0)), 0, 0, 0))
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "PocketCaps%d" % c
+		mmi.multimesh = mm
+		mmi.material_override = _skin_cap_mat if c == 0 else _skin_cap_mat_hi
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.set_meta("idx", idx)
+		_skin_root.add_child(mmi)
+		_skin_cap_mmis.append(mmi)
+	for cm in [_skin_cap_mat, _skin_cap_mat_hi]:
+		cm.set_shader_parameter("radius", _skin_pocket_r)
+		cm.set_shader_parameter("half_size", half)
 
 
 ## Tapa de un hoyo (0 abierto, 1 cerrado) para los hoyos que parpadean.
@@ -1135,6 +1219,12 @@ func set_pocket_lid(i: int, amount: float) -> void:
 	_skin_lids[i] = amount
 	if _skin_pocket_mmi and is_instance_valid(_skin_pocket_mmi) and i < _skin_pocket_mmi.multimesh.instance_count:
 		_skin_pocket_mmi.multimesh.set_instance_custom_data(i, Color(amount, 0, 0, 0))
+	for cm in _skin_cap_mmis:
+		if is_instance_valid(cm):
+			var idx: Array = cm.get_meta("idx", [])
+			var j := idx.find(i)
+			if j >= 0:
+				cm.multimesh.set_instance_custom_data(j, Color(amount, 0, 0, 0))
 
 
 func clear_pocket_lids() -> void:
@@ -1148,9 +1238,10 @@ func _update_skin_colors() -> void:
 	if _skin_rail_mat:
 		_skin_rail_mat.set_shader_parameter("rail_color", _rail_color)
 		_skin_rail_mat.set_shader_parameter("ink_color", ink)
-	if _skin_pocket_mat:
-		_skin_pocket_mat.set_shader_parameter("lip_color", _felt_color * 0.7)
-		_skin_pocket_mat.set_shader_parameter("ink_color", ink)
+	for pm in [_skin_pocket_mat, _skin_cap_mat, _skin_cap_mat_hi]:
+		if pm:
+			pm.set_shader_parameter("lip_color", _felt_color * 0.7)
+			pm.set_shader_parameter("ink_color", ink)
 
 
 ## Zona del piso (hielo, aceite o banda transportadora). angle: hacia dónde empuja la banda.

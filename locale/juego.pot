@@ -50,6 +50,9 @@ msgstr ""
 msgid "%s AÚN TE ESPERA"
 msgstr ""
 
+msgid "%s ESCOGE DÓNDE VA EL HOYO"
+msgstr ""
+
 msgid "%s NV%d: %s"
 msgstr ""
 
@@ -60,6 +63,9 @@ msgid "%s SALIÓ DE LA PARTIDA"
 msgstr ""
 
 msgid "%s SE FUE"
+msgstr ""
+
+msgid "%s TRAE EL CONO"
 msgstr ""
 
 msgid "%s · %d PTS"
@@ -209,7 +215,13 @@ msgstr ""
 msgid "Algo falló. Vuelve a intentar."
 msgstr ""
 
+msgid "Apuntar ayuda bastante."
+msgstr ""
+
 msgid "Aro verde neón y humo oscuro"
+msgstr ""
+
+msgid "Arrastra hacia atrás para apuntar y suelta para tirar. ¡Pégale a TU canica!"
 msgstr ""
 
 msgid "Atraviesas las canicas rivales este tiro"
@@ -383,6 +395,9 @@ msgstr ""
 msgid "CONECTANDO CON %s..."
 msgstr ""
 
+msgid "CONSEJO DE PRO"
+msgstr ""
+
 msgid "CONSÍGUELO EN LA TIENDA"
 msgstr ""
 
@@ -411,6 +426,9 @@ msgid "CUADROS"
 msgstr ""
 
 msgid "CUÉNTANOS TU IDEA"
+msgstr ""
+
+msgid "Cada canica TUYA que metes llena tu botella. Si se cae tu tiradora es FALTA."
 msgstr ""
 
 msgid "Cada semana publicamos aquí las mejores ideas que nos mandan.\n¡Manda la tuya en TU IDEA!"
@@ -449,6 +467,12 @@ msgstr ""
 msgid "Cuadros de dos colores"
 msgstr ""
 
+msgid "Cuando dudes, tira."
+msgstr ""
+
+msgid "Cuando llenas tu botella sale la DORADA: métela para ganar. Si la metes antes, ¡pierdes!"
+msgstr ""
+
 msgid "CÓDIGO"
 msgstr ""
 
@@ -458,10 +482,16 @@ msgstr ""
 msgid "CÓDIGO DE TU SALA"
 msgstr ""
 
+msgid "CÓMO TIRAR"
+msgstr ""
+
 msgid "Círculo blanco con estrella"
 msgstr ""
 
 msgid "DADOS"
+msgstr ""
+
+msgid "DESASTRE TOTAL"
 msgstr ""
 
 msgid "DESLIZA PARA GIRARLO · DOBLE TOQUE LO ENDEREZA"
@@ -635,7 +665,16 @@ msgstr ""
 msgid "EXTRAS POR SER %s: %d"
 msgstr ""
 
+msgid "Echarle la culpa al lag también es una estrategia."
+msgstr ""
+
 msgid "Ej: que salga un pollo gritando cuando metes 3 seguidas"
+msgstr ""
+
+msgid "El 100% de los tiros que no haces no entran."
+msgstr ""
+
+msgid "El bot no tiene sentimientos. Todavía."
 msgstr ""
 
 msgid "El hoyo que más le sirve al rival se encoge en su próximo turno"
@@ -710,6 +749,9 @@ msgstr ""
 msgid "FIN DE LA RONDA"
 msgstr ""
 
+msgid "FOTO DE PERFIL NUEVA"
+msgstr ""
+
 msgid "FRANCOTIRADOR"
 msgstr ""
 
@@ -747,6 +789,9 @@ msgid "GARRAFÓN"
 msgstr ""
 
 msgid "GATITO"
+msgstr ""
+
+msgid "GATITO SCUBA"
 msgstr ""
 
 msgid "GIS"
@@ -806,9 +851,6 @@ msgstr ""
 msgid "Hay poca gente buscando ahorita. Puedes seguir esperando o jugar contra la IA."
 msgstr ""
 
-msgid "Haz 300 puntos en Contrarreloj"
-msgstr ""
-
 msgid "IA %d"
 msgstr ""
 
@@ -863,6 +905,9 @@ msgstr ""
 msgid "LA BANQUETA"
 msgstr ""
 
+msgid "LA BOTELLA"
+msgstr ""
+
 msgid "LA CANCHA"
 msgstr ""
 
@@ -908,6 +953,9 @@ msgstr ""
 msgid "LLENO"
 msgstr ""
 
+msgid "LOS TAZOS"
+msgstr ""
+
 msgid "LUMBRE"
 msgstr ""
 
@@ -918,6 +966,9 @@ msgid "La X de cromo verde flotando en vidrio negro"
 msgstr ""
 
 msgid "La manecilla barre la mesa mientras ruedan las canicas y brinca una hora cada turno."
+msgstr ""
+
+msgid "La mesa no se mueve. Bueno, a veces sí."
 msgstr ""
 
 msgid "La mesa se inclina hacia un lado durante tu tiro y todo rueda para allá"
@@ -941,7 +992,13 @@ msgstr ""
 msgid "Las bandas y bumpers rebotan con mucha más fuerza este tiro"
 msgstr ""
 
+msgid "Las canicas de tu color son tuyas. Quién lo diría."
+msgstr ""
+
 msgid "Las canicas patinan: casi no frenan encima."
+msgstr ""
+
+msgid "Las canicas son redondas. Úsalo a tu favor."
 msgstr ""
 
 msgid "Las tiradoras cambian de lugar"
@@ -953,10 +1010,16 @@ msgstr ""
 msgid "Llega al nivel 10 de Carrera"
 msgstr ""
 
+msgid "Los Tazos sirven más si los usas."
+msgstr ""
+
 msgid "Los hoyos cambian de lugar cada turno durante 4 turnos"
 msgstr ""
 
 msgid "Los hoyos jalan tus canicas este tiro"
+msgstr ""
+
+msgid "Los hoyos no muerden. Casi nunca."
 msgstr ""
 
 msgid "Lunares grandes y chiquitos"
@@ -1043,6 +1106,12 @@ msgstr ""
 msgid "Mate con chispitas de colores"
 msgstr ""
 
+msgid "Mete las canicas en los hoyos. De nada."
+msgstr ""
+
+msgid "Meter tu tiradora es malo. Muy malo."
+msgstr ""
+
 msgid "Mi abuelita tira mejor"
 msgstr ""
 
@@ -1065,6 +1134,9 @@ msgid "Métela cuando ya no te queden canicas para ganar. Si la metes antes, ¡p
 msgstr ""
 
 msgid "NADIE ROMPE, LO HAGO YO"
+msgstr ""
+
+msgid "NAVIDAD"
 msgstr ""
 
 msgid "NINGUNO"
@@ -1131,6 +1203,9 @@ msgid "NV%d · %d/%d"
 msgstr ""
 
 msgid "Nebulosa que se mueve y estrellas que titilan"
+msgstr ""
+
+msgid "Ninguna canica salió lastimada en este juego. Bueno, algunas."
 msgstr ""
 
 msgid "Niveles sin fin: limpia la mesa con pocos tiros y gana estrellas"
@@ -1301,6 +1376,9 @@ msgstr ""
 msgid "Por internet desde donde sea, o en la misma Wi-Fi sin internet"
 msgstr ""
 
+msgid "Practica. O no. Tú sabrás."
+msgstr ""
+
 msgid "Puedes mandar otra idea %s (el lunes)."
 msgstr ""
 
@@ -1400,6 +1478,9 @@ msgstr ""
 msgid "Resbaloso: la canica sigue de largo y no se para."
 msgstr ""
 
+msgid "Respirar entre tiros es opcional, pero se recomienda."
+msgstr ""
+
 msgid "RÉCORD: %d"
 msgstr ""
 
@@ -1419,6 +1500,9 @@ msgid "SALIR DE LA SALA"
 msgstr ""
 
 msgid "SALISTE DE LA PARTIDA"
+msgstr ""
+
+msgid "SALTAR"
 msgstr ""
 
 msgid "SE ABREN AL COMPRARLAS"
@@ -1493,6 +1577,9 @@ msgstr ""
 msgid "Sale echando lumbre con chispitas"
 msgstr ""
 
+msgid "Sale en las bolsas de botana"
+msgstr ""
+
 msgid "Sale forrada de magma y va goteando"
 msgstr ""
 
@@ -1508,6 +1595,15 @@ msgstr ""
 msgid "Se vuelve una luz con su raya dorada"
 msgstr ""
 
+msgid "Si la canica entra, cuenta."
+msgstr ""
+
+msgid "Si no le pegas a nada, no pasa nada."
+msgstr ""
+
+msgid "Si pierdes, intenta ganar."
+msgstr ""
+
 msgid "Si tu tiradora toca una canica rival, el rival pierde su turno. 2 veces por partida"
 msgstr ""
 
@@ -1518,9 +1614,6 @@ msgid "Solo tú buscando ahorita"
 msgstr ""
 
 msgid "Sopla hacia un lado durante 3 tiros de cada uno"
-msgstr ""
-
-msgid "Suelta un hoyo extra en medio de la mesa durante tu tiro"
 msgstr ""
 
 msgid "TABLERO"
@@ -1574,7 +1667,13 @@ msgstr ""
 msgid "TIROS %d"
 msgstr ""
 
+msgid "TOCA DONDE QUIERES EL HOYO"
+msgstr ""
+
 msgid "TOCA EL TAZO DE TU MAZO QUE QUIERES CAMBIAR POR %s"
+msgstr ""
+
+msgid "TOCA PARA SALIR"
 msgstr ""
 
 msgid "TOCA PARA SEGUIR"
@@ -1590,6 +1689,12 @@ msgid "TOCA UNA DE TUS CANICAS"
 msgstr ""
 
 msgid "TODOS"
+msgstr ""
+
+msgid "TOMATAZO (%d)"
+msgstr ""
+
+msgid "TOMATAZO EN %d s"
 msgstr ""
 
 msgid "TORMENTA DE CORCHOLATAS"
@@ -1682,6 +1787,12 @@ msgstr ""
 msgid "Tiene otra versión del juego"
 msgstr ""
 
+msgid "Tirar más fuerte hace que la canica vaya más fuerte."
+msgstr ""
+
+msgid "Toca la mesa y pon un hoyo extra donde quieras (dura tu tiro)"
+msgstr ""
+
 msgid "Toca la pantalla mientras ruedas para frenar en seco"
 msgstr ""
 
@@ -1710,6 +1821,9 @@ msgid "Tu juego es de otra versión. Actualízalo para jugar en línea."
 msgstr ""
 
 msgid "Tu primer turno tiras 2 veces y +50 de adrenalina"
+msgstr ""
+
+msgid "Tu rival también quiere ganar. Qué raro."
 msgstr ""
 
 msgid "Tu tiradora crece 40% en tamaño y peso este tiro"
@@ -1743,6 +1857,9 @@ msgid "Un dado dice hacia dónde y otro cuántos segundos se mueven tus canicas"
 msgstr ""
 
 msgid "Un ovni se lleva 2 de tus canicas y las deja junto a los hoyos"
+msgstr ""
+
+msgid "Un pino en medio y regalos que estorban: todo rebota. Ojo con dónde dejas tu tiradora."
 msgstr ""
 
 msgid "Un planeta que te sigue con la mirada"
@@ -1907,6 +2024,9 @@ msgstr ""
 msgid "¡ACEPTAR REVANCHA!"
 msgstr ""
 
+msgid "¡ADIÓS CONO!"
+msgstr ""
+
 msgid "¡AL HOYO!"
 msgstr ""
 
@@ -1968,6 +2088,9 @@ msgid "¡COMBO x%d!"
 msgstr ""
 
 msgid "¡COMBO x%d! OTRA VEZ"
+msgstr ""
+
+msgid "¡CONO DE LA VERGÜENZA!"
 msgstr ""
 
 msgid "¡CORCHOLATA!"
@@ -2186,6 +2309,9 @@ msgstr ""
 msgid "¡PUM!"
 msgstr ""
 
+msgid "¡PURA SUERTE!"
+msgstr ""
+
 msgid "¡PÚAS! LAS CANICAS REGRESAN"
 msgstr ""
 
@@ -2279,6 +2405,9 @@ msgstr ""
 msgid "¡TIRADORA!"
 msgstr ""
 
+msgid "¡TIRAZO ÉPICO!"
+msgstr ""
+
 msgid "¡TOC!"
 msgstr ""
 
@@ -2298,6 +2427,9 @@ msgid "¡TURBO ESCUDO!"
 msgstr ""
 
 msgid "¡TURNO DOBLE! TIRA OTRA VEZ"
+msgstr ""
+
+msgid "¡Te llenamos la ADRENALINA! Toca un Tazo para usar su poder."
 msgstr ""
 
 msgid "¡TÓMALAS!"

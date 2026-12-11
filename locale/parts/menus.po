@@ -365,6 +365,9 @@ msgstr "NEW CELEBRATION"
 msgid "FRASE NUEVA"
 msgstr "NEW QUIP"
 
+msgid "FOTO DE PERFIL NUEVA"
+msgstr "NEW PFP UNLOCKED"
+
 msgid "¡SKIN NUEVA!"
 msgstr "NEW SKIN!"
 

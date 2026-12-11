@@ -6,7 +6,14 @@ class_name Festejos
 ##   "faahhh" — letrero gigante "FAAAHHH" con su sonido (assets/festejos/faahhh.*)
 ##   "nuclear" — hongo nuclear visto desde arriba (como la cámara): destello, onda con polvo y sombrero que se enrolla
 
-const KINDS := ["kaboom", "faahhh", "nuclear", "ovni"]
+const KINDS := ["kaboom", "faahhh", "nuclear", "ovni", "scuba"]
+## Gatito scuba: tira de 36 cuadros (15 por segundo) recortada del video de pantalla verde, con borde de tinta
+const SCUBA_TEX := preload("res://assets/festejos/scuba_cat.png")
+const SCUBA_CELL := Vector2(138, 200)
+const SCUBA_N := 36
+const SCUBA_COLS := 8
+const SCUBA_FPS := 15.0
+const SCUBA_SECS := 2.2
 const UFO_MODEL := "res://assets/models/ovni_gato.glb"
 const UFO_BOX := Vector2(300, 560)   # recuadro del ovni 3D (alto: el rayo baja hasta la canica dentro de la misma vista)
 const UFO_REF_H := 240.0             # alto con el que se ajustó el tamaño del gato (la cámara abre más para no cambiarlo)
@@ -42,6 +49,7 @@ var _beam3d: MeshInstance3D = null
 var _spot3d: MeshInstance3D = null
 var _manual := false       # ovni manejado desde fuera (Tazo Abducción): sin la animación del festejo
 var _dot_r := 12.0
+var _pop := 0.0            # gatito scuba: qué tanto ha salido (0 a 1)
 
 
 ## kind "ovni" llama on_done al dejar la canica en la botella (reemplaza el vuelo normal).
@@ -138,6 +146,14 @@ func _start() -> void:
 			_start_shader(NUKE, Vector2(5.6, 5.6), 0.62, 1.8, 0.27)   # chico y corto: que no tape la mesa
 			var tw := create_tween().set_ignore_time_scale(true)
 			tw.tween_property(self, "_flash", 0.0, 0.3)
+		"scuba":
+			# sale brincando junto al hoyo, baila un ratito y se mete
+			_t = randf() * 2.0
+			var tw := create_tween().set_ignore_time_scale(true)
+			tw.tween_property(self, "_pop", 1.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_interval(SCUBA_SECS)
+			tw.tween_property(self, "_pop", 0.0, 0.16).set_ease(Tween.EASE_IN)
+			tw.tween_callback(queue_free)
 		"faahhh":
 			var snd := _find("faahhh", ["ogg", "wav", "mp3"])
 			var p := AudioStreamPlayer.new()
@@ -159,6 +175,8 @@ func _start() -> void:
 
 
 func _process(delta: float) -> void:
+	if kind == "scuba":
+		_t += delta
 	if kind == "ovni":
 		_t += delta
 		if _ufo_view:
@@ -247,6 +265,21 @@ func _draw() -> void:
 			_draw_faahhh()
 		"nuclear":
 			_draw_nuclear()
+		"scuba":
+			_draw_scuba()
+
+
+func _draw_scuba() -> void:
+	if _pop <= 0.01:
+		return
+	var fr := int(_t * SCUBA_FPS) % SCUBA_N
+	var src := Rect2(Vector2(fr % SCUBA_COLS, fr / SCUBA_COLS) * SCUBA_CELL, SCUBA_CELL)
+	var h := clampf(hole_px * 2.7, 140.0, 200.0) * _pop
+	var w := h * SCUBA_CELL.x / SCUBA_CELL.y
+	var feet := _a + Vector2(0, -hole_px * 0.1)
+	# sombrita en el piso
+	_ellipse(feet + Vector2(0, -h * 0.03), Vector2(w * 0.34, h * 0.06), Color(INK, 0.35 * _pop))
+	draw_texture_rect_region(SCUBA_TEX, Rect2(feet - Vector2(w * 0.5, h * 0.97), Vector2(w, h)), src)
 
 
 func _draw_nuclear() -> void:
