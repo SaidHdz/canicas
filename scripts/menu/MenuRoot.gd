@@ -52,7 +52,12 @@ func _ready() -> void:
 	_go_to(1, false)
 	_announce_unlocks.call_deferred()
 	# saliste de una partida en red y tu amigo aún te espera: NO / ENTRAR
-	(func() -> void: ReturnPrompt.open_if_needed(_ui)).call_deferred()
+	(func() -> void:
+		if ReturnPrompt.open_if_needed(_ui) == null:
+			# la oferta sale un ratito después: primero se ve el menú (y ya cargaron las texturas de las bolsas)
+			get_tree().create_timer(1.0).timeout.connect(func() -> void:
+				if is_inside_tree():
+					OfferPopup.open_if_due(_ui))).call_deferred()
 	# nombre único y regalos del servidor (si no hay internet no pasa nada)
 	Api.gifts_arrived.connect(_show_gifts)
 	Api.sync_name()

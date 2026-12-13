@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dmjoevie2umei"
+path="res://.godot/imported/bolsa_ziploc.obj-8dea0f7f42447e96d25700fe27e0814e.mesh"
+
+[deps]
+
+files=["res://.godot/imported/bolsa_ziploc.obj-8dea0f7f42447e96d25700fe27e0814e.mesh"]
+
+source_file="res://assets/models/bolsa_ziploc.obj"
+dest_files=["res://.godot/imported/bolsa_ziploc.obj-8dea0f7f42447e96d25700fe27e0814e.mesh", "res://.godot/imported/bolsa_ziploc.obj-8dea0f7f42447e96d25700fe27e0814e.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

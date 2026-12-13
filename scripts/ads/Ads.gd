@@ -16,6 +16,7 @@ extends Node
 
 signal no_ads_changed
 signal price_changed(price: String)
+signal product_granted(product: String)   # se entregó un paquete u oferta pagada
 
 const EVERY_MIN := 4            # partidas entre un intersticial y otro (al azar entre MIN y MAX)
 const EVERY_MAX := 5
@@ -29,6 +30,7 @@ const COIN_ADS_PER_DAY := 2     # monedas = moneda premium: poquitas
 const COINS_PER_AD := 1
 
 var price := ""                 # precio de Sin anuncios que da Play (vacío hasta que conteste)
+var product_prices := {}        # precios de Play de paquetes y ofertas (id -> "$29.00")
 
 var _backend: Node = null
 var _billing: Node = null
@@ -54,7 +56,15 @@ func _ready() -> void:
 		_backend.rewarded_failed.connect(_on_rewarded_failed)
 	if Engine.has_singleton("GodotGooglePlayBilling"):
 		_billing = (load("res://scripts/ads/BillingBackend.gd") as GDScript).new()
+		for pid in GameConfig.PRODUCTS:
+			_billing.products.append(String(pid))
+			if bool(GameConfig.PRODUCTS[pid].get("consumable", false)):
+				_billing.consumables.append(String(pid))
 		add_child(_billing)
+		_billing.product_price.connect(func(pid: String, p: String) -> void:
+			product_prices[pid] = p
+			price_changed.emit(price))
+		_billing.purchased.connect(_on_purchased)
 		_billing.price_ready.connect(func(p: String) -> void:
 			price = p
 			price_changed.emit(p))
@@ -212,6 +222,33 @@ func buy_no_ads() -> void:
 		_billing.buy(AdIds.NO_ADS_PRODUCT)
 	elif _fake:
 		_on_owned(AdIds.NO_ADS_PRODUCT, true)
+
+
+# ------------------------------------------------------------------ paquetes y ofertas (dinero real)
+
+## ¿Se pueden comprar ya? (Play conectado, o anuncios de prueba en PC)
+func can_buy_products() -> bool:
+	return _billing != null or _fake
+
+
+func product_price(id: String) -> String:
+	if product_prices.has(id):
+		return String(product_prices[id])
+	return String((GameConfig.PRODUCTS.get(id, {}) as Dictionary).get("price", ""))
+
+
+func buy_product(id: String) -> void:
+	if not GameConfig.PRODUCTS.has(id) or GameConfig.owns_product(id):
+		return
+	if _billing:
+		_billing.buy(id)
+	elif _fake:
+		_on_purchased(id, "", true)
+
+
+func _on_purchased(product: String, token: String, _just_bought: bool) -> void:
+	if GameConfig.grant_product(product, token):
+		product_granted.emit(product)
 
 
 func _on_owned(product: String, _just_bought: bool) -> void:

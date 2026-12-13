@@ -6,6 +6,12 @@ extends Node
 
 signal price_ready(price: String)
 signal owned(product: String, just_bought: bool)
+signal purchased(product: String, token: String, just_bought: bool)   # todos los pagos (paquetes y ofertas)
+signal product_price(product: String, price: String)
+
+## Los que se gastan (ofertas de bolsas): se "consumen" para poder comprarlos otra vez.
+var consumables: PackedStringArray = []
+var products: PackedStringArray = []
 
 const RETRY_TIME := 5.0
 
@@ -43,7 +49,9 @@ func buy(product: String) -> void:
 
 
 func _on_connected() -> void:
-	_client.query_product_details(PackedStringArray([AdIds.NO_ADS_PRODUCT]), BillingClient.ProductType.INAPP)
+	var ids := PackedStringArray([AdIds.NO_ADS_PRODUCT])
+	ids.append_array(products)
+	_client.query_product_details(ids, BillingClient.ProductType.INAPP)
 	_client.query_purchases(BillingClient.ProductType.INAPP)
 
 
@@ -56,8 +64,14 @@ func _on_product_details(result: Dictionary) -> void:
 		return
 	for details: Dictionary in result.get("product_details", []):
 		var offers = details.get("one_time_purchase_offer_details_list")
-		if String(details.get("product_id", "")) == AdIds.NO_ADS_PRODUCT and offers is Array and not offers.is_empty():
-			price_ready.emit(String(offers[0].get("formatted_price", "")))
+		if not (offers is Array) or offers.is_empty():
+			continue
+		var pid := String(details.get("product_id", ""))
+		var fp := String(offers[0].get("formatted_price", ""))
+		if pid == AdIds.NO_ADS_PRODUCT:
+			price_ready.emit(fp)
+		else:
+			product_price.emit(pid, fp)
 
 
 ## Llega al preguntar lo comprado (updated = false) y cada vez que termina un pago (updated = true).
@@ -69,9 +83,18 @@ func _on_purchases(result: Dictionary, updated: bool) -> void:
 		# los pagos pendientes (efectivo, transferencia) se entregan hasta que se confirman
 		if purchase.get("purchase_state", 0) != BillingClient.PurchaseState.PURCHASED:
 			continue
+		var token := String(purchase.get("purchase_token", ""))
+		var consume := false
 		for product: String in purchase.get("product_ids", []):
 			owned.emit(product, updated and _buying)
-		if not purchase.get("is_acknowledged", false):
-			_client.acknowledge_purchase(purchase["purchase_token"])
+			purchased.emit(product, token, updated and _buying)
+			if consumables.has(product):
+				consume = true
+		# primero se entrega (arriba) y luego se avisa a Play; si la app se cierra antes, Play lo
+		# vuelve a mandar y GameConfig no lo da doble (guarda el token)
+		if consume:
+			_client.consume_purchase(token)
+		elif not purchase.get("is_acknowledged", false):
+			_client.acknowledge_purchase(token)
 	if updated:
 		_buying = false

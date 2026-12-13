@@ -651,6 +651,7 @@ func _apply_player_appearance() -> void:
 
 	if eff_look >= 0:
 		_surface_mat.set_shader_parameter("look", eff_look)
+		_surface_mat.set_shader_parameter("eyes_3d", GameConfig.style_deco(style_id) == "ojotes")
 		_surface_mat.set_shader_parameter("primary_color", marble_color)
 		_surface_mat.set_shader_parameter("secondary_color", secondary_color)
 		_outline_mat.set_shader_parameter("outline_width", 0.035)
@@ -668,8 +669,29 @@ func _apply_player_appearance() -> void:
 
 	_update_matona_shader_glow()
 	sphere_mesh.material_override = _surface_mat
+	_apply_deco()
 	if ribbon and eff_look < 0:
 		ribbon.trail_color = marble_color.lerp(Color.WHITE, 0.18)
+
+
+var _deco: Node3D = null
+var _deco_key := ""
+
+
+## Espinas / púas / cuernos de las skins con relieve: cuelgan de la esfera (ruedan con ella) y no
+## tienen colisión, así que no cambian cómo choca la canica.
+func _apply_deco() -> void:
+	var kind := GameConfig.style_deco(style_id)
+	var key := "%s:%s:%s" % [kind, marble_color.to_html(), secondary_color.to_html()]
+	if key == _deco_key:
+		return
+	_deco_key = key
+	if _deco and is_instance_valid(_deco):
+		_deco.queue_free()
+	_deco = null
+	if kind != "":
+		_deco = MarbleDeco.build(kind, MARBLE_RADIUS, marble_color, secondary_color)
+		sphere_mesh.add_child(_deco)
 
 
 ## Cambia a acabado plano (o de vuelta con -1) y vuelve a pintar.

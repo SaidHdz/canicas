@@ -1,22 +1,33 @@
 extends Control
 class_name SearchPanel
-## BUSCAR RIVAL: entra a la fila del relay (Lan.search_online) y espera a que lo junten con alguien
-## de nivel parecido. Muestra cuánto lleva y cuántos buscan; si tarda, ofrece jugar vs IA mientras.
-## Al encontrar rival enseña la tarjeta TÚ VS ÉL y los dos entran solos a la mesa en red.
+## BUSCAR RIVAL (lo abre JUGAR en billar): entra a la fila del relay (Lan.search_online) y enseña
+## tu tarjeta contra una ruleta de fotos. Si junta a alguien real, la ruleta para en su foto y los dos
+## entran solos a la mesa en red. Si en unos segundos no hay nadie (o no hay internet), la ruleta para
+## en un jugador bot con nombre (GameConfig.new_bot_rival) y arranca la partida contra él: para el
+## jugador se ve igual que uno real.
 
-const OFFER_AI_AFTER := 25.0
+const BOT_MIN := 6.0              # segundos buscando antes de caer con un bot
+const BOT_MAX := 12.0
+const ROULETTE_STEP := 0.09
+const LINES := ["CALENTANDO LA MESA...", "SOPLÁNDOLE A LAS CANICAS...", "BUSCANDO A ALGUIEN DE TU NIVEL...",
+	"ACOMODANDO LAS BOLAS...", "ENCERANDO EL TACO..."]
 
-var on_play_ai: Callable          # lo pone Inicio: arranca una partida vs IA
+static var no_net := false        # pruebas: no toca el servidor y cae directo con el bot
+
+var on_play_ai: Callable          # lo pone Inicio: arranca la partida (contra el bot)
 var _panel: PanelContainer
-var _body: VBoxContainer
-var _radar: _Radar
 var _title: Label
 var _time_l: Label
 var _count_l: Label
-var _ai_box: Control
+var _line_l: Label
+var _cancel: Button
+var _rival_card: _Card
+var _sub: Label
 var _t := 0.0
-var _dots := 0.0
-var _state := "buscando"          # buscando | encontrado | error
+var _bot_at := 0.0
+var _roll_t := 0.0
+var _line_i := 0
+var _state := "buscando"          # buscando | encontrado
 
 
 static func open(parent: Control, play_ai: Callable) -> SearchPanel:
@@ -31,26 +42,56 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color(UiKit.NAVY, 0.84)
+	dim.color = Color(UiKit.NAVY, 0.86)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	_panel = PanelContainer.new()
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_panel.custom_minimum_size = Vector2(640, 0)
-	_panel.add_theme_stylebox_override("panel", UiKit.box(Color(0.15, 0.10, 0.21), 22, 22, 4, UiKit.NAVY))
+	_panel.custom_minimum_size = Vector2(660, 0)
+	_panel.add_theme_stylebox_override("panel", UiKit.box(Color(0.15, 0.10, 0.21), 24, 22, 5, UiKit.NAVY))
 	add_child(_panel)
-	_body = VBoxContainer.new()
-	_body.add_theme_constant_override("separation", 16)
-	_panel.add_child(_body)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 14)
+	_panel.add_child(body)
 
-	Lan.search_changed.connect(_on_count)
-	Lan.lobby_changed.connect(_on_lobby)
-	Lan.failed.connect(_on_failed)
-	Lan.start_requested.connect(_on_start)
-	_show_searching()
-	Lan.search_online()
+	_title = UiKit.label("BUSCANDO RIVAL", 40, UiKit.YELLOW, 10)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(_title)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	body.add_child(row)
+	var me := _Card.new()
+	me.setup(GameConfig.display_name(), GameConfig.avatar_id, GameConfig.arena_points, UiKit.BLUE)
+	row.add_child(me)
+	var vs := _Vs.new()
+	vs.custom_minimum_size = Vector2(84, 84)
+	vs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(vs)
+	_rival_card = _Card.new()
+	_rival_card.setup("", "", -1, UiKit.CORAL)
+	_rival_card.rolling = true
+	row.add_child(_rival_card)
+
+	_time_l = UiKit.label("0:00", 34, Color.WHITE, 8)
+	_time_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(_time_l)
+	_count_l = _note("Conectando...", 20, Color(UiKit.CREAM, 0.9))
+	body.add_child(_count_l)
+	_line_l = _note(LINES[0], 18, Color(UiKit.CREAM, 0.6))
+	body.add_child(_line_l)
+	_sub = UiKit.label("ENTRANDO A LA MESA...", 24, UiKit.CREAM, 6)
+	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sub.visible = false
+	body.add_child(_sub)
+	_cancel = UiKit.button("CANCELAR", UiKit.CORAL, 26, 76)
+	_cancel.pressed.connect(_close)
+	body.add_child(_cancel)
+
+	_start_search()
 
 	_panel.modulate.a = 0.0
 	_panel.scale = Vector2.ONE * 0.9
@@ -61,180 +102,124 @@ func _ready() -> void:
 	tw.tween_property(_panel, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-func _clear() -> void:
-	for c in _body.get_children():
-		c.queue_free()
-	_time_l = null
-	_count_l = null
-	_ai_box = null
-	_radar = null
-
-
-func _show_searching() -> void:
+func _start_search() -> void:
 	_state = "buscando"
 	_t = 0.0
-	_clear()
-	_title = UiKit.label("BUSCANDO RIVAL", 40, UiKit.YELLOW, 10)
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_body.add_child(_title)
-	_radar = _Radar.new()
-	_radar.custom_minimum_size = Vector2(0, 260)
-	_radar.avatar = GameConfig.avatar_tex(GameConfig.avatar_id) if GameConfig.AVATARS.has(GameConfig.avatar_id) else null
-	_body.add_child(_radar)
-	_time_l = UiKit.label("0:00", 34, Color.WHITE, 8)
-	_time_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_body.add_child(_time_l)
-	_count_l = _note("Conectando...")
-	_body.add_child(_count_l)
-	_ai_box = VBoxContainer.new()
-	_ai_box.visible = false
-	(_ai_box as VBoxContainer).add_theme_constant_override("separation", 8)
-	_ai_box.add_child(_note("Hay poca gente buscando ahorita. Puedes seguir esperando o jugar contra la IA."))
-	var ai := UiKit.button("MEJOR VS IA", UiKit.BLUE, 24, 68)
-	ai.pressed.connect(_on_play_ai)
-	_ai_box.add_child(ai)
-	_body.add_child(_ai_box)
-	var cancel := UiKit.button("CANCELAR", UiKit.CORAL, 26, 72)
-	cancel.pressed.connect(_close)
-	_body.add_child(cancel)
+	_bot_at = randf_range(BOT_MIN, BOT_MAX)
+	_rival_card.setup("", "", -1, UiKit.CORAL)
+	_rival_card.rolling = true
+	_title.text = tr("BUSCANDO RIVAL")
+	_count_l.text = tr("Conectando...")
+	for n in [_time_l, _count_l, _line_l, _cancel]:
+		n.visible = true
+	_sub.visible = false
+	if no_net:
+		_bot_at = minf(_bot_at, 2.0)
+		return
+	if not Lan.search_changed.is_connected(_on_count):
+		Lan.search_changed.connect(_on_count)
+		Lan.lobby_changed.connect(_on_lobby)
+		Lan.failed.connect(_on_failed)
+		Lan.start_requested.connect(_on_start)
+	Lan.search_online()
 
 
-func _show_found() -> void:
-	_state = "encontrado"
-	_clear()
-	var t := UiKit.label("¡RIVAL ENCONTRADO!", 40, UiKit.YELLOW, 10)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_body.add_child(t)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 18)
-	_body.add_child(row)
-	row.add_child(_card(Lan.me, UiKit.BLUE))
-	var vs := UiKit.label("VS", 44, UiKit.CORAL, 10)
-	vs.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(vs)
-	row.add_child(_card(Lan.friend, UiKit.CORAL))
-	var go := UiKit.label("ENTRANDO A LA MESA...", 22, UiKit.CREAM, 6)
-	go.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_body.add_child(go)
-	# la tarjeta entra con brinco y el VS late
-	vs.pivot_offset = Vector2(30, 30)
-	vs.scale = Vector2.ONE * 2.4
-	var tv := vs.create_tween()
-	tv.tween_property(vs, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	for i in [0, 2]:
-		var c := row.get_child(i) as Control
-		c.modulate.a = 0.0
-		var tc := c.create_tween()
-		tc.tween_interval(0.1 * i)
-		tc.tween_property(c, "modulate:a", 1.0, 0.18)
-
-
-func _card(p: Dictionary, col: Color) -> Control:
-	var box := PanelContainer.new()
-	box.add_theme_stylebox_override("panel", UiKit.box(Color(0.12, 0.08, 0.16), 16, 12, 3, col))
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_child(v)
-	var frame := PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", UiKit.box(UiKit.NAVY, 12, 3))
-	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var tr := TextureRect.new()
-	tr.custom_minimum_size = Vector2(120, 120)
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	var id := String(p.get("avatar", ""))
-	if GameConfig.AVATARS.has(id):
-		tr.texture = GameConfig.avatar_tex(id)
-	frame.add_child(tr)
-	v.add_child(frame)
-	var n := UiKit.label(String(p.get("name", "?")).left(12), 24, Color.WHITE, 6)
-	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	n.custom_minimum_size.x = 200
-	n.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # nombre del jugador: no se traduce
-	v.add_child(n)
-	return box
-
-
-func _show_error(text: String) -> void:
-	_state = "error"
-	_clear()
-	var t := UiKit.label("NO SE PUDO BUSCAR", 34, UiKit.CORAL, 9)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_body.add_child(t)
-	_body.add_child(_note(text))
-	var retry := UiKit.button("REINTENTAR", UiKit.GREEN, 26, 72)
-	retry.pressed.connect(func() -> void:
-		_show_searching()
-		Lan.search_online())
-	_body.add_child(retry)
-	var back := UiKit.button("SALIR", UiKit.CORAL, 24, 64)
-	back.pressed.connect(_close)
-	_body.add_child(back)
+func _unhook() -> void:
+	if Lan.search_changed.is_connected(_on_count):
+		Lan.search_changed.disconnect(_on_count)
+		Lan.lobby_changed.disconnect(_on_lobby)
+		Lan.failed.disconnect(_on_failed)
+		Lan.start_requested.disconnect(_on_start)
 
 
 func _process(delta: float) -> void:
 	if _state != "buscando":
 		return
 	_t += delta
-	_dots += delta
-	if _time_l and is_instance_valid(_time_l):
-		_time_l.text = "%d:%02d" % [int(_t) / 60, int(_t) % 60]
-	if _title and is_instance_valid(_title):
-		_title.text = tr("BUSCANDO RIVAL") + ".".repeat(int(_dots * 2.5) % 4)
-	if _ai_box and is_instance_valid(_ai_box) and not _ai_box.visible and _t >= OFFER_AI_AFTER and on_play_ai.is_valid():
-		_ai_box.visible = true
+	_time_l.text = "%d:%02d" % [int(_t) / 60, int(_t) % 60]
+	_title.text = tr("BUSCANDO RIVAL") + ".".repeat(int(_t * 2.5) % 4)
+	_roll_t += delta
+	if _roll_t >= ROULETTE_STEP:
+		_roll_t = 0.0
+		_rival_card.roll()
+	var li := int(_t / 3.2) % LINES.size()
+	if li != _line_i:
+		_line_i = li
+		_line_l.text = tr(LINES[li])
+	if _t >= _bot_at:
+		_found_bot()
+
+
+## Nadie real a la vista: sale de la fila y la ruleta para en un bot con nombre.
+func _found_bot() -> void:
+	_unhook()
+	if Lan.searching:
+		Lan.cancel_search()
+	var b := GameConfig.new_bot_rival()
+	_show_found(String(b["name"]), String(b["avatar"]), int(b["points"]))
+	get_tree().create_timer(1.9).timeout.connect(func() -> void:
+		if not is_inside_tree() or _state != "encontrado":
+			return
+		var cb := on_play_ai
+		queue_free()
+		if cb.is_valid():
+			cb.call())
+
+
+func _show_found(rname: String, avatar: String, pts: int) -> void:
+	_state = "encontrado"
+	_title.text = tr("¡RIVAL ENCONTRADO!")
+	_rival_card.rolling = false
+	_rival_card.setup(rname, avatar, pts, UiKit.CORAL)
+	_rival_card.pop()
+	for n in [_time_l, _count_l, _line_l, _cancel]:
+		n.visible = false
+	_sub.visible = true
+	_sub.modulate.a = 0.0
+	_sub.create_tween().tween_property(_sub, "modulate:a", 1.0, 0.25).set_delay(0.3)
 
 
 func _on_count(n: int) -> void:
-	if _count_l and is_instance_valid(_count_l):
-		_count_l.text = "Solo tú buscando ahorita" if n <= 1 else tr("%d buscando partida") % n
+	if _state == "buscando":
+		_count_l.text = tr("Solo tú buscando ahorita") if n <= 1 else tr("%d buscando partida") % n
 
 
 func _on_lobby() -> void:
 	if _state == "buscando" and Lan.quick and not Lan.friend.is_empty():
-		_show_found()
+		var f: Dictionary = Lan.friend
+		_show_found(String(f.get("name", "?")), String(f.get("avatar", "")), int(f.get("pts", -1)))
 
 
 func _on_failed(reason: String) -> void:
 	if not is_inside_tree():
 		return
 	if _state == "encontrado" and reason == "salio":
-		# el rival se fue antes de empezar: a la fila otra vez
+		# el rival real se fue antes de empezar: a la fila otra vez
 		UiKit.toast(self, "TU RIVAL SE FUE, BUSCANDO OTRO")
-		_show_searching()
-		Lan.search_online()
+		_start_search()
 		return
-	var txt := {
-		"no_conecta": "No hay conexión con el servidor. Revisa tu internet.",
-		"version": "Tu juego es de otra versión. Actualízalo para jugar en línea.",
-		"ocupado": "El servidor está lleno, intenta en un rato.",
-		"espera": "Espera un minuto y vuelve a intentar.",
-	}
-	_show_error(String(txt.get(reason, "Algo falló. Vuelve a intentar.")))
+	if _state == "buscando":
+		# sin servidor (sin internet, otra versión, lleno...): igual hay partida, contra un bot
+		_bot_at = minf(_bot_at, _t + randf_range(1.5, 3.0))
 
 
 func _on_start(_setup: Dictionary) -> void:
+	_unhook()
+	GameConfig.bot_rival = {}
 	Lan.match_on = true
 	Transition.go_to("res://scenes/NetBilliard.tscn")
 
 
-func _on_play_ai() -> void:
-	var cb := on_play_ai
-	_close()
-	if cb.is_valid():
-		cb.call()
-
-
-func _note(text: String) -> Label:
-	var l := UiKit.label(text, 20, Color(UiKit.CREAM, 0.85), 4)
+func _note(text: String, sz: int, col: Color) -> Label:
+	var l := UiKit.label(text, sz, col, 4)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
 
 
 func _close() -> void:
+	_state = "cerrando"
+	_unhook()
 	if Lan.searching:
 		Lan.cancel_search()
 	elif not Lan.match_on:
@@ -244,9 +229,86 @@ func _close() -> void:
 	tw.tween_callback(queue_free)
 
 
-## Radar: tu foto al centro, aros que salen y una barra que barre buscando.
-class _Radar extends Control:
-	var avatar: Texture2D
+func _exit_tree() -> void:
+	_unhook()
+
+
+## Tarjeta de jugador: foto, nombre y puntos. La del rival gira fotos (ruleta) mientras busca.
+class _Card extends PanelContainer:
+	var rolling := false
+	var _photo: TextureRect
+	var _q: Label
+	var _name_l: Label
+	var _pts_l: Label
+	var _col := UiKit.CORAL
+	var _last := ""
+
+	func _init() -> void:
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 6)
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		add_child(v)
+		var frame := PanelContainer.new()
+		frame.add_theme_stylebox_override("panel", UiKit.box(UiKit.NAVY, 14, 3))
+		frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+		v.add_child(frame)
+		_photo = TextureRect.new()
+		_photo.custom_minimum_size = Vector2(150, 150)
+		_photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		frame.add_child(_photo)
+		_q = UiKit.label("?", 96, Color.WHITE, 14)
+		_q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		frame.add_child(_q)
+		_name_l = UiKit.label("", 24, Color.WHITE, 6)
+		_name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_name_l.custom_minimum_size.x = 210
+		_name_l.clip_text = true
+		_name_l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # nombres de jugador: no se traducen
+		v.add_child(_name_l)
+		_pts_l = UiKit.label("", 18, UiKit.YELLOW, 5)
+		_pts_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(_pts_l)
+
+	func setup(n: String, avatar: String, pts: int, col: Color) -> void:
+		_col = col
+		add_theme_stylebox_override("panel", UiKit.box(Color(0.12, 0.08, 0.16), 18, 12, 4, col))
+		var shown := n
+		if n == "TÚ":
+			shown = tr(n)
+		_name_l.text = shown if n != "" else "???"
+		var fs := 24
+		while fs > 14 and UiKit.FONT.get_string_size(_name_l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 12.0 > _name_l.custom_minimum_size.x:
+			fs -= 1
+		_name_l.add_theme_font_size_override("font_size", fs)
+		_pts_l.text = (tr("%d PTS") % pts) if pts >= 0 else " "
+		_q.visible = avatar == "" and n == ""
+		_photo.modulate = Color(0.55, 0.5, 0.6) if _q.visible else Color.WHITE
+		if avatar != "" and GameConfig.AVATARS.has(avatar):
+			_photo.texture = GameConfig.avatar_tex(avatar)
+		elif n != "":
+			_photo.texture = null
+
+	## Siguiente foto de la ruleta (nunca la misma dos veces seguidas).
+	func roll() -> void:
+		if not rolling or GameConfig.AVATARS.is_empty():
+			return
+		var id := String(GameConfig.AVATARS.pick_random())
+		if id == _last and GameConfig.AVATARS.size() > 1:
+			id = String(GameConfig.AVATARS[(GameConfig.AVATARS.find(id) + 1) % GameConfig.AVATARS.size()])
+		_last = id
+		_photo.texture = GameConfig.avatar_tex(id)
+
+	func pop() -> void:
+		pivot_offset = size * 0.5
+		scale = Vector2.ONE * 1.18
+		create_tween().tween_property(self, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## El "VS" con un destello que late.
+class _Vs extends Control:
 	var _t := 0.0
 
 	func _process(delta: float) -> void:
@@ -255,22 +317,18 @@ class _Radar extends Control:
 
 	func _draw() -> void:
 		var c := size * 0.5
-		var r := minf(size.x, size.y) * 0.46
-		draw_circle(c, r, Color(0.10, 0.07, 0.14))
-		for k in 3:
-			var f := fmod(_t * 0.5 + float(k) / 3.0, 1.0)
-			draw_arc(c, lerpf(r * 0.32, r, f), 0.0, TAU, 64, Color(UiKit.YELLOW, 0.5 * (1.0 - f)), 3.0, true)
-		var a := _t * 2.4
-		var pts := PackedVector2Array([c])
-		for i in 13:
-			var aa := a - 0.7 * float(i) / 12.0
-			pts.append(c + Vector2(cos(aa), sin(aa)) * r)
-		draw_colored_polygon(pts, Color(UiKit.YELLOW, 0.16))
-		draw_line(c, c + Vector2(cos(a), sin(a)) * r, Color(UiKit.YELLOW, 0.8), 3.0, true)
-		draw_arc(c, r, 0.0, TAU, 72, UiKit.NAVY, 5.0, true)
-		var ar := r * 0.3
-		draw_circle(c, ar + 5.0, UiKit.NAVY)
-		if avatar:
-			draw_texture_rect(avatar, Rect2(c - Vector2(ar, ar), Vector2(ar, ar) * 2.0), false)
-		else:
-			draw_circle(c, ar, UiKit.BLUE)
+		var r := minf(size.x, size.y) * 0.5
+		var pts := PackedVector2Array()
+		var k := 1.0 + 0.06 * sin(_t * 6.0)
+		for i in 16:
+			var a := TAU * float(i) / 16.0 + _t * 0.6
+			pts.append(c + Vector2(cos(a), sin(a)) * r * k * (1.0 if i % 2 == 0 else 0.68))
+		draw_colored_polygon(pts, UiKit.CORAL)
+		pts.append(pts[0])
+		draw_polyline(pts, UiKit.NAVY, 4.0, true)
+		var f := UiKit.FONT
+		var fs := 34
+		var w := f.get_string_size("VS", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var base := c + Vector2(-w * 0.5, fs * 0.36)
+		draw_string_outline(f, base, "VS", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 10, UiKit.NAVY)
+		draw_string(f, base, "VS", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)

@@ -11,6 +11,18 @@ var _goal: int = 0
 var _advance_next := false
 var _star_row: StarRow = null
 var _shots_total: int = 0
+var _ad_used := false             # el "+2 TIROS" con anuncio sale una vez por intento
+var _offer: Control = null
+
+# Ayuda silenciosa (estilo juegos de niveles): si pierdes el mismo nivel varias veces seguidas, el
+# siguiente intento trae un tirito extra y hoyos un pelín más generosos. No se anuncia: se siente
+# como "ahora sí me salió". Ganar borra la cuenta.
+const HELP_SHOTS := [0, 0, 1, 1, 2, 2, 3]            # tiros extra según perdidas seguidas (0..6+)
+const HELP_POCKET := [1.0, 1.0, 1.0, 1.08, 1.12, 1.12, 1.16]
+# El anuncio de +2 TIROS solo sale cuando de verdad salva el nivel: te falta 1 (o 2 si ya llevas
+# 2 perdidas seguidas aquí), y máximo AD_PER_DAY al día. Medido con el bot (30 niveles): ofrecerlo
+# siempre que faltaran 1-2 salía en casi la mitad de los intentos y solo salvaba 1 de cada 4.
+const AD_PER_DAY := 6
 
 
 func _ready() -> void:
@@ -71,8 +83,11 @@ func start_round() -> void:
 	_goal = clampi(3 + (level - 1) / 4, 3, 8)
 	_spawn_formation(FORMATIONS[(level * 5 + 2) % FORMATIONS.size()], _goal)
 	randomize()
-	shots_left = shots_for(_goal, level)
+	var fails := mini(GameConfig.casual_fails(level), HELP_SHOTS.size() - 1)
+	shots_left = shots_for(_goal, level) + int(HELP_SHOTS[fails])
+	pocket_assist = float(HELP_POCKET[fails])
 	_shots_total = shots_left
+	_ad_used = false
 	current = 0
 	_apply_avatars()
 	if _trays.size() == 2:
@@ -227,11 +242,100 @@ func _resolve_shot() -> void:
 	if _own_left(0) == 0:
 		_finish_casual(true)
 	elif shots_left <= 0:
-		_finish_casual(false)
+		if _can_offer_shots():
+			_offer_more_shots()
+		else:
+			_finish_casual(false)
 	else:
 		if own_in >= 2:
 			_flash_status(tr("¡COMBO x%d!") % own_in, UiKit.YELLOW)
 		_begin_turn()
+
+
+func _can_offer_shots() -> bool:
+	if _ad_used or not Ads.rewarded_on() or GameConfig.shot_ads_today() >= AD_PER_DAY:
+		return false
+	var left := _own_left(0)
+	return left == 1 or (left == 2 and GameConfig.casual_fails(level) >= 2)
+
+
+## Se acabaron los tiros pero te falta poquito: "¿+2 TIROS?" viendo un anuncio, o te rindes.
+func _offer_more_shots() -> void:
+	_ad_used = true
+	state = State.GAME_OVER          # nada se mueve mientras decide
+	aim_visual.clear_aim()
+	var left := _own_left(0)
+	_offer = Control.new()
+	_offer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_offer.mouse_filter = Control.MOUSE_FILTER_STOP
+	hud.add_child(_offer)
+	var dim := ColorRect.new()
+	dim.color = Color(UiKit.NAVY, 0.7)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_offer.add_child(dim)
+	var p := PanelContainer.new()
+	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	p.grow_vertical = Control.GROW_DIRECTION_BOTH
+	p.custom_minimum_size = Vector2(600, 0)
+	p.add_theme_stylebox_override("panel", UiKit.box(Color(0.15, 0.10, 0.21), 24, 24, 5, UiKit.NAVY))
+	_offer.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 16)
+	p.add_child(v)
+	var t := UiKit.label(tr("¡TE FALTA %d!") % left if left == 1 else tr("¡TE FALTAN %d!") % left, 46, UiKit.YELLOW, 11)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	var big := UiKit.label("+2", 110, Color.WHITE, 16)
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(big)
+	var s := UiKit.label("TIROS MÁS PARA ACABAR EL NIVEL", 22, UiKit.CREAM, 6)
+	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(s)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	v.add_child(row)
+	var no := UiKit.button("ME RINDO", UiKit.PANEL_SOLID, 24, 80)
+	no.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(no)
+	var yes := UiKit.button("+2 GRATIS" if GameConfig.no_ads else "VER ANUNCIO", UiKit.GREEN, 26, 80)
+	yes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	yes.size_flags_stretch_ratio = 1.4
+	row.add_child(yes)
+	no.pressed.connect(func() -> void:
+		_close_offer()
+		_finish_casual(false))
+	yes.pressed.connect(func() -> void:
+		UiKit.press_pop(yes)
+		yes.disabled = true
+		Ads.show_rewarded("mas_tiros", func() -> void:
+			GameConfig.note_shot_ad()
+			_grant_more_shots(), func() -> void:
+			yes.disabled = false
+			UiKit.toast(_offer, "NO HAY ANUNCIO AHORITA, INTENTA EN UN RATO")))
+	big.pivot_offset = Vector2(300, 60)
+	big.scale = Vector2.ONE * 0.4
+	big.create_tween().tween_property(big, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _grant_more_shots() -> void:
+	_close_offer()
+	if game_over_modal.visible:
+		return
+	shots_left += 2
+	_shots_total += 2   # las estrellas se cuentan sobre todos los tiros que tuviste
+	# que el anuncio valga la pena: esos 2 tiros traen hoyos un poco más generosos (no se ve)
+	pocket_assist = maxf(pocket_assist, 1.15)
+	state = State.AIMING
+	_flash_status("¡+2 TIROS!", UiKit.GREEN)
+	_begin_turn()
+	_update_hud()
+
+
+func _close_offer() -> void:
+	if _offer and is_instance_valid(_offer):
+		_offer.queue_free()
+	_offer = null
 
 
 func _stars() -> int:
@@ -243,6 +347,10 @@ func _stars() -> int:
 
 func _finish_casual(win: bool) -> void:
 	state = State.GAME_OVER
+	GameConfig.casual_note_result(level, win)
+	GameConfig.mission_add("meter", _goal - _own_left(0))
+	if win:
+		GameConfig.mission_add("carrera")
 	aim_visual.clear_aim()
 	_status.visible = false
 	var lines: Array[String] = []
@@ -272,6 +380,7 @@ func _finish_casual(win: bool) -> void:
 		modal_restart_button.text = "SIGUIENTE"
 		_advance_next = true
 	else:
+		GameConfig.save_economy()
 		winner_label.text = "¡SIN TIROS!"
 		_star_row.stars = 0
 		lines.append(tr("TE FALTARON %d CANICAS") % _own_left(0))

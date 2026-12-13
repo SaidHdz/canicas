@@ -5,8 +5,11 @@ class_name Festejos
 ##   "kaboom" — bola de fuego realista (shader) saliendo del hoyo, del tamaño del hoyo
 ##   "faahhh" — letrero gigante "FAAAHHH" con su sonido (assets/festejos/faahhh.*)
 ##   "nuclear" — hongo nuclear visto desde arriba (como la cámara): destello, onda con polvo y sombrero que se enrolla
+##   "tentaculos" — (lo arma BilliardMatch._festejo_tentacle con el tentáculo 3D; aquí solo está en la lista)
 
-const KINDS := ["kaboom", "faahhh", "nuclear", "ovni", "scuba", "aplauso"]
+const KINDS := ["kaboom", "faahhh", "nuclear", "ovni", "scuba", "aplauso", "tentaculos"]
+## Los que llevan ellos mismos la canica al envase (llaman on_done al llegar; reemplazan el vuelo normal)
+const CARRIERS := ["ovni"]
 ## Gatito scuba: tira de 36 cuadros (15 por segundo) recortada del video de pantalla verde, con borde de tinta
 const SCUBA_TEX := preload("res://assets/festejos/scuba_cat.png")
 const SCUBA_CELL := Vector2(138, 200)
@@ -123,6 +126,8 @@ func _start() -> void:
 					_done.call())
 			tw.tween_property(self, "_ufo", Vector2(-200, -200), 0.35).set_ease(Tween.EASE_IN)
 			tw.tween_callback(_finish_ufo)
+		"tentaculos":
+			queue_free()   # este lo arma BilliardMatch en 3D
 		"kaboom":
 			# bola de fuego con shader (como el video de pantalla verde)
 			var cr := ColorRect.new()
@@ -532,3 +537,4 @@ func _draw_faahhh() -> void:
 		draw_string(font, p, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, FAH_FS, Color(1.0, 0.85 - i * 0.06, 0.2 + i * 0.05, fade))
 		x += font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, FAH_FS).x
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+

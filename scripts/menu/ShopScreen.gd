@@ -30,6 +30,8 @@ func _ready() -> void:
 	GameConfig.monedas_changed.connect(_on_money_changed)
 	Ads.no_ads_changed.connect(_rebuild)
 	Ads.price_changed.connect(func(_p: String) -> void: _rebuild())
+	Ads.product_granted.connect(_on_product_granted)
+	GameConfig.stash_changed.connect(_rebuild_keep_scroll)
 	_rebuild()
 
 
@@ -44,6 +46,7 @@ const SEC_ENV := Color(0.62, 0.38, 0.95)
 const SEC_COINS := Color(0.20, 0.74, 0.64)
 const SEC_FX := Color(1.0, 0.55, 0.2)
 const SEC_FEST := Color(0.95, 0.30, 0.42)
+const SEC_OFFER := Color(1.0, 0.42, 0.18)
 const WINDOW := Color(0.15, 0.10, 0.21)        # ventana del arte: morado oscuro del juego
 const TILE_H := 262.0
 const RARITY_ORDER := ["BASICO", "NORMAL", "RARO", "EPICO"]
@@ -61,6 +64,17 @@ func _rebuild() -> void:
 		_list.add_child(_ad_coins_card())
 	if Ads.can_buy_no_ads() or GameConfig.no_ads:
 		_list.add_child(_no_ads_card())
+
+	# Ofertas con dinero real: paquete OMAKASE y bolsas al mayoreo
+	_list.add_child(_banner(tr("OFERTAS"), tr("PAQUETES CON DESCUENTO"), SEC_OFFER))
+	if not GameConfig.bag_stash.is_empty():
+		_list.add_child(_stash_card())
+	if not GameConfig.owns_product("paquete_omakase"):
+		_list.add_child(_bundle_card("paquete_omakase"))
+	var of_row := _grid(2)
+	for pid in ["bolsas_5", "bolsas_12"]:
+		of_row.add_child(_offer_tile(String(pid)))
+	_list.add_child(of_row)
 
 	# Bolsas de Botana
 	_list.add_child(_banner(tr("BOLSAS DE BOTANA"), tr("SE ABREN AL COMPRARLAS"), SEC_BAGS))
@@ -112,14 +126,18 @@ func _rebuild() -> void:
 			func() -> void: _confirm_fx(id)))
 	_list.add_child(fx_row)
 
-	# Envases (skins del recipiente): próximamente
-	_list.add_child(_banner(tr("ENVASES"), tr("PRÓXIMAMENTE"), SEC_ENV))
-	var soon := PanelContainer.new()
-	soon.add_theme_stylebox_override("panel", UiKit.box(WINDOW, 16, 18, 3, UiKit.NAVY))
-	var sl := UiKit.label("¡MUY PRONTO!", 28, UiKit.CREAM, 8)
-	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	soon.add_child(sl)
-	_list.add_child(soon)
+	# Envases: donde se juntan tus canicas en la partida. Si ya lo tienes, tocarlo te lo pone.
+	_list.add_child(_banner(tr("ENVASES"), tr("DONDE SE JUNTAN TUS CANICAS"), SEC_ENV))
+	var en_row := _grid(2)
+	for eid in GameConfig.SHOP_ENVASES:
+		var id := String(eid)
+		var info: Dictionary = GameConfig.ENVASES[id]
+		var have := GameConfig.owned_envases.has(id)
+		var badge := "PUESTO" if GameConfig.envase == id else ""
+		en_row.add_child(_tile(String(info["name"]), _envase_art(id, 150), badge,
+			int(info["price"]), String(info["currency"]), have, SEC_ENV,
+			func() -> void: _confirm_envase(id)))
+	_list.add_child(en_row)
 
 	# Monedas (dinero real: pendiente)
 	_list.add_child(_banner(tr("MONEDAS"), tr("PAGOS PRÓXIMAMENTE"), SEC_COINS))
@@ -310,6 +328,121 @@ func _no_ads_card() -> Control:
 	return b
 
 
+## Paquete (skins + festejo) en carta ancha: lo que trae a la izquierda y el precio en pesos.
+func _bundle_card(pid: String) -> Control:
+	var info: Dictionary = GameConfig.PRODUCTS[pid]
+	var b := _bare_button(Vector2(0, 230))
+	var face := TileFace.new()
+	face.col = SEC_OFFER
+	face.window_top = 12.0
+	face.window_bottom = 12.0
+	face.glow_center = Vector2(0.3, 0.5)
+	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.add_child(face)
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 20; h.offset_right = -20; h.offset_top = 14; h.offset_bottom = -18
+	h.add_theme_constant_override("separation", 10)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	h.add_child(_bundle_art(info, 96))
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	v.add_child(UiKit.label(String(info["name"]), 26, Color.WHITE, 8))
+	var sub := UiKit.label(_bundle_text(info), 16, UiKit.CREAM, 5)
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(sub)
+	var pill := _price_pill(Ads.product_price(pid), "", UiKit.GREEN)
+	pill.custom_minimum_size = Vector2(140, 54)
+	v.add_child(pill)
+	b.pressed.connect(func() -> void: _confirm_product(pid))
+	return b
+
+
+func _bundle_art(info: Dictionary, px: float) -> Control:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", -10)
+	for st in info.get("styles", []):
+		row.add_child(Thumb3D.marble(String(st), UiKit.CORAL, px))
+	if "tentaculos" in info.get("festejos", []):
+		row.add_child(Thumb3D.model("res://assets/models/tentaculo.glb", px))
+	for i in mini(int(info.get("bags", 0)), 3):
+		row.add_child(Thumb3D.bag(String(info.get("bag_kind", "mediana")), px * 0.9))
+	return row
+
+
+func _bundle_text(info: Dictionary) -> String:
+	var parts: Array[String] = []
+	for st in info.get("styles", []):
+		parts.append(_style_name(String(st)))
+	for fe in info.get("festejos", []):
+		parts.append(tr("FESTEJO %s") % tr(String(GameConfig.FESTEJOS.get(fe, fe))))
+	if int(info.get("bags", 0)) > 0:
+		parts.append(tr("%d BOLSAS MEDIANAS") % int(info["bags"]))
+	return " + ".join(parts)
+
+
+## Oferta de bolsas al mayoreo (dinero real): carta normal con el precio en pesos.
+func _offer_tile(pid: String) -> Control:
+	var info: Dictionary = GameConfig.PRODUCTS[pid]
+	var art := GameConfig.product_pile(pid, 210)
+	var t := _tile(tr("%d BOLSAS") % int(info["bags"]), art, "x%d" % int(info["bags"]), 0, "", false, SEC_OFFER,
+		func() -> void: _confirm_product(pid))
+	(t.get_node("Price/H/L") as Label).text = Ads.product_price(pid)
+	return t
+
+
+## Bolsas compradas que faltan por abrir: se abren aquí, una por toque.
+func _stash_card() -> Control:
+	var n := GameConfig.bag_stash.size()
+	var b := _bare_button(Vector2(0, 120))
+	var face := TileFace.new()
+	face.col = SEC_BAGS
+	face.window_top = 12.0
+	face.window_bottom = 12.0
+	face.glow_center = Vector2(0.13, 0.5)
+	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.add_child(face)
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 26; h.offset_right = -26; h.offset_top = 12; h.offset_bottom = -16
+	h.add_theme_constant_override("separation", 16)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	h.add_child(Thumb3D.bag(String(GameConfig.bag_stash[0]), 90))
+	var l := UiKit.label(tr("TIENES %d BOLSAS POR ABRIR") % n, 22, Color.WHITE, 7)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	h.add_child(l)
+	var pill := _price_pill(tr("ABRIR"), "", UiKit.GREEN)
+	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pill.custom_minimum_size = Vector2(130, 56)
+	h.add_child(pill)
+	b.pressed.connect(func() -> void:
+		BagOpener.open_chain(_overlay_parent())
+		_rebuild_keep_scroll())
+	return b
+
+
+func _confirm_product(pid: String) -> void:
+	var info: Dictionary = GameConfig.PRODUCTS[pid]
+	var art := _bundle_art(info, 120) if not bool(info.get("consumable", false)) else GameConfig.product_pile(pid, 420)
+	var lines := [_bundle_text(info)]
+	if bool(info.get("consumable", false)):
+		lines.append(tr("SE ABREN UNA TRAS OTRA"))
+	else:
+		lines.append(tr("EL FESTEJO SOLO SALE EN ESTE PAQUETE"))
+	_open_buy(String(info["name"]), art, lines, null, 0, "dinero", SEC_OFFER, func() -> void:
+		if not Ads.can_buy_products():
+			UiKit.toast(_overlay_parent(), "PAGOS: PRÓXIMAMENTE")
+			return
+		Ads.buy_product(pid), GameConfig.owns_product(pid), Ads.product_price(pid))
+
+
 func _bare_button(min_size: Vector2) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = min_size
@@ -425,7 +558,7 @@ class TileFace extends Control:
 
 # ---------------------------------------------------------------- confirmar compra
 ## Ventanita de compra: arte grande, qué trae y COMPRAR (o cuánto te falta).
-func _open_buy(title: String, art: Control, lines: Array, extra: Control, price: int, currency: String, col: Color, on_buy: Callable, owned := false) -> void:
+func _open_buy(title: String, art: Control, lines: Array, extra: Control, price: int, currency: String, col: Color, on_buy: Callable, owned := false, money_text := "") -> void:
 	var root := Control.new()
 	root.add_to_group("menu_modal")
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -469,12 +602,14 @@ func _open_buy(title: String, art: Control, lines: Array, extra: Control, price:
 	cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cl.pressed.connect(close)
 	row.add_child(cl)
-	var afford := GameConfig.get_currency(currency) >= price
+	var afford := currency == "dinero" or GameConfig.get_currency(currency) >= price
 	var icn := "moneda" if currency == "monedas" else "canica"
 	var buy: Button
 	if owned:
 		buy = UiKit.button("YA LA TIENES", UiKit.GREY, 22, 76, "check")
 		buy.disabled = true
+	elif currency == "dinero":
+		buy = UiKit.button(tr("COMPRAR  %s") % money_text, UiKit.GREEN, 24, 76)
 	elif afford:
 		buy = UiKit.button(tr("COMPRAR  %d") % price, UiKit.GREEN, 24, 76, icn)
 	else:
@@ -583,6 +718,35 @@ func _buy_envase(eid: String) -> void:
 	else:
 		var cur := String(info["currency"])
 		UiKit.toast(_overlay_parent(), _missing_text(int(info["price"]) - GameConfig.get_currency(cur), cur))
+
+
+## Retrato del envase (assets/ui/envases/<id>.png); si no hay, la botellita dibujada.
+func _envase_art(id: String, px: float) -> Control:
+	var path := "res://assets/ui/envases/%s.png" % id
+	if ResourceLoader.exists(path):
+		var ic := TextureRect.new()
+		ic.texture = load(path)
+		ic.custom_minimum_size = Vector2(px, px)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return ic
+	var e := EnvaseIcon.new()
+	e.tint = GameConfig.envase_tint(id)
+	e.custom_minimum_size = Vector2(px * 0.6, px)
+	return e
+
+
+func _confirm_envase(id: String) -> void:
+	var info: Dictionary = GameConfig.ENVASES[id]
+	if GameConfig.owned_envases.has(id):
+		if GameConfig.envase != id:
+			GameConfig.set_envase(id)
+			UiKit.toast(_overlay_parent(), tr("¡%s! YA ES TU ENVASE") % tr(String(info["name"])))
+			_rebuild()
+		return
+	_open_buy(String(info["name"]), _envase_art(id, 240), ["AHÍ SE JUNTAN TUS CANICAS EN LA PARTIDA", "TU RIVAL TAMBIÉN LO VE"], null,
+		int(info["price"]), String(info["currency"]), SEC_ENV, func() -> void: _buy_envase(id), false)
 
 
 ## Botellita dibujada para la tienda (silueta con el color del envase).
@@ -711,6 +875,16 @@ func _overlay_parent() -> Control:
 	while n.get_parent() is Control:
 		n = n.get_parent()
 	return n as Control
+
+
+func _on_product_granted(pid: String) -> void:
+	var info: Dictionary = GameConfig.PRODUCTS.get(pid, {})
+	_rebuild_keep_scroll()
+	if int(info.get("bags", 0)) > 0:
+		# las bolsas salen una tras otra enfrente para abrirlas
+		BagOpener.open_chain(_overlay_parent())
+	else:
+		UiKit.toast(_overlay_parent(), tr("¡GRACIAS! YA TIENES %s") % tr(String(info.get("name", ""))))
 
 
 func _exit_tree() -> void:

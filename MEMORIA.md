@@ -82,7 +82,19 @@ Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias
   - regalo del día y bolsas;
   - secciones con listón de color; cada producto es una carta y al tocarla sale una ventanita para confirmar (bolsas muestran probabilidad por rareza);
   - skins de canica (`marble_flat.gdshader`, rediseñadas dic 2026; **CUADROS no se toca**, es la favorita del usuario): muestra 3 y **VER TODAS**;
-  - ENVASES (skins de botella): **PRÓXIMAMENTE**. El código existe (`GameConfig.ENVASES`), pero en partida todas las botellas son la normal;
+  - ENVASES: REFRESCO (botella normal, gratis), BOLSA ZIPLOC (500), BOTE DE PAPAS (700) y CALCETÍN (800 canicas). Tocarlo si ya lo tienes lo pone.
+    Bolsa ziploc (`envase = "ziploc"`): `assets/models/bolsa_ziploc.obj` es el modelo del usuario angostado (x0.5, z0.55) y
+    centrado; shader `bolsa_ziploc.gdshader` (pasada de atrás pinta la mitad lejana y la de adelante la cercana, por
+    `front_sign`, si no el cierre de atrás quedaba encima de la etiqueta), contorno `bolsa_tinta` solo en la silueta,
+    etiqueta `bolsa_etiqueta.png` (la arma `ziploc/etiqueta.py` del scratchpad). En partida va en 144x240 y se aguada al
+    entrar/salir canicas (`_wobble_bag`). La IA saca calcetín/papas/bolsa 20% cada uno.
+    Bote de papas (`BottleView.envase = "papas"`): modelos `assets/models/bote_papas*.obj` del usuario, etiqueta BotoanaZ
+    con la cara del diablo de las bolsas (`assets/textures/bote_etiqueta.png`, la arma el script del scratchpad `bote/etiqueta2.py`),
+    shader `bote_papas.gdshader` (la etiqueta siempre da el frente a la cámara; ventanita recortada de y -8.4 a -0.4),
+    contorno propio `bote_tinta` (solo por fuera, si no tapa la ventanita), tapa que brinca al entrar/salir (`_pop_lid`),
+    fondo falso con la boca arriba (la orilla de abajo tapaba las canicas por el ángulo de la cámara).
+    Los de color de vidrio NO (el usuario no los quiere): `envase_valid()` los cambia por la botella normal.
+    En partida: el tuyo; la IA saca calcetín 30%; en línea va en el perfil ("envase");
   - monedas con dinero real: pendiente.
 - **Perfil:** nombre, foto (avatares que se desbloquean), 4 frases equipadas y festejo.
 - **Ajustes:** volumen de música (0 = sin música) y créditos.
@@ -399,6 +411,14 @@ Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias
   aplaude dos veces (0-1.55 s del video) y luego saluda con la pata a la cámara (5.1-6.4 s; se brinca donde se lame
   la pata). Sonido `aplauso.wav` (los aplausos). Todo a x1.3 (26 fps), sale UNA vez, ~2.2 s. Cuadro con renglón de pies
   fijo (CLAP_FEET) porque la pata del saludo baja más que los pies. Borde crema + tinta (gato negro en mesas oscuras).
+- Envase CALCETÍN (`BottleView.envase = "calcetin"` antes de agregarlo; retrato de tienda `assets/ui/envases/`):
+  modelo del usuario (`Downloads/Calcetin.obj`) con su forma original, aplanado a 0.32 (acostado) y suavizado x2 →
+  `assets/models/calcetin.obj` (OJO: tiene pared de adentro, es hueco). Paredes de física `calcetin_muros.tres`
+  (silueta encogida 0.8 + piso y techo: una sola capa de canicas). Tela: `calcetin.gdshader` + `calcetin_pelusa`
+  (cascarón con pelitos) + `calcetin_tinta` (contorno con grosor ruidoso); puño, talón y punta color crema.
+  BULTOS: las canicas que ya están adentro se pintan con la misma tela/pelusa/tinta (`lump`) y sobresalen; el
+  calcetín les dibuja sombra corrida. Afuera (entrando/saliendo) se ven como canica normal. Al usuario NO le gustó
+  estirarlo para llenar el hueco: va chico con su forma original. Deformar la malla con shader no funcionó en GLES3.
 - Cono de la vergüenza (`Cono.gd`): el que pierde lo trae en su tiradora en la revancha (también en línea, cada
   teléfono lo decide con su `_finish`); si gana, sale volando ("¡ADIÓS CONO!"). Sigue a la canica sin rodar y va muy
   ladeado para que desde arriba se vea triángulo.

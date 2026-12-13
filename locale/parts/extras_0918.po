@@ -1,0 +1,344 @@
+# Ofertas con dinero real, paquete OMAKASE y textos sueltos que faltaban (v0.9.18)
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "OFERTAS"
+msgstr "OFFERS"
+
+msgid "PAQUETES CON DESCUENTO"
+msgstr "DISCOUNT BUNDLES"
+
+msgid "PAQUETE OMAKASE"
+msgstr "OMAKASE BUNDLE"
+
+msgid "5 BOLSAS MEDIANAS"
+msgstr "5 MEDIUM BAGS"
+
+msgid "12 BOLSAS MEDIANAS"
+msgstr "12 MEDIUM BAGS"
+
+msgid "%d BOLSAS MEDIANAS"
+msgstr "%d MEDIUM BAGS"
+
+msgid "%d BOLSAS"
+msgstr "%d BAGS"
+
+msgid "FESTEJO %s"
+msgstr "%s CELEBRATION"
+
+msgid "TENTÁCULOS"
+msgstr "TENTACLES"
+
+msgid "TIENES %d BOLSAS POR ABRIR"
+msgstr "YOU HAVE %d BAGS TO OPEN"
+
+msgid "ABRIR"
+msgstr "OPEN"
+
+msgid "SE ABREN UNA TRAS OTRA"
+msgstr "THEY OPEN ONE AFTER ANOTHER"
+
+msgid "EL FESTEJO SOLO SALE EN ESTE PAQUETE"
+msgstr "THE CELEBRATION IS ONLY IN THIS BUNDLE"
+
+msgid "COMPRAR  %s"
+msgstr "BUY  %s"
+
+msgid "¡GRACIAS! YA TIENES %s"
+msgstr "THANKS! YOU GOT %s"
+
+msgid "¡OFERTA DEL DÍA!"
+msgstr "DEAL OF THE DAY!"
+
+msgid "AHORITA NO"
+msgstr "NOT NOW"
+
+msgid "SE ABREN AL MOMENTO"
+msgstr "THEY OPEN RIGHT AWAY"
+
+msgid "BOLA EN MANO..."
+msgstr "BALL IN HAND..."
+
+msgid "CREANDO SALA"
+msgstr "CREATING ROOM"
+
+msgid "COLOR: %s"
+msgstr "COLOR: %s"
+
+msgid "FALTAN %d %s"
+msgstr "%d %s MISSING"
+
+msgid "AMIGO"
+msgstr "FRIEND"
+
+msgid "BOT %d"
+msgstr "BOT %d"
+
+msgid "rasca para abrir"
+msgstr "scratch to open"
+
+msgid "sigo aquí"
+msgstr "still here"
+
+msgid "¿sigues ahí?"
+msgstr "still there?"
+
+msgid "BASICO"
+msgstr "BASIC"
+
+msgid "NORMAL"
+msgstr "NORMAL"
+
+msgid "EPICO"
+msgstr "EPIC"
+
+msgid "PIÑATA"
+msgstr "PIÑATA"
+
+msgid "%d PTS"
+msgstr "%d PTS"
+
+msgid "CALENTANDO LA MESA..."
+msgstr "WARMING UP THE TABLE..."
+
+msgid "SOPLÁNDOLE A LAS CANICAS..."
+msgstr "BLOWING ON THE MARBLES..."
+
+msgid "BUSCANDO A ALGUIEN DE TU NIVEL..."
+msgstr "LOOKING FOR SOMEONE YOUR LEVEL..."
+
+msgid "ACOMODANDO LAS BOLAS..."
+msgstr "RACKING THE BALLS..."
+
+msgid "ENCERANDO EL TACO..."
+msgstr "WAXING THE CUE..."
+
+msgid "¡TE FALTA %d!"
+msgstr "%d TO GO!"
+
+msgid "¡TE FALTAN %d!"
+msgstr "%d TO GO!"
+
+msgid "TIROS MÁS PARA ACABAR EL NIVEL"
+msgstr "MORE SHOTS TO FINISH THE LEVEL"
+
+msgid "ME RINDO"
+msgstr "GIVE UP"
+
+msgid "+2 GRATIS"
+msgstr "+2 FREE"
+
+msgid "¡+2 TIROS!"
+msgstr "+2 SHOTS!"
+
+msgid "%d DE AURA · %d SEGUIDAS"
+msgstr "%d AURA · %d IN A ROW"
+
+msgid "PRIMERA DE LA RACHA"
+msgstr "FIRST OF THE STREAK"
+
+msgid "SE TE CAYÓ EL AURA"
+msgstr "YOU LOST YOUR AURA"
+
+msgid "AURA · GANA SEGUIDAS PARA SUBIRLA"
+msgstr "AURA · WIN IN A ROW TO RAISE IT"
+
+msgid "¡%d DE AURA!"
+msgstr "%d AURA!"
+
+msgid "-%d DE AURA"
+msgstr "-%d AURA"
+
+msgid "%d DE AURA"
+msgstr "%d AURA"
+
+msgid "DIARIO"
+msgstr "DAILY"
+
+msgid "ENTRA CADA DÍA"
+msgstr "COME BACK EVERY DAY"
+
+msgid "MISIONES DE HOY"
+msgstr "TODAY'S MISSIONS"
+
+msgid "DÍA %d"
+msgstr "DAY %d"
+
+msgid "BOLSA"
+msgstr "BAG"
+
+msgid "¡+%s!"
+msgstr "+%s!"
+
+msgid "¡BOLSA DE PREMIO RECLAMADA!"
+msgstr "PRIZE BAG CLAIMED!"
+
+msgid "COMPLETA LAS 3 Y GANA UNA BOLSA"
+msgstr "COMPLETE ALL 3 TO WIN A BAG"
+
+msgid "JUEGA %d PARTIDAS DE BILLAR"
+msgstr "PLAY %d POOL MATCHES"
+
+msgid "GANA %d PARTIDAS DE BILLAR"
+msgstr "WIN %d POOL MATCHES"
+
+msgid "METE %d CANICAS"
+msgstr "POCKET %d MARBLES"
+
+msgid "USA %d TAZOS"
+msgstr "USE %d CAPS"
+
+msgid "SUPERA %d NIVELES DE CARRERA"
+msgstr "BEAT %d CAREER LEVELS"
+
+msgid "¡LOS HOYOS SE MOVIERON!"
+msgstr "THE POCKETS MOVED!"
+
+msgid "LA SARTÉN"
+msgstr "THE PAN"
+
+msgid "Solo 2 hoyos y cada 2 turnos brincan a otro lado (los aros amarillos avisan dónde caen). Los huevos frenan tu canica."
+msgstr "Only 2 pockets, and every 2 turns they jump somewhere else (the yellow rings show where). Eggs slow your marble down."
+
+msgid "RACHA MALDITA"
+msgstr "CURSED STREAK"
+
+msgid "2 mesas contra la IA y luego el jefe. Si pierdes una, empiezas de cero"
+msgstr "2 tables against the AI, then the boss. Lose one and you start over"
+
+msgid "TOCA EL JEFE"
+msgstr "BOSS TIME"
+
+msgid "MESA %d DE 3"
+msgstr "TABLE %d OF 3"
+
+msgid "RACHA MALDITA · MESA %d DE 3"
+msgstr "CURSED STREAK · TABLE %d OF 3"
+
+msgid "ARRASTRA EL DEDO PARA MOVER TU CANICA"
+msgstr "DRAG YOUR FINGER TO MOVE YOUR MARBLE"
+
+msgid "BOLSA FAMILIAR · PRIMERA VEZ"
+msgstr "FAMILY BAG · FIRST TIME"
+
+msgid "OTRA RACHA"
+msgstr "NEW STREAK"
+
+msgid "SE ROMPIÓ LA RACHA · EMPIEZAS DE CERO"
+msgstr "STREAK BROKEN · BACK TO ZERO"
+
+msgid "SIGUE: EL JEFE"
+msgstr "NEXT: THE BOSS"
+
+msgid "SIGUE: MESA %d"
+msgstr "NEXT: TABLE %d"
+
+msgid "SIGUIENTE MESA"
+msgstr "NEXT TABLE"
+
+msgid "VECES QUE LE HAS GANADO"
+msgstr "TIMES YOU'VE BEATEN HIM"
+
+msgid "VIDA QUE LE QUEDÓ A PELONCHAS"
+msgstr "HP PELONCHAS HAD LEFT"
+
+msgid "¡AL JEFE!"
+msgstr "TO THE BOSS!"
+
+msgid "¡ESQUIVA!"
+msgstr "DODGE!"
+
+msgid "¡FASE %d!"
+msgstr "PHASE %d!"
+
+msgid "¡LE GANASTE A PELONCHAS!"
+msgstr "YOU BEAT PELONCHAS!"
+
+msgid "¡MESA %d SUPERADA!"
+msgstr "TABLE %d CLEARED!"
+
+msgid "¡PELONCHAS SE CAYÓ! SE SALTA SU ATAQUE"
+msgstr "PELONCHAS FELL IN! HE SKIPS HIS ATTACK"
+
+msgid "¡PELONCHAS TE GANÓ!"
+msgstr "PELONCHAS BEAT YOU!"
+
+msgid "¡PELONCHAS! METE SUS CANICAS PARA BAJARLE VIDA"
+msgstr "PELONCHAS! POCKET HIS MARBLES TO DAMAGE HIM"
+
+msgid "¡SE ENOJÓ! AHORA PEGA MÁS FUERTE"
+msgstr "HE'S MAD! NOW HE HITS HARDER"
+
+msgid "¡TE TOCA!"
+msgstr "YOUR TURN!"
+
+msgid "¡ÚLTIMA FASE!"
+msgstr "FINAL PHASE!"
+
+msgid "AHORA VIENE PELONCHAS"
+msgstr "PELONCHAS IS NEXT"
+
+msgid "LA RACHA SE ROMPIÓ"
+msgstr "THE STREAK IS BROKEN"
+
+msgid "QUEDÓ MÁS PELÓN QUE NUNCA"
+msgstr "BALDER THAN EVER"
+
+msgid "LA RACHA SIGUE VIVA"
+msgstr "THE STREAK LIVES ON"
+
+msgid "¡AUCH!"
+msgstr "OUCH!"
+
+msgid "¡TE CAÍSTE AL HOYO!"
+msgstr "YOU FELL IN!"
+
+
+
+
+
+msgid "TEMPORADA %d"
+msgstr "SEASON %d"
+
+msgid "PRÓXIMAMENTE"
+msgstr "COMING SOON"
+
+msgid "PREMIOS NUEVOS CADA TEMPORADA"
+msgstr "NEW REWARDS EVERY SEASON"
+
+msgid "JUEGA PARTIDAS PARA SUBIR DE NIVEL"
+msgstr "PLAY MATCHES TO LEVEL UP"
+
+msgid "%d / %d PUNTOS"
+msgstr "%d / %d POINTS"
+
+msgid "JUGAR DA 10 · GANAR DA 25 · MISIÓN DIARIA DA 40"
+msgstr "PLAY 10 · WIN 25 · DAILY MISSION 40"
+
+msgid "GRATIS"
+msgstr "FREE"
+
+msgid "PASE MALDITO"
+msgstr "CURSED PASS"
+
+msgid "SKIN EXCLUSIVA"
+msgstr "EXCLUSIVE SKIN"
+
+msgid "DESBLOQUEAR PASE MALDITO"
+msgstr "UNLOCK CURSED PASS"
+
+msgid "EL PASE TODAVÍA NO SALE: ¡PRONTO!"
+msgstr "THE PASS ISN'T OUT YET: SOON!"
+
+msgid "VISTA PREVIA: TODAVÍA NO SE PUEDE JUGAR"
+msgstr "PREVIEW: NOT PLAYABLE YET"
+
+msgid "PASE"
+msgstr "PASS"
+
+msgid "PRONTO"
+msgstr "SOON"
+
+msgid "%d MONEDAS"
+msgstr "%d COINS"

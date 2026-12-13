@@ -33,11 +33,16 @@ const MARBLE_STYLES := [
 	{"id": "lumbre", "name": "LUMBRE", "desc": "Fuego por dentro que siempre sube", "look": 26},
 	{"id": "pecera", "name": "PECERA", "desc": "Agua a nivel con pececitos nadando", "look": 27},
 	{"id": "fatuo", "name": "FUEGO FATUO", "desc": "Una flama le da vueltas", "look": 28},
-	{"id": "ojotes", "name": "OJOTES", "desc": "Nudo de listones con ojos que miran para todos lados", "look": 29},
+	{"id": "ojotes", "name": "OJOTES", "desc": "Nudo de listones con ojos que miran para todos lados", "look": 29, "deco": "ojotes"},
 	{"id": "planeta_ojo", "name": "PLANETA OJO", "desc": "Un planeta que te sigue con la mirada", "look": 30},
 	# De artista: el logo flota adentro del vidrio y siempre ve a la cámara
 	{"id": "babyxxita", "name": "BABYXXITA MOR", "desc": "La X de cromo verde flotando en vidrio negro", "look": 20},
 	{"id": "omakase", "name": "OMAKASE", "desc": "Tentáculos adentro y el símbolo chorreando", "look": 21},
+	# Con relieve 3D: espinas, púas o cuernos de puro adorno (chocan igual que cualquier canica)
+	{"id": "cactus", "name": "CACTUS", "desc": "Nopalito con espinas y su florecita", "look": 31, "deco": "cactus",
+		"c1": Color(0.36, 0.66, 0.30), "c2": Color(0.95, 0.9, 0.7)},
+	{"id": "erizo", "name": "ERIZO DE MAR", "desc": "Bolita de púas: nadie la quiere tocar", "look": 32, "deco": "erizo",
+		"c1": Color(0.42, 0.2, 0.55), "c2": Color(0.9, 0.55, 0.85)},
 ]
 
 const COLOR_PRESETS := [
@@ -102,8 +107,8 @@ const BAG_KINDS := {
 	"familiar": {"name": "BOLSA FAMILIAR", "icon": "bolsa_familiar", "secs": 3 * 3600, "tazos": 5,
 		"canicas": [80, 120], "monedas": [2, 4], "weights": [10, 40, 35, 15], "price": 60, "currency": "monedas"},
 }
-## ENVASES: skins del recipiente donde se juntan tus canicas (por ahora tintes del vidrio;
-## para modelos nuevos agrega "mesh": "res://...obj" y BottleView lo usará).
+## ENVASES: skins del recipiente donde se juntan tus canicas. Los viejos son tintes del vidrio (ya no se venden);
+## los que traen "model" los arma BottleView con su propio modelo (ver SHOP_ENVASES).
 const ENVASES := {
 	"refresco": {"name": "REFRESCO", "tint": Color(0.66, 0.97, 0.82), "price": 0, "currency": ""},
 	"caguama": {"name": "CAGUAMA", "tint": Color(0.98, 0.6, 0.2), "price": 400, "currency": "canicas"},
@@ -111,10 +116,28 @@ const ENVASES := {
 	"mezcal": {"name": "MEZCALITO", "tint": Color(0.95, 0.95, 0.88), "price": 600, "currency": "canicas"},
 	"rosa": {"name": "ROSA MEXICANO", "tint": Color(1.0, 0.42, 0.72), "price": 60, "currency": "monedas"},
 	"oro": {"name": "ORO RANCIO", "tint": Color(1.0, 0.82, 0.28), "price": 120, "currency": "monedas"},
+	# con "model": BottleView arma ese envase en vez de la botella ("tint" = color de la tela)
+	"calcetin": {"name": "CALCETÍN", "tint": Color(0.84, 0.16, 0.2), "price": 800, "currency": "canicas", "model": "calcetin"},
+	# bote de papas BotoanaZ (la misma cara del diablo de las bolsas); la tapa brinca al entrar o salir una canica
+	"papas": {"name": "BOTE DE PAPAS", "tint": Color(0.86, 0.22, 0.22), "price": 700, "currency": "canicas", "model": "papas"},
+	"ziploc": {"name": "BOLSA ZIPLOC", "tint": Color(0.93, 0.25, 0.27), "price": 500, "currency": "canicas", "model": "ziploc"},
 }
+## Los únicos envases que hay: la botella normal, la bolsa ziploc, el bote de papas y el calcetín. Los de color de vidrio se quitaron
+## (el usuario no los quiere); si alguien trae uno puesto, sale la botella normal.
+const SHOP_ENVASES := ["refresco", "ziploc", "papas", "calcetin"]
+
+
+## El envase que de verdad se usa (los viejos de color pasan a la botella normal).
+func envase_valid(id: String) -> String:
+	return id if SHOP_ENVASES.has(id) else "refresco"
+
+
+## Qué arma BottleView para este envase ("refresco" = la botella).
+func envase_model(id: String) -> String:
+	return String((ENVASES.get(id, ENVASES["refresco"]) as Dictionary).get("model", "refresco"))
 ## Festejo al meter canica (se elige en Perfil)
 const FESTEJOS := {"aleatorio": "AL AZAR", "kaboom": "EXPLOSIÓN", "faahhh": "FAAAHHH", "nuclear": "HONGO NUCLEAR",
-	"ovni": "OVNI GATO", "scuba": "GATITO SCUBA", "aplauso": "GATO APLAUSOS", "ninguno": "NINGUNO"}
+	"ovni": "OVNI GATO", "scuba": "GATITO SCUBA", "aplauso": "GATO APLAUSOS", "tentaculos": "TENTÁCULOS", "ninguno": "NINGUNO"}
 var festejo := "aleatorio"
 ## Festejos que tienes. No viene ninguno: se compran en la tienda (los sencillos son gratis) o salen en bolsas.
 var owned_festejos: Array = []
@@ -126,6 +149,94 @@ const SHOP_FESTEJOS := {
 	"scuba": {"price": 700, "currency": "canicas"},
 	"aplauso": {"price": 600, "currency": "canicas"},
 }
+
+
+## PAQUETES Y OFERTAS con dinero real (Google Play, productos únicos con estos mismos IDs).
+## El precio va con IVA incluido (en México Play cobra el 16% y lo entera); a ti te llega más o menos
+## precio / 1.16 × 0.85 (comisión de 15%): $29 → $21.25, $69 → $50.56. "price" es lo que se enseña si Play
+## todavía no contesta; cuando contesta se usa el precio de Play (con la moneda de cada país).
+const PRODUCTS := {
+	"paquete_omakase": {"name": "PAQUETE OMAKASE", "price": "$29", "styles": ["omakase", "babyxxita"],
+		"festejos": ["tentaculos"], "consumable": false},
+	"bolsas_5": {"name": "5 BOLSAS MEDIANAS", "price": "$29", "bags": 5, "bag_kind": "mediana", "consumable": true,
+		"pile": "res://assets/ui/bolsas/bolsas_3.png"},
+	"bolsas_12": {"name": "12 BOLSAS MEDIANAS", "price": "$69", "bags": 12, "bag_kind": "mediana", "consumable": true,
+		"pile": "res://assets/ui/bolsas/bolsas_5.png"},
+}
+var bought_products: Array = []   # los que no se gastan (paquetes) ya comprados
+var bag_stash: Array = []         # bolsas compradas por abrir (se abren al momento desde la tienda)
+signal stash_changed
+var purchase_tokens: Array = []   # últimos pagos ya entregados (para no dar doble si Play repite el aviso)
+var offer_day := ""               # día en que ya salió la ventanita de oferta (una al día)
+var games_this_session := 0       # partidas terminadas desde que abriste el juego (no se guarda)
+
+
+## Foto de las bolsas juntas de una oferta (montoncito de 3 o 5), del ancho que se pida.
+func product_pile(id: String, w: float) -> Control:
+	var tr_ := TextureRect.new()
+	var path := String((PRODUCTS.get(id, {}) as Dictionary).get("pile", ""))
+	if path != "" and ResourceLoader.exists(path):
+		tr_.texture = load(path)
+	tr_.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr_.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr_.custom_minimum_size = Vector2(w, w * 400.0 / 512.0)
+	tr_.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tr_
+
+
+## ¿Ya tiene todo lo de este paquete? (si sí, ya no se ofrece)
+func owns_product(id: String) -> bool:
+	if bought_products.has(id):
+		return true
+	var info: Dictionary = PRODUCTS.get(id, {})
+	if info.is_empty() or bool(info.get("consumable", false)):
+		return false
+	for st in info.get("styles", []):
+		if not owned_styles.has(st):
+			return false
+	for fe in info.get("festejos", []):
+		if not owned_festejos.has(fe):
+			return false
+	return true
+
+
+## Entrega lo que trae un producto pagado. token = el del pago de Play ("" en pruebas).
+func grant_product(id: String, token := "") -> bool:
+	if not PRODUCTS.has(id):
+		return false
+	if token != "" and purchase_tokens.has(token):
+		return false
+	var info: Dictionary = PRODUCTS[id]
+	if not bool(info.get("consumable", false)) and bought_products.has(id):
+		return false
+	for st in info.get("styles", []):
+		if not owned_styles.has(st):
+			owned_styles.append(st)
+	for fe in info.get("festejos", []):
+		if not owned_festejos.has(fe):
+			owned_festejos.append(fe)
+	for i in int(info.get("bags", 0)):
+		bag_stash.append(String(info.get("bag_kind", "mediana")))
+	if not bool(info.get("consumable", false)):
+		bought_products.append(id)
+	if token != "":
+		purchase_tokens.append(token)
+		if purchase_tokens.size() > 60:
+			purchase_tokens = purchase_tokens.slice(-60)
+	save_economy()
+	styles_changed.emit()
+	return true
+
+
+## Abre una de las bolsas compradas (devuelve lo que traía, ya aplicado; {} si no hay).
+func open_stash_bag() -> Dictionary:
+	if bag_stash.is_empty():
+		return {}
+	var kind := String(bag_stash.pop_front())
+	var r := open_bag(kind)
+	save_economy()
+	stash_changed.emit()
+	return r
 
 
 ## AL AZAR y NINGUNO siempre se pueden escoger (AL AZAR usa solo los que tienes).
@@ -253,10 +364,13 @@ const SHOP_STYLES := {
 	"omakase": {"price": 250, "currency": "monedas"},
 	"ojotes": {"price": 180, "currency": "monedas"},
 	"planeta_ojo": {"price": 150, "currency": "monedas"},
+	"cactus": {"price": 120, "currency": "monedas"},
+	"erizo": {"price": 160, "currency": "monedas"},
 }
 
 ## Skins recién llegadas: salen primero en la tienda con etiqueta NUEVA.
-const SHOP_NEW := ["ojotes", "planeta_ojo", "babyxxita", "omakase"]
+# (skin "diablo" BotoanaZ pausada: no le gustó al usuario; quedan look 33 y MarbleDeco "diablo" para retomarla)
+const SHOP_NEW := ["cactus", "erizo", "ojotes", "planeta_ojo", "babyxxita", "omakase"]
 
 ## La tienda enseña solo SHOP_ROT_COUNT skins y cambian cada SHOP_ROT_DAYS días. La selección se guarda al
 ## empezar cada periodo (de las que no tienes, las nuevas primero) y no cambia aunque compres una.
@@ -307,12 +421,42 @@ var player_count: int = 4
 ## Modo de partida: "billar" (1v1), "caos" (billar 1v1 con todo encendido), "casual", "rush", "reto"
 var match_type: String = "billar"
 ## Modos que se ven en el inicio. Apagados por ahora: "caos", "rush", "reto" (su código sigue ahí).
-const MODES_ON := ["billar", "casual"]
+const MODES_ON := ["billar", "casual", "racha"]
 ## Acabado de las canicas en billar/casual (ver marble_flat.gdshader). -1 = brilloso.
 var marble_look: int = 0
 ## Modo Casual: nivel elegido, nivel más alto desbloqueado y estrellas por nivel
 var casual_level: int = 1
 var casual_unlocked: int = 1
+## RACHA MALDITA: mesa en que vas (0 y 1 contra la IA, 2 = el jefe) y veces que le has ganado al jefe
+const RACHA_STAGES := 3
+var racha_stage: int = 0
+var racha_wins: int = 0
+# Carrera: cuántas veces seguidas has perdido el nivel en que vas (para la ayuda silenciosa)
+# AURA: tu racha de victorias de billar sin perder (contra bot o en línea). "20 de aura" = 20 seguidas.
+var aura: int = 0
+var aura_best: int = 0
+signal aura_changed(n: int)
+# DIARIO: 3 misiones nuevas cada día + racha de días entrando (7 casillas; la 7 trae bolsa)
+const MISSION_KINDS := {
+	"jugar": {"text": "JUEGA %d PARTIDAS DE BILLAR", "goals": [2, 3, 4]},
+	"ganar": {"text": "GANA %d PARTIDAS DE BILLAR", "goals": [1, 2, 3]},
+	"meter": {"text": "METE %d CANICAS", "goals": [8, 12, 16]},
+	"tazos": {"text": "USA %d TAZOS", "goals": [3, 5, 6]},
+	"carrera": {"text": "SUPERA %d NIVELES DE CARRERA", "goals": [1, 2, 3]},
+}
+const LOGIN_REWARDS := [
+	{"canicas": 40}, {"canicas": 60}, {"monedas": 2}, {"canicas": 80},
+	{"canicas": 100}, {"monedas": 3}, {"bolsa": "mediana"},
+]
+const MISSIONS_BONUS_BAG := "mediana"   # por completar las 3 del día
+var daily_day: int = 0                  # día (today_key) de las misiones de abajo
+var missions: Array = []                # [{kind, goal, prog, canicas, monedas, claimed}]
+var missions_bonus_claimed := false
+var login_step: int = 0                 # cuántas casillas de la racha de días llevas cobradas (0..7, da vuelta)
+var login_last_day: int = 0
+signal daily_changed
+var casual_fail_level: int = 0
+var casual_fail_count: int = 0
 var rush_best: int = 0          # récord del Contrarreloj
 ## Fotos de perfil (memes pixeleados en assets/ui/avatars)
 const AVATARS := ["gatito", "larry", "minion", "carajo", "suegra", "yoga", "tigre", "michi_triste", "miles"]
@@ -423,12 +567,16 @@ func load_economy() -> void:
 	bag_chain_end = int(cfg.get_value("economy", "bag_chain_end", 0))
 	owned_styles = cfg.get_value("economy", "owned_styles", STARTER_STYLES.duplicate())
 	owned_envases = cfg.get_value("economy", "owned_envases", ["refresco"])
-	envase = String(cfg.get_value("economy", "envase", "refresco"))
+	envase = envase_valid(String(cfg.get_value("economy", "envase", "refresco")))
 	festejo = String(cfg.get_value("economy", "festejo", "aleatorio"))
-	owned_festejos = (cfg.get_value("economy", "owned_festejos", []) as Array).filter(func(x) -> bool: return SHOP_FESTEJOS.has(x))
+	owned_festejos = (cfg.get_value("economy", "owned_festejos", []) as Array).filter(func(x) -> bool: return FESTEJOS.has(x) and x != "aleatorio" and x != "ninguno")
 	if not FESTEJOS.has(festejo) or not owns_festejo(festejo):   # uno que ya no existe o que no tienes
 		festejo = "aleatorio"
 	owned_emotes = cfg.get_value("economy", "owned_emotes", [])
+	bought_products = cfg.get_value("economy", "bought_products", [])
+	bag_stash = (cfg.get_value("economy", "bag_stash", []) as Array).filter(func(x) -> bool: return BAG_KINDS.has(x))
+	purchase_tokens = cfg.get_value("economy", "purchase_tokens", [])
+	offer_day = String(cfg.get_value("economy", "offer_day", ""))
 	owned_avatars = cfg.get_value("economy", "owned_avatars", [])
 	shop_rot_period = int(cfg.get_value("economy", "shop_rot_period", -1))
 	shop_rot_ids = cfg.get_value("economy", "shop_rot_ids", [])
@@ -469,6 +617,17 @@ func load_economy() -> void:
 		match_type = "billar"
 	marble_look = int(cfg.get_value("settings", "marble_look", 0))
 	casual_unlocked = int(cfg.get_value("economy", "casual_unlocked", 1))
+	racha_stage = clampi(int(cfg.get_value("economy", "racha_stage", 0)), 0, RACHA_STAGES - 1)
+	racha_wins = int(cfg.get_value("economy", "racha_wins", 0))
+	casual_fail_level = int(cfg.get_value("economy", "casual_fail_level", 0))
+	aura = int(cfg.get_value("economy", "aura", 0))
+	daily_day = int(cfg.get_value("daily", "day", 0))
+	missions = cfg.get_value("daily", "missions", [])
+	missions_bonus_claimed = bool(cfg.get_value("daily", "bonus", false))
+	login_step = int(cfg.get_value("daily", "login_step", 0))
+	login_last_day = int(cfg.get_value("daily", "login_last", 0))
+	aura_best = int(cfg.get_value("economy", "aura_best", 0))
+	casual_fail_count = int(cfg.get_value("economy", "casual_fail_count", 0))
 	casual_stars = cfg.get_value("economy", "casual_stars", {})
 	rush_best = int(cfg.get_value("economy", "rush_best", 0))
 	avatar_id = String(cfg.get_value("settings", "avatar", "gatito"))
@@ -509,6 +668,10 @@ func save_economy() -> void:
 	cfg.set_value("economy", "festejo", festejo)
 	cfg.set_value("economy", "owned_festejos", owned_festejos)
 	cfg.set_value("economy", "owned_emotes", owned_emotes)
+	cfg.set_value("economy", "bought_products", bought_products)
+	cfg.set_value("economy", "bag_stash", bag_stash)
+	cfg.set_value("economy", "purchase_tokens", purchase_tokens)
+	cfg.set_value("economy", "offer_day", offer_day)
 	cfg.set_value("economy", "owned_avatars", owned_avatars)
 	cfg.set_value("economy", "owned_shot_fx", owned_shot_fx)
 	cfg.set_value("economy", "shop_rot_period", shop_rot_period)
@@ -525,6 +688,17 @@ func save_economy() -> void:
 	cfg.set_value("settings", "match_type", match_type)
 	cfg.set_value("settings", "marble_look", marble_look)
 	cfg.set_value("economy", "casual_unlocked", casual_unlocked)
+	cfg.set_value("economy", "racha_stage", racha_stage)
+	cfg.set_value("economy", "racha_wins", racha_wins)
+	cfg.set_value("economy", "casual_fail_level", casual_fail_level)
+	cfg.set_value("economy", "aura", aura)
+	cfg.set_value("daily", "day", daily_day)
+	cfg.set_value("daily", "missions", missions)
+	cfg.set_value("daily", "bonus", missions_bonus_claimed)
+	cfg.set_value("daily", "login_step", login_step)
+	cfg.set_value("daily", "login_last", login_last_day)
+	cfg.set_value("economy", "aura_best", aura_best)
+	cfg.set_value("economy", "casual_fail_count", casual_fail_count)
 	cfg.set_value("economy", "casual_stars", casual_stars)
 	cfg.set_value("economy", "rush_best", rush_best)
 	cfg.set_value("settings", "avatar", avatar_id)
@@ -580,6 +754,14 @@ func set_player_deck(slot_idx: int, deck: Array) -> void:
 	save_economy()
 
 
+## Adorno 3D de la skin ("cactus", "erizo", "diablo") o "" si no lleva (ver MarbleDeco).
+func style_deco(style_id: String) -> String:
+	for st in MARBLE_STYLES:
+		if st["id"] == style_id:
+			return String(st.get("deco", ""))
+	return ""
+
+
 func style_look(style_id: String) -> int:
 	for st in MARBLE_STYLES:
 		if st["id"] == style_id:
@@ -601,6 +783,68 @@ func set_match_type(t: String) -> void:
 
 static func avatar_tex(id: String) -> Texture2D:
 	return load("res://assets/ui/avatars/%s.png" % id) as Texture2D
+
+
+# ---------------------------------------------------------------- Rival bot
+# Cuando nadie más está buscando partida, JUGAR te junta con un bot que se ve como un jugador más.
+# Sus nombres viven solo aquí: nunca van al servidor, así que no apartan ningún nombre y un jugador
+# real puede llamarse igual sin problema.
+const BOT_NAMES := [
+	"CANICAPRO", "JUANCABALLO", "NOPELEEN", "ELPEPE", "PELUSA777", "MANITAS", "TIROLOCO",
+	"BOLITAFELIZ", "ELCOMPACHUY", "XXCANICAXX", "ELTIORULI", "LAPATRONA", "PAPUPRO", "NOMEVEAS",
+	"MIAUMIAU", "ELGUERO", "DOÑAPELOS", "CHISPITAS", "SINMANOS", "LAMEROMERO", "CUCHURRUMIN",
+	"ELNIÑOBOLA", "SOYMALITO", "TACODEOJO", "PANCHITO99", "REYDELHOYO", "PUROTIRO", "CANICON",
+	"COMOVES", "CHAMAQUITO", "ELQUENOFALLA", "AHORITAVENGO", "NOMASMIRANDO", "5MINUTOS",
+	"LAQUETEGANA", "BOLAOCHO", "ELMANCO", "TODOPODEROSO", "YANOJUEGO", "ELDEPAPEL",
+]
+var bot_rival: Dictionary = {}   # rival bot de la partida de billar: {name, avatar, points}; vacío = sin bot
+
+
+## Un rival bot nuevo: nombre de la lista (nunca igual al tuyo), foto al azar y puntos cerca de los tuyos.
+func new_bot_rival() -> Dictionary:
+	var names: Array = BOT_NAMES.duplicate()
+	names.erase(display_name())
+	var pool: Array = AVATARS.duplicate()
+	pool.erase(avatar_id)
+	bot_rival = {
+		"name": String(names.pick_random()),
+		"avatar": String(pool.pick_random()) if not pool.is_empty() else avatar_id,
+		"points": maxi(0, arena_points + randi_range(-45, 45)),
+	}
+	return bot_rival
+
+
+## Nombre del rival de la IA: el del bot si hay, si no "LA IA" (modos de práctica).
+func ai_rival_name() -> String:
+	return String(bot_rival.get("name", "")) if not bot_rival.is_empty() else tr("LA IA")
+
+
+var _shot_ads := [0, 0]   # [día, cuántos "+2 TIROS" con anuncio viste hoy] (no se guarda: es un tope suave)
+
+
+func shot_ads_today() -> int:
+	return int(_shot_ads[1]) if int(_shot_ads[0]) == today_key() else 0
+
+
+func note_shot_ad() -> void:
+	_shot_ads = [today_key(), shot_ads_today() + 1]
+
+
+## Carrera: cuántas veces seguidas llevas perdiendo este nivel.
+func casual_fails(lvl: int) -> int:
+	return casual_fail_count if casual_fail_level == lvl else 0
+
+
+## Carrera: anota cómo te fue (ganar borra la cuenta; perder la sube). Lo guarda quien llama.
+func casual_note_result(lvl: int, win: bool) -> void:
+	if win:
+		casual_fail_level = 0
+		casual_fail_count = 0
+		return
+	if casual_fail_level != lvl:
+		casual_fail_level = lvl
+		casual_fail_count = 0
+	casual_fail_count += 1
 
 
 ## Nombre que se ve en el perfil y en la partida ("TÚ" si no has puesto uno).
@@ -636,10 +880,147 @@ func avatar_progress(id: String) -> int:
 
 
 ## Suma una partida 1v1 a las estadísticas (para desbloquear fotos).
+# ---------------------------------------------------------------- Diario
+
+## Si cambió el día, salen 3 misiones nuevas (distintas entre sí, iguales para el mismo día).
+func ensure_daily() -> void:
+	var today := today_key()
+	if daily_day == today and missions.size() == 3:
+		return
+	daily_day = today
+	missions_bonus_claimed = false
+	missions = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("misiones_%d" % today)
+	var kinds: Array = MISSION_KINDS.keys()
+	for i in kinds.size():   # barajar con la semilla del día
+		var j := rng.randi_range(i, kinds.size() - 1)
+		var t = kinds[i]
+		kinds[i] = kinds[j]
+		kinds[j] = t
+	for i in 3:
+		var k := String(kinds[i])
+		var tier := i   # una fácil, una media y una más difícil
+		var goal := int((MISSION_KINDS[k]["goals"] as Array)[tier])
+		missions.append({"kind": k, "goal": goal, "prog": 0,
+			"canicas": [30, 50, 0][tier], "monedas": [0, 0, 2][tier], "claimed": false})
+	save_economy()
+
+
+## Avance de misiones ("jugar", "ganar", "meter", "tazos", "carrera"). Lo guarda quien llama (o aquí si save).
+func mission_add(kind: String, n: int = 1, save := false) -> void:
+	if n <= 0:
+		return
+	ensure_daily()
+	var changed := false
+	for m in missions:
+		if String(m["kind"]) == kind and int(m["prog"]) < int(m["goal"]):
+			m["prog"] = mini(int(m["prog"]) + n, int(m["goal"]))
+			changed = true
+	if changed:
+		if save:
+			save_economy()
+		daily_changed.emit()
+
+
+func mission_text(m: Dictionary) -> String:
+	return tr(String(MISSION_KINDS[String(m["kind"])]["text"])) % int(m["goal"])
+
+
+## Cobra una misión terminada. Devuelve true si se pudo.
+func claim_mission(i: int) -> bool:
+	ensure_daily()
+	if i < 0 or i >= missions.size():
+		return false
+	var m: Dictionary = missions[i]
+	if bool(m["claimed"]) or int(m["prog"]) < int(m["goal"]):
+		return false
+	m["claimed"] = true
+	if int(m["canicas"]) > 0:
+		add_won_marbles(int(m["canicas"]))
+	if int(m["monedas"]) > 0:
+		add_monedas(int(m["monedas"]))
+	save_economy()
+	daily_changed.emit()
+	return true
+
+
+func missions_all_claimed() -> bool:
+	ensure_daily()
+	for m in missions:
+		if not bool(m["claimed"]):
+			return false
+	return true
+
+
+## Premio por las 3 del día: una bolsa (se abre al momento). Devuelve true si se dio.
+func claim_missions_bonus() -> bool:
+	if missions_bonus_claimed or not missions_all_claimed():
+		return false
+	missions_bonus_claimed = true
+	bag_stash.append(MISSIONS_BONUS_BAG)
+	save_economy()
+	daily_changed.emit()
+	return true
+
+
+## ¿Hoy ya cobraste tu casilla de la racha de días?
+func login_claimed_today() -> bool:
+	return login_last_day == today_key()
+
+
+## Cobra la casilla de hoy. Devuelve el premio que dio ({} si ya se había cobrado).
+func claim_login() -> Dictionary:
+	if login_claimed_today():
+		return {}
+	var r: Dictionary = LOGIN_REWARDS[login_step % LOGIN_REWARDS.size()]
+	login_step = (login_step % LOGIN_REWARDS.size()) + 1
+	login_last_day = today_key()
+	if r.has("canicas"):
+		add_won_marbles(int(r["canicas"]))
+	if r.has("monedas"):
+		add_monedas(int(r["monedas"]))
+	if r.has("bolsa"):
+		bag_stash.append(String(r["bolsa"]))
+	save_economy()
+	daily_changed.emit()
+	return r
+
+
+## Cuántas cosas del Diario puedes cobrar ahorita (para el "!" del botón).
+func daily_pending() -> int:
+	ensure_daily()
+	var n := 0 if login_claimed_today() else 1
+	for m in missions:
+		if not bool(m["claimed"]) and int(m["prog"]) >= int(m["goal"]):
+			n += 1
+	if not missions_bonus_claimed and missions_all_claimed():
+		n += 1
+	return n
+
+
+## Suma (ganaste) o tira (perdiste) el aura. Devuelve cuánta tenías antes. Lo guarda quien llama.
+func note_aura(won: bool) -> int:
+	var before := aura
+	aura = aura + 1 if won else 0
+	aura_best = maxi(aura_best, aura)
+	aura_changed.emit(aura)
+	return before
+
+
+## ¿Este número de aura merece festejo grande? (3, 5, 10, 15, 20, 25...)
+static func aura_milestone(n: int) -> bool:
+	return n == 3 or n == 5 or (n >= 10 and n % 5 == 0)
+
+
 func record_match(won: bool) -> void:
 	stats["games"] = int(stats.get("games", 0)) + 1
+	games_this_session += 1
 	var k := "wins" if won else "losses"
 	stats[k] = int(stats.get(k, 0)) + 1
+	mission_add("jugar")
+	if won:
+		mission_add("ganar")
 	save_economy()
 
 
@@ -694,6 +1075,8 @@ func get_match_scene() -> String:
 			return "res://scenes/Billiard.tscn"
 		"casual":
 			return "res://scenes/Casual.tscn"
+		"racha":
+			return "res://scenes/Racha.tscn"
 		"rush":
 			return "res://scenes/Rush.tscn"
 		"reto":

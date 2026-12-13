@@ -657,6 +657,12 @@ func _festejo_kind(o: int) -> String:
 	return _fest_out
 
 
+## En línea cada quien trae su envase (va en el perfil; versiones viejas no lo mandan: refresco).
+func _envase_for(i: int) -> String:
+	var prof: Dictionary = Lan.me if i == 0 else Lan.friend
+	return GameConfig.envase_valid(String(prof.get("envase", "refresco")))
+
+
 ## Cada quien con el festejo que escogió en Ajustes.
 func _festejo_pref(o: int) -> String:
 	var prof: Dictionary = Lan.me if o == 0 else Lan.friend
@@ -831,6 +837,14 @@ func _finish(winner: int) -> void:
 	_double_amt = reward
 	Ads.match_ended()
 	if Lan.quick:
+		# en línea sí cuenta para el aura (la racha de victorias)
+		_aura_before = GameConfig.note_aura(winner == 0)
+		GameConfig.mission_add("jugar")
+		if winner == 0:
+			GameConfig.mission_add("ganar")
+		GameConfig.mission_add("meter", scores[0])
+		GameConfig.save_economy()
+		rows.append(_aura_row())
 		rows.append(["trofeo", "EN LÍNEA", "PRONTO CONTARÁ PARA TU ARENA", UiKit.GREY])
 	else:
 		rows.append(["trofeo", "AMISTOSA", "NO CUENTA PARA TU ARENA", UiKit.GREY])
@@ -843,6 +857,8 @@ func _finish(winner: int) -> void:
 	game_over_modal.visible = true
 	_pop_result()
 	_update_hud()
+	if Lan.quick:
+		_aura_callout.call_deferred()
 
 
 # ================================================================ revancha y salidas

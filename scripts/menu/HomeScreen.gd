@@ -9,10 +9,11 @@ signal config_changed
 var _mode_btn: Button
 var _type_btn: Button
 const MODES := GameConfig.MODES_ON   # los demás (caos, rush, reto) están apagados por ahora
-const MODE_NAMES := {"billar": "BILLAR 1V1", "casual": "CARRERA", "caos": "CAOS", "rush": "CONTRARRELOJ", "reto": "RETO DIARIO"}
+const MODE_NAMES := {"billar": "BILLAR 1V1", "casual": "CARRERA", "racha": "RACHA MALDITA", "caos": "CAOS", "rush": "CONTRARRELOJ", "reto": "RETO DIARIO"}
 const MODE_DESC := {
 	"billar": "1 contra 1: mete tus canicas antes que el rival",
 	"casual": "Niveles sin fin: limpia la mesa con pocos tiros y gana estrellas",
+	"racha": "2 mesas contra la IA y luego el jefe. Si pierdes una, empiezas de cero",
 	"caos": "Billar loco: mesas raras, hielo, aceite, bombas y Tazos a cada rato",
 	"rush": "60 segundos: mete seguido para subir la racha (hasta x5) y gana canicas",
 	"reto": "Un solo tiro y un Tazo: mete 3 canicas de un golpe",
@@ -22,10 +23,17 @@ var _mode_desc: Label
 var _count_btn: Button
 var _slots: Array[Button] = []
 var _arena_label: Label
+var _aura_tag: PanelContainer
 var _mega_btn: Button
 var _friend_btn: Button
 var _online_btn: Button
 var _mega_bang: Control
+var _daily_btn: Button
+var _daily_bang: PanelContainer
+var _pass_btn: Button
+## Pase de temporada: la vista previa (SeasonPassPanel) ya está hecha, pero el botón se esconde
+## hasta que el pase salga de verdad.
+const SHOW_PASS := false
 var _armed_speedup: int = -1
 var _armed_until: int = 0
 var _tick: float = 0.0
@@ -55,6 +63,12 @@ func _ready() -> void:
 	arena_row.add_child(_arena_label)
 	GameConfig.points_changed.connect(_on_points_changed)
 	_refresh_arena()
+	# AURA: tu racha de victorias seguidas
+	_aura_tag = UiKit.tag("", Color(0.45, 0.28, 0.7), 20)
+	_aura_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	arena_row.add_child(_aura_tag)
+	GameConfig.aura_changed.connect(func(_n: int) -> void: _refresh_aura())
+	_refresh_aura()
 
 	# Bolsas por abrir (con temporizador)
 	var bag_panel := UiKit.panel(UiKit.PANEL, 20, 10)
@@ -110,9 +124,11 @@ func _ready() -> void:
 	bottom.add_child(row)
 	_type_btn = UiKit.button("", UiKit.GREEN, 24, 76)
 	_type_btn.visible = false
-	_mode_btn = UiKit.button("", UiKit.BLUE, 24, 76)
+	# Billar en un solo cel (pasándose el teléfono). Contra la compu ya no hay botón: JUGAR busca
+	# rival y, si no hay nadie, te junta con un jugador bot (ver SearchPanel).
+	_mode_btn = UiKit.button("MISMO CEL", UiKit.BLUE, 24, 76, "jugadores")
 	_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_mode_btn.pressed.connect(_on_mode)
+	_mode_btn.pressed.connect(_on_same_phone)
 	row.add_child(_mode_btn)
 	# Billar contra un amigo: por internet con código de sala, o en la misma Wi-Fi (ver Lan.gd)
 	_friend_btn = UiKit.button("VS AMIGO", UiKit.PURPLE, 24, 76)
@@ -121,13 +137,7 @@ func _ready() -> void:
 	row.add_child(_friend_btn)
 	# Buscar rival por internet (emparejamiento en el relay; ver SearchPanel y Lan.search_online)
 	_online_btn = UiKit.button("EN LÍNEA", UiKit.GREEN, 24, 76)
-	_online_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_online_btn.pressed.connect(func() -> void:
-		SearchPanel.open(_overlay_parent(), func() -> void:
-			GameConfig.game_mode = GameConfig.GameMode.VS_AI
-			refresh()
-			play_requested.emit()))
-	row.add_child(_online_btn)
+	_online_btn.visible = false
 	_count_btn = UiKit.button("", UiKit.PURPLE, 24, 76, "jugadores")
 	_count_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_count_btn.pressed.connect(_on_count)
@@ -137,15 +147,12 @@ func _ready() -> void:
 
 	var play := UiKit.button("JUGAR", UiKit.YELLOW, 52, 118, "jugar")
 	play.add_theme_constant_override("icon_max_width", 64)
-	play.pressed.connect(func() -> void: play_requested.emit())
+	play.pressed.connect(_on_play)
 	bottom.add_child(play)
 	refresh()
 
 
 func refresh() -> void:
-	var vs_ai := GameConfig.game_mode == GameConfig.GameMode.VS_AI
-	_mode_btn.text = "VS IA" if vs_ai else "MISMO CEL"
-	_mode_btn.icon = UiKit.icon("vs_ia" if vs_ai else "jugadores")
 	_count_btn.text = tr("%d JUG.") % GameConfig.player_count
 	var mt := GameConfig.match_type
 	for k in _mode_tabs:
@@ -157,17 +164,45 @@ func refresh() -> void:
 	var lvl := ""
 	if mt == "casual":
 		lvl = "  ·  " + tr("VAS EN EL NIVEL %d") % GameConfig.casual_unlocked
+	elif mt == "racha":
+		lvl = "  ·  " + (tr("TOCA EL JEFE") if GameConfig.racha_stage >= GameConfig.RACHA_STAGES - 1 else tr("MESA %d DE 3") % (GameConfig.racha_stage + 1))
 	elif mt == "rush" and GameConfig.rush_best > 0:
 		lvl = "  ·  " + tr("RÉCORD: %d") % GameConfig.rush_best
 	elif mt == "reto":
 		lvl = "  ·  " + (tr("HOY YA LO GANASTE") if GameConfig.reto_done_day == GameConfig.today_key() else tr("PREMIO: 4 MONEDAS, 60 CANICAS Y BOLSA"))
 	_mode_desc.text = tr(String(MODE_DESC.get(mt, ""))) + lvl
-	var solo := mt in ["casual", "rush", "reto"]
+	var solo := mt in ["casual", "rush", "reto", "racha"]
 	_count_btn.visible = false
 	_mode_btn.visible = not solo
 	_mode_btn.get_parent().visible = not solo
 	_friend_btn.visible = mt == "billar"
-	_online_btn.visible = mt == "billar"
+	_online_btn.visible = false
+
+
+## JUGAR: en billar busca rival en línea (y si no hay, un jugador bot); los demás modos arrancan ya.
+func _on_play() -> void:
+	GameConfig.bot_rival = {}
+	if GameConfig.match_type != "billar":
+		play_requested.emit()
+		return
+	if GameConfig.game_mode != GameConfig.GameMode.VS_AI:
+		GameConfig.set_game_mode(GameConfig.GameMode.VS_AI)
+	SearchPanel.open(_overlay_parent(), func() -> void: play_requested.emit())
+
+
+func _on_same_phone() -> void:
+	UiKit.press_pop(_mode_btn)
+	GameConfig.bot_rival = {}
+	GameConfig.set_game_mode(GameConfig.GameMode.LOCAL_MULTIPLAYER)
+	config_changed.emit()
+	play_requested.emit()
+
+
+func _refresh_aura() -> void:
+	_aura_tag.visible = GameConfig.aura >= 1
+	var l := _aura_tag.find_children("*", "Label", true, false)
+	if not l.is_empty():
+		(l[0] as Label).text = tr("%d DE AURA") % GameConfig.aura
 
 
 func _on_type() -> void:
@@ -281,6 +316,51 @@ func _build_megafono() -> void:
 	_mega_bang.visible = false
 	add_child(_mega_bang)
 	_refresh_megafono()
+	_build_daily()
+
+
+## Botón DIARIO (premio de entrar cada día + misiones), debajo del Megáfono, con su contador.
+func _build_daily() -> void:
+	_daily_btn = UiKit.button("DIARIO", UiKit.PURPLE, 22, 58)
+	_daily_btn.position = Vector2(6, -2)
+	_daily_btn.size = Vector2(206, 58)
+	_daily_btn.pressed.connect(func() -> void:
+		UiKit.press_pop(_daily_btn)
+		var p := DailyPanel.open(_overlay_parent())
+		p.closed.connect(_refresh_daily))
+	add_child(_daily_btn)
+	_daily_bang = UiKit.tag("1", UiKit.CORAL, 20)
+	_daily_bang.position = Vector2(190, -12)
+	add_child(_daily_bang)
+	GameConfig.daily_changed.connect(_refresh_daily)
+	_refresh_daily()
+	if SHOW_PASS:
+		_build_pass()
+
+
+## Botón del PASE de temporada (por ahora solo abre la vista previa), debajo de DIARIO.
+func _build_pass() -> void:
+	_pass_btn = UiKit.button("PASE", SeasonPassPanel.COL_GOLD.darkened(0.1), 22, 58)
+	_pass_btn.position = Vector2(6, 66)
+	_pass_btn.size = Vector2(206, 58)
+	_pass_btn.pressed.connect(func() -> void:
+		UiKit.press_pop(_pass_btn)
+		SeasonPassPanel.open(_overlay_parent()))
+	add_child(_pass_btn)
+	var soon := UiKit.tag(tr("PRONTO"), UiKit.CORAL, 15)
+	soon.position = Vector2(150, 54)
+	soon.rotation_degrees = 8.0
+	add_child(soon)
+
+
+func _refresh_daily() -> void:
+	if not is_instance_valid(_daily_bang):
+		return
+	var n := GameConfig.daily_pending()
+	_daily_bang.visible = n > 0
+	var l := _daily_bang.find_children("*", "Label", true, false)
+	if not l.is_empty():
+		(l[0] as Label).text = str(n)
 
 
 func _refresh_megafono() -> void:

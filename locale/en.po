@@ -8,11 +8,20 @@ msgstr ""
 msgid "%+d PUNTOS · %s (%d)"
 msgstr "%+d POINTS · %s (%d)"
 
+msgid "%d / %d PUNTOS"
+msgstr "%d / %d POINTS"
+
 msgid "%d A %d CANICAS  ·  %d A %d MONEDAS"
 msgstr "%d TO %d MARBUX  ·  %d TO %d COINS"
 
 msgid "%d ADRENALINA"
 msgstr "%d HYPE"
+
+msgid "%d BOLSAS"
+msgstr "%d BAGS"
+
+msgid "%d BOLSAS MEDIANAS"
+msgstr "%d MEDIUM BAGS"
 
 msgid "%d CANICAS"
 msgstr "%d MARBUX"
@@ -20,11 +29,23 @@ msgstr "%d MARBUX"
 msgid "%d CANICAS + %d MONEDAS"
 msgstr "%d MARBUX + %d COINS"
 
+msgid "%d DE AURA"
+msgstr "%d AURA"
+
+msgid "%d DE AURA · %d SEGUIDAS"
+msgstr "%d AURA · %d IN A ROW"
+
 msgid "%d ESTRELLAS"
 msgstr "%d STARS"
 
 msgid "%d JUG."
 msgstr "%d PLAYERS"
+
+msgid "%d MONEDAS"
+msgstr "%d COINS"
+
+msgid "%d PTS"
+msgstr "%d PTS"
 
 msgid "%d PTS  ·  %d GANADAS  ·  %d JUGADAS"
 msgstr "%d PTS  ·  %d WINS  ·  %d PLAYED"
@@ -116,11 +137,17 @@ msgstr "+1 COIN"
 msgid "+10,000 de aura"
 msgstr "+10,000 aura"
 
+msgid "+2 GRATIS"
+msgstr "+2 FREE"
+
 msgid "+3 CANICAS"
 msgstr "+3 MARBUX"
 
 msgid "+4 MONEDAS · +60 CANICAS"
 msgstr "+4 COINS · +60 MARBUX"
+
+msgid "-%d DE AURA"
+msgstr "-%d AURA"
 
 msgid "-30 MIN GRATIS (%d)"
 msgstr "-30 MIN FREE (%d)"
@@ -131,8 +158,17 @@ msgstr "1 SHOT"
 msgid "1 contra 1: mete tus canicas antes que el rival"
 msgstr "1v1: sink all your marbles before your rival does"
 
+msgid "12 BOLSAS MEDIANAS"
+msgstr "12 MEDIUM BAGS"
+
+msgid "2 mesas contra la IA y luego el jefe. Si pierdes una, empiezas de cero"
+msgstr "2 tables against the AI, then the boss. Lose one and you start over"
+
 msgid "2.5 s después de tirar, tu tiradora explota y empuja todo"
 msgstr "2.5 s after you shoot, your shooter explodes and shoves everything"
+
+msgid "5 BOLSAS MEDIANAS"
+msgstr "5 MEDIUM BAGS"
 
 msgid "60 segundos: mete seguido para subir la racha (hasta x5) y gana canicas"
 msgstr "60 seconds: keep sinking to build a streak (up to x5) and earn Marbux"
@@ -143,11 +179,17 @@ msgstr "ALIEN TAXI"
 msgid "ABRE EN %d"
 msgstr "OPENS IN %d"
 
+msgid "ABRIR"
+msgstr "OPEN"
+
 msgid "ABRIR YA  %d"
 msgstr "OPEN NOW  %d"
 
 msgid "ACEITE"
 msgstr "OIL"
+
+msgid "ACOMODANDO LAS BOLAS..."
+msgstr "RACKING THE BALLS..."
 
 msgid "ACTUALICEN LOS DOS EL JUEGO"
 msgstr "YOU BOTH NEED TO UPDATE THE GAME"
@@ -161,8 +203,17 @@ msgstr "HYPE %d"
 msgid "AGÜITA"
 msgstr "FIZZY"
 
+msgid "AHORA VIENE PELONCHAS"
+msgstr "PELONCHAS IS NEXT"
+
+msgid "AHORITA NO"
+msgstr "NOT NOW"
+
 msgid "AHÍ NO CABE"
 msgstr "WON'T FIT THERE"
+
+msgid "AHÍ SE JUNTAN TUS CANICAS EN LA PARTIDA"
+msgstr "YOUR MARBLES PILE UP IN HERE DURING THE MATCH"
 
 msgid "AJUSTES"
 msgstr "SETTINGS"
@@ -178,6 +229,9 @@ msgstr "WHEN YOU TAKE YOUR SHOT"
 
 msgid "AMATISTA"
 msgstr "AMETHYST"
+
+msgid "AMIGO"
+msgstr "FRIEND"
 
 msgid "AMISTOSA"
 msgstr "FRIENDLY"
@@ -196,6 +250,12 @@ msgstr "HERE"
 
 msgid "ARMANDO LA MESA..."
 msgstr "SETTING UP THE TABLE..."
+
+msgid "ARRASTRA EL DEDO PARA MOVER TU CANICA"
+msgstr "DRAG YOUR FINGER TO MOVE YOUR MARBLE"
+
+msgid "AURA · GANA SEGUIDAS PARA SUBIRLA"
+msgstr "AURA · WIN IN A ROW TO RAISE IT"
 
 msgid "Abanico de púas de energía verde"
 msgstr "A fan of green energy spikes"
@@ -236,11 +296,17 @@ msgstr "CONVEYOR"
 msgid "BARRICADA"
 msgstr "GATEKEEP"
 
+msgid "BASICO"
+msgstr "BASIC"
+
 msgid "BILLAR 1V1"
 msgstr "POOL 1V1"
 
 msgid "BOLA DE BILLAR"
 msgstr "POOL BALL"
+
+msgid "BOLA EN MANO..."
+msgstr "BALL IN HAND..."
 
 msgid "BOLA EN MANO: %s ACOMODA SU TIRADORA"
 msgstr "BALL IN HAND: %s PLACES THEIR SHOOTER"
@@ -260,8 +326,14 @@ msgstr "SNACK SIZE BAG"
 msgid "BOLSA FAMILIAR"
 msgstr "PARTY SIZE BAG"
 
+msgid "BOLSA FAMILIAR · PRIMERA VEZ"
+msgstr "FAMILY BAG · FIRST TIME"
+
 msgid "BOLSA MEDIANA"
 msgstr "REGULAR BAG"
+
+msgid "BOLSA ZIPLOC"
+msgstr "ZIP BAG"
 
 msgid "BOLSAS DE BOTANA"
 msgstr "SNACK BAGS"
@@ -278,8 +350,17 @@ msgstr "TIME BOMB"
 msgid "BOMBOCHA"
 msgstr "CHONK"
 
+msgid "BOT %d"
+msgstr "BOT %d"
+
+msgid "BOTE DE PAPAS"
+msgstr "CHIP CAN"
+
 msgid "BOTELLAZO"
 msgstr "BOTTLE BONK"
+
+msgid "BUSCANDO A ALGUIEN DE TU NIVEL..."
+msgstr "LOOKING FOR SOMEONE YOUR LEVEL..."
 
 msgid "BUSCANDO RIVAL"
 msgstr "FINDING RIVAL"
@@ -310,6 +391,12 @@ msgstr "BASIC"
 
 msgid "CAGUAMA"
 msgstr "TWO-LITER"
+
+msgid "CALCETÍN"
+msgstr "SOCK"
+
+msgid "CALENTANDO LA MESA..."
+msgstr "WARMING UP THE TABLE..."
 
 msgid "CAMBIAN EN %s"
 msgstr "NEW ONES IN %s"
@@ -386,11 +473,20 @@ msgstr "COLLECTION"
 msgid "COLECCIÓN  %d/%d"
 msgstr "COLLECTION  %d/%d"
 
+msgid "COLOR: %s"
+msgstr "COLOR: %s"
+
 msgid "COMETA"
 msgstr "COMET"
 
+msgid "COMPLETA LAS 3 Y GANA UNA BOLSA"
+msgstr "COMPLETE ALL 3 TO WIN A BAG"
+
 msgid "COMPRAR  %d"
 msgstr "BUY  %d"
+
+msgid "COMPRAR  %s"
+msgstr "BUY  %s"
 
 msgid "CONECTANDO CON %s..."
 msgstr "CONNECTING TO %s..."
@@ -412,6 +508,9 @@ msgstr "RUSH"
 
 msgid "COPIAR CÓDIGO"
 msgstr "COPY CODE"
+
+msgid "CREANDO SALA"
+msgstr "CREATING ROOM"
 
 msgid "CREANDO SALA..."
 msgstr "CREATING ROOM..."
@@ -494,11 +593,20 @@ msgstr "PURE RNG"
 msgid "DESASTRE TOTAL"
 msgstr "TOTAL DISASTER"
 
+msgid "DESBLOQUEAR PASE MALDITO"
+msgstr "UNLOCK CURSED PASS"
+
 msgid "DESLIZA PARA GIRARLO · DOBLE TOQUE LO ENDEREZA"
 msgstr "SWIPE TO SPIN · DOUBLE TAP TO RESET"
 
+msgid "DIARIO"
+msgstr "DAILY"
+
 msgid "DIVIDIDO"
 msgstr "SPLIT"
+
+msgid "DONDE SE JUNTAN TUS CANICAS"
+msgstr "WHERE YOUR MARBLES PILE UP"
 
 msgid "Desinstala pls"
 msgstr "Uninstall pls"
@@ -508,6 +616,9 @@ msgstr "Get rekt"
 
 msgid "Dos rayos del color de tu canica"
 msgstr "Two lightning bolts in your marble's color"
+
+msgid "DÍA %d"
+msgstr "DAY %d"
 
 msgid "Dálmata: blanca con manchas negras"
 msgstr "Looking fly: white with black spots, Dalmatian-style"
@@ -536,11 +647,17 @@ msgstr "SHOOK"
 msgid "EL DEL YOGA"
 msgstr "YOGA GUY"
 
+msgid "EL FESTEJO SOLO SALE EN ESTE PAQUETE"
+msgstr "THE CELEBRATION IS ONLY IN THIS BUNDLE"
+
 msgid "EL NOMBRE NECESITA AL MENOS 2 LETRAS"
 msgstr "NAME NEEDS AT LEAST 2 LETTERS"
 
 msgid "EL PARQUE"
 msgstr "THE PARK"
+
+msgid "EL PASE TODAVÍA NO SALE: ¡PRONTO!"
+msgstr "THE PASS ISN'T OUT YET: SOON!"
 
 msgid "EL PATIO"
 msgstr "THE BACKYARD"
@@ -584,6 +701,12 @@ msgstr "IN REVIEW"
 msgid "ENCENDIDO"
 msgstr "ON"
 
+msgid "ENCERANDO EL TACO..."
+msgstr "WAXING THE CUE..."
+
+msgid "ENTRA CADA DÍA"
+msgstr "COME BACK EVERY DAY"
+
 msgid "ENTRANDO"
 msgstr "JOINING"
 
@@ -610,6 +733,9 @@ msgstr "SENDING..."
 
 msgid "ENVIAR IDEA"
 msgstr "SEND IDEA"
+
+msgid "EPICO"
+msgstr "EPIC"
 
 msgid "ESA SALA NO EXISTE"
 msgstr "THAT ROOM DOESN'T EXIST"
@@ -722,6 +848,9 @@ msgstr "TIME LEFT"
 msgid "FALTAN %d"
 msgstr "NEED %d"
 
+msgid "FALTAN %d %s"
+msgstr "%d %s MISSING"
+
 msgid "FALTAN %d CANICAS"
 msgstr "%d MARBUX SHORT"
 
@@ -736,6 +865,9 @@ msgstr "GHOSTED"
 
 msgid "FESTEJO"
 msgstr "CELEBRATION"
+
+msgid "FESTEJO %s"
+msgstr "%s CELEBRATION"
 
 msgid "FESTEJO NUEVO"
 msgstr "NEW CELEBRATION"
@@ -781,6 +913,9 @@ msgstr "Fire inside that always rises"
 
 msgid "GALAXIA"
 msgstr "GALAXY BRAIN"
+
+msgid "GANA %d PARTIDAS DE BILLAR"
+msgstr "WIN %d POOL MATCHES"
 
 msgid "GANA PARTIDAS PARA CONSEGUIR BOLSAS"
 msgstr "WIN MATCHES TO GET BAGS"
@@ -893,11 +1028,20 @@ msgstr "LMAO"
 msgid "JARABE"
 msgstr "SYRUP"
 
+msgid "JUEGA %d PARTIDAS DE BILLAR"
+msgstr "PLAY %d POOL MATCHES"
+
 msgid "JUEGA PARTIDAS PARA GANAR MÁS"
 msgstr "PLAY MATCHES TO EARN MORE"
 
+msgid "JUEGA PARTIDAS PARA SUBIR DE NIVEL"
+msgstr "PLAY MATCHES TO LEVEL UP"
+
 msgid "JUGAR"
 msgstr "PLAY"
+
+msgid "JUGAR DA 10 · GANAR DA 25 · MISIÓN DIARIA DA 40"
+msgstr "PLAY 10 · WIN 25 · DAILY MISSION 40"
 
 msgid "Jala hacia ella las canicas que pasan cerca."
 msgstr "Pulls in any marbles that roll nearby."
@@ -938,11 +1082,20 @@ msgstr "MATCH RESUMES WHEN THEY'RE BACK · %d S"
 msgid "LA PORTERÍA"
 msgstr "THE GOAL"
 
+msgid "LA RACHA SE ROMPIÓ"
+msgstr "THE STREAK IS BROKEN"
+
+msgid "LA RACHA SIGUE VIVA"
+msgstr "THE STREAK LIVES ON"
+
 msgid "LA REVANCHA ES TUYA"
 msgstr "RUN IT BACK"
 
 msgid "LA RULETA"
 msgstr "THE ROULETTE"
+
+msgid "LA SARTÉN"
+msgstr "THE PAN"
 
 msgid "LECHOSA"
 msgstr "MILKY"
@@ -1046,6 +1199,9 @@ msgstr "TOMORROW"
 msgid "MAÑANA HAY OTRO"
 msgstr "NEW ONE TOMORROW"
 
+msgid "ME RINDO"
+msgstr "GIVE UP"
+
 msgid "MEDIANA"
 msgstr "REGULAR"
 
@@ -1067,11 +1223,17 @@ msgstr "UPGRADE TO LEVEL %d: -2 COST AND +8%% BONUS STATS"
 msgid "MENÚ"
 msgstr "MENU"
 
+msgid "MESA %d DE 3"
+msgstr "TABLE %d OF 3"
+
 msgid "MESA CHUECA"
 msgstr "TILTED"
 
 msgid "MESA RESBALOSA"
 msgstr "SLIPPERY TABLE"
+
+msgid "METE %d CANICAS"
+msgstr "POCKET %d MARBLES"
 
 msgid "METIDAS %d/%d"
 msgstr "SUNK %d/%d"
@@ -1090,6 +1252,9 @@ msgstr "SAD KITTY"
 
 msgid "MIRA CHUECA"
 msgstr "GASLIGHT"
+
+msgid "MISIONES DE HOY"
+msgstr "TODAY'S MISSIONS"
 
 msgid "MISMO CEL"
 msgstr "SAME PHONE"
@@ -1193,6 +1358,9 @@ msgstr "COULDN'T CONNECT"
 msgid "NOMBRE REGISTRADO: NADIE MÁS PUEDE USARLO"
 msgstr "NAME REGISTERED: IT'S ALL YOURS"
 
+msgid "NORMAL"
+msgstr "NORMAL"
+
 msgid "NUBE"
 msgstr "POOF"
 
@@ -1235,6 +1403,9 @@ msgstr "Mother-of-pearl that shimmers in colors"
 msgid "OBSIDIANA"
 msgstr "OBSIDIAN"
 
+msgid "OFERTAS"
+msgstr "OFFERS"
+
 msgid "OJO DE GATO"
 msgstr "CAT'S EYE"
 
@@ -1252,6 +1423,9 @@ msgstr "SOLAR GOLD"
 
 msgid "OTRA PARTIDA"
 msgstr "PLAY AGAIN"
+
+msgid "OTRA RACHA"
+msgstr "NEW STREAK"
 
 msgid "OTRA RONDA"
 msgstr "PLAY AGAIN"
@@ -1271,8 +1445,20 @@ msgstr "PAYMENTS COMING SOON"
 msgid "PAGOS: PRÓXIMAMENTE"
 msgstr "PAYMENTS: COMING SOON"
 
+msgid "PAQUETE OMAKASE"
+msgstr "OMAKASE BUNDLE"
+
+msgid "PAQUETES CON DESCUENTO"
+msgstr "DISCOUNT BUNDLES"
+
 msgid "PAREDES"
 msgstr "WALLS"
+
+msgid "PASE"
+msgstr "PASS"
+
+msgid "PASE MALDITO"
+msgstr "CURSED PASS"
 
 msgid "PASTEL"
 msgstr "SPRINKLES"
@@ -1304,6 +1490,9 @@ msgstr "PAINT JOB"
 msgid "PISTA: USA EL TAZO %s"
 msgstr "HINT: USE THE %s CAP"
 
+msgid "PIÑATA"
+msgstr "PIÑATA"
+
 msgid "PLANETA OJO"
 msgstr "EYE PLANET"
 
@@ -1334,6 +1523,12 @@ msgstr "LIL PORTAL"
 msgid "PREMIO: 4 MONEDAS, 60 CANICAS Y BOLSA"
 msgstr "PRIZE: 4 COINS, 60 MARBUX AND A BAG"
 
+msgid "PREMIOS NUEVOS CADA TEMPORADA"
+msgstr "NEW REWARDS EVERY SEASON"
+
+msgid "PRIMERA DE LA RACHA"
+msgstr "FIRST OF THE STREAK"
+
 msgid "PRIVACIDAD DE ANUNCIOS"
 msgstr "AD PRIVACY"
 
@@ -1342,6 +1537,9 @@ msgstr "ODDS PER CAP"
 
 msgid "PROMEDIO"
 msgstr "AVERAGE"
+
+msgid "PRONTO"
+msgstr "SOON"
 
 msgid "PRONTO CONTARÁ PARA TU ARENA"
 msgstr "WILL COUNT FOR YOUR ARENA SOON"
@@ -1354,6 +1552,9 @@ msgstr "PTS %d"
 
 msgid "PUAS"
 msgstr "SPIKY BOI"
+
+msgid "PUESTO"
+msgstr "EQUIPPED"
 
 msgid "PUNTOS · %s (%d)"
 msgstr "POINTS · %s (%d)"
@@ -1400,8 +1601,17 @@ msgstr "Hit it 3 times and it explodes, shoving everything. Sink it: +50 hype."
 msgid "Póntela en MAZO"
 msgstr "Equip it in DECK"
 
+msgid "QUEDÓ MÁS PELÓN QUE NUNCA"
+msgstr "BALDER THAN EVER"
+
 msgid "QUITAR ANUNCIOS  %s"
 msgstr "REMOVE ADS  %s"
+
+msgid "RACHA MALDITA"
+msgstr "CURSED STREAK"
+
+msgid "RACHA MALDITA · MESA %d DE 3"
+msgstr "CURSED STREAK · TABLE %d OF 3"
 
 msgid "RACHA ROTA"
 msgstr "STREAK LOST"
@@ -1511,6 +1721,12 @@ msgstr "SKIP"
 msgid "SE ABREN AL COMPRARLAS"
 msgstr "THEY OPEN RIGHT WHEN YOU BUY"
 
+msgid "SE ABREN AL MOMENTO"
+msgstr "THEY OPEN RIGHT AWAY"
+
+msgid "SE ABREN UNA TRAS OTRA"
+msgstr "THEY OPEN ONE AFTER ANOTHER"
+
 msgid "SE CERRÓ LA SALA"
 msgstr "THE ROOM GOT CLOSED"
 
@@ -1520,11 +1736,26 @@ msgstr "PICK IT IN YOUR PROFILE"
 msgid "SE PONE EN MAZO › CANICA"
 msgstr "EQUIP IT IN DECK › MARBLE"
 
+msgid "SE ROMPIÓ LA RACHA · EMPIEZAS DE CERO"
+msgstr "STREAK BROKEN · BACK TO ZERO"
+
 msgid "SE SECÓ LA MESA"
 msgstr "THE TABLE DRIED OFF"
 
+msgid "SE TE CAYÓ EL AURA"
+msgstr "YOU LOST YOUR AURA"
+
+msgid "SIGUE: EL JEFE"
+msgstr "NEXT: THE BOSS"
+
+msgid "SIGUE: MESA %d"
+msgstr "NEXT: TABLE %d"
+
 msgid "SIGUIENTE"
 msgstr "NEXT"
+
+msgid "SIGUIENTE MESA"
+msgstr "NEXT TABLE"
 
 msgid "SIN ANUNCIOS"
 msgstr "NO ADS"
@@ -1553,6 +1784,9 @@ msgstr "NO BONUS STATS"
 msgid "SIN WI-FI"
 msgstr "NO WI-FI"
 
+msgid "SKIN EXCLUSIVA"
+msgstr "EXCLUSIVE SKIN"
+
 msgid "SOLO %d VECES POR PARTIDA"
 msgstr "ONLY %d TIMES PER MATCH"
 
@@ -1565,6 +1799,9 @@ msgstr "POOL ONLY"
 msgid "SONIDO"
 msgstr "SOUND"
 
+msgid "SOPLÁNDOLE A LAS CANICAS..."
+msgstr "BLOWING ON THE MARBLES..."
+
 msgid "SU BOTELLA ESTÁ VACÍA"
 msgstr "THEIR BOTTLE IS EMPTY"
 
@@ -1573,6 +1810,9 @@ msgstr "LEVEL UP TO LV%d · %d MARBUX · %d/%d DUPES"
 
 msgid "SUBIR NIVEL"
 msgstr "LEVEL UP"
+
+msgid "SUPERA %d NIVELES DE CARRERA"
+msgstr "BEAT %d CAREER LEVELS"
 
 msgid "Sacude la mesa y revuelve todas las canicas"
 msgstr "Shakes the table and scrambles every marble"
@@ -1613,6 +1853,9 @@ msgstr "If your shooter touches a rival marble, the rival loses their turn. 2 us
 msgid "Sin lodo, hielo, aceite ni bandas de flechas durante tu tiro"
 msgstr "No mud, ice, oil or arrow belts during your shot"
 
+msgid "Solo 2 hoyos y cada 2 turnos brincan a otro lado (los aros amarillos avisan dónde caen). Los huevos frenan tu canica."
+msgstr "Only 2 pockets, and every 2 turns they jump somewhere else (the yellow rings show where). Eggs slow your marble down."
+
 msgid "Solo tú buscando ahorita"
 msgstr "Just you searching right now"
 
@@ -1646,6 +1889,12 @@ msgstr "%d SHOTS TO SPARE"
 msgid "TEMBLOR"
 msgstr "EARTHQUAKE"
 
+msgid "TEMPORADA %d"
+msgstr "SEASON %d"
+
+msgid "TENTÁCULOS"
+msgstr "TENTACLES"
+
 msgid "TERREMOTO"
 msgstr "TABLE FLIP"
 
@@ -1661,6 +1910,9 @@ msgstr "SHOP"
 msgid "TIENES"
 msgstr "OWNED"
 
+msgid "TIENES %d BOLSAS POR ABRIR"
+msgstr "YOU HAVE %d BAGS TO OPEN"
+
 msgid "TIENES %d MONEDAS"
 msgstr "YOU HAVE %d COINS"
 
@@ -1670,8 +1922,14 @@ msgstr "THINKING TIGER"
 msgid "TIROS %d"
 msgstr "SHOTS %d"
 
+msgid "TIROS MÁS PARA ACABAR EL NIVEL"
+msgstr "MORE SHOTS TO FINISH THE LEVEL"
+
 msgid "TOCA DONDE QUIERES EL HOYO"
 msgstr "TAP WHERE YOU WANT THE POCKET"
+
+msgid "TOCA EL JEFE"
+msgstr "BOSS TIME"
 
 msgid "TOCA EL TAZO DE TU MAZO QUE QUIERES CAMBIAR POR %s"
 msgstr "TAP THE CAP IN YOUR DECK TO SWAP FOR %s"
@@ -1753,6 +2011,9 @@ msgstr "YOUR NAME OR NICKNAME (GOES IN THE CREDITS)"
 
 msgid "TU RIVAL SE FUE, BUSCANDO OTRO"
 msgstr "YOUR RIVAL DIPPED, FINDING ANOTHER"
+
+msgid "TU RIVAL TAMBIÉN LO VE"
+msgstr "YOUR RIVAL SEES IT TOO"
 
 msgid "TU VOTO"
 msgstr "YOUR VOTE"
@@ -1850,6 +2111,9 @@ msgstr "YOU"
 msgid "UNO CADA DÍA"
 msgstr "ONE EVERY DAY"
 
+msgid "USA %d TAZOS"
+msgstr "USE %d CAPS"
+
 msgid "USADO"
 msgstr "USED"
 
@@ -1883,6 +2147,9 @@ msgstr "A fly lands on a marble: it won't drop until a shooter hits it"
 msgid "VAS EN EL NIVEL %d"
 msgstr "YOU'RE ON LEVEL %d"
 
+msgid "VECES QUE LE HAS GANADO"
+msgstr "TIMES YOU'VE BEATEN HIM"
+
 msgid "VER"
 msgstr "SEE"
 
@@ -1901,8 +2168,14 @@ msgstr "SEE THE BOARD"
 msgid "VER EN 3D"
 msgstr "VIEW IN 3D"
 
+msgid "VIDA QUE LE QUEDÓ A PELONCHAS"
+msgstr "HP PELONCHAS HAD LEFT"
+
 msgid "VIENTO"
 msgstr "WIND"
+
+msgid "VISTA PREVIA: TODAVÍA NO SE PUEDE JUGAR"
+msgstr "PREVIEW: NOT PLAYABLE YET"
 
 msgid "VOLVIENDO A LA MESA CON %s..."
 msgstr "REJOINING %s..."
@@ -2000,8 +2273,17 @@ msgstr "tomorrow"
 msgid "piñata"
 msgstr "piñata"
 
+msgid "rasca para abrir"
+msgstr "scratch to open"
+
+msgid "sigo aquí"
+msgstr "still here"
+
 msgid "x2 CANICAS (GRATIS)"
 msgstr "x2 MARBUX (FREE)"
+
+msgid "¡%d DE AURA!"
+msgstr "%d AURA!"
 
 msgid "¡%s SUBIÓ A NIVEL %d!"
 msgstr "%s HIT LEVEL %d! W"
@@ -2012,8 +2294,14 @@ msgstr "%s!"
 msgid "¡%s! YA ES TU ENVASE"
 msgstr "%s! IT'S YOUR BOTTLE NOW"
 
+msgid "¡+%s!"
+msgstr "+%s!"
+
 msgid "¡+0123456789 ROMPES TÚ!"
 msgstr "+0123456789 YOU BREAK!"
+
+msgid "¡+2 TIROS!"
+msgstr "+2 SHOTS!"
 
 msgid "¡-30 MINUTOS!"
 msgstr "-30 MINUTES! W"
@@ -2033,14 +2321,23 @@ msgstr "BYE BYE, CONE!"
 msgid "¡AL HOYO!"
 msgstr "IN THE HOLE!"
 
+msgid "¡AL JEFE!"
+msgstr "TO THE BOSS!"
+
 msgid "¡ATURDIDO!"
 msgstr "STUNNED!"
+
+msgid "¡AUCH!"
+msgstr "OUCH!"
 
 msgid "¡BLANQUEADA!"
 msgstr "FLAWLESS!"
 
 msgid "¡BOLA EN MANO!"
 msgstr "BALL IN HAND!"
+
+msgid "¡BOLSA DE PREMIO RECLAMADA!"
+msgstr "PRIZE BAG CLAIMED!"
 
 msgid "¡BOMBA AL HOYO! +50"
 msgstr "BOMB SUNK! +50"
@@ -2150,8 +2447,14 @@ msgstr "SHIELD!"
 msgid "¡ESCUPIDA!"
 msgstr "SPAT OUT!"
 
+msgid "¡ESQUIVA!"
+msgstr "DODGE!"
+
 msgid "¡ESTÁ EN EL TABLERO!"
 msgstr "IT'S ON THE BOARD!"
+
+msgid "¡FASE %d!"
+msgstr "PHASE %d!"
 
 msgid "¡FESTEJO NUEVO! YA LO TRAES PUESTO"
 msgstr "NEW CELEBRATION! ALREADY EQUIPPED"
@@ -2189,6 +2492,9 @@ msgstr "HEADS UP!"
 msgid "¡GRACIAS!  +%d CANICAS  +%d MONEDA"
 msgstr "THANKS!  +%d MARBUX  +%d COIN"
 
+msgid "¡GRACIAS! YA TIENES %s"
+msgstr "THANKS! YOU GOT %s"
+
 msgid "¡HOYO ABIERTO!"
 msgstr "POCKET OPEN!"
 
@@ -2219,6 +2525,9 @@ msgstr "THE SHOOTERS SWITCHED SIDES!"
 msgid "¡LAS TIRADORAS SE METIERON AL TRIÁNGULO!"
 msgstr "THE SHOOTERS JUMPED INTO THE RACK!"
 
+msgid "¡LE GANASTE A PELONCHAS!"
+msgstr "YOU BEAT PELONCHAS!"
+
 msgid "¡LISTA!"
 msgstr "READY!"
 
@@ -2231,6 +2540,9 @@ msgstr "DONE! NO MORE ADS"
 msgid "¡LLUVIA DE METEORITOS!"
 msgstr "METEOR SHOWER!"
 
+msgid "¡LOS HOYOS SE MOVIERON!"
+msgstr "THE POCKETS MOVED!"
+
 msgid "¡MATONA EXPRESS!"
 msgstr "EXPRESS KILLER!"
 
@@ -2239,6 +2551,9 @@ msgstr "KILLER!"
 
 msgid "¡MEJORA!"
 msgstr "UPGRADE!"
+
+msgid "¡MESA %d SUPERADA!"
+msgstr "TABLE %d CLEARED!"
 
 msgid "¡MESA CHUECA!"
 msgstr "WONKY TABLE!"
@@ -2273,6 +2588,9 @@ msgstr "NEW RECORD!"
 msgid "¡NUEVO!"
 msgstr "NEW!"
 
+msgid "¡OFERTA DEL DÍA!"
+msgstr "DEAL OF THE DAY!"
+
 msgid "¡ONDA EXPANSIVA!"
 msgstr "SHOCKWAVE!"
 
@@ -2290,6 +2608,15 @@ msgstr "BAM!"
 
 msgid "¡PEGADA!"
 msgstr "STUCK!"
+
+msgid "¡PELONCHAS SE CAYÓ! SE SALTA SU ATAQUE"
+msgstr "PELONCHAS FELL IN! HE SKIPS HIS ATTACK"
+
+msgid "¡PELONCHAS TE GANÓ!"
+msgstr "PELONCHAS BEAT YOU!"
+
+msgid "¡PELONCHAS! METE SUS CANICAS PARA BAJARLE VIDA"
+msgstr "PELONCHAS! POCKET HIS MARBLES TO DAMAGE HIM"
 
 msgid "¡PERDISTE!"
 msgstr "TOOK THE L!"
@@ -2360,6 +2687,9 @@ msgstr "TIME'S UP!"
 msgid "¡SE CHUECEÓ LA MESA!"
 msgstr "THE TABLE WENT WONKY!"
 
+msgid "¡SE ENOJÓ! AHORA PEGA MÁS FUERTE"
+msgstr "HE'S MAD! NOW HE HITS HARDER"
+
 msgid "¡SE VOLVIERON LOCOS LOS HOYOS!"
 msgstr "THE POCKETS WENT FERAL!"
 
@@ -2378,14 +2708,26 @@ msgstr "SPLASH!"
 msgid "¡TAPETE NUEVO!"
 msgstr "FRESH FELT!"
 
+msgid "¡TE CAÍSTE AL HOYO!"
+msgstr "YOU FELL IN!"
+
 msgid "¡TE ELIMINARON!"
 msgstr "YOU GOT KO'D!"
+
+msgid "¡TE FALTA %d!"
+msgstr "%d TO GO!"
+
+msgid "¡TE FALTAN %d!"
+msgstr "%d TO GO!"
 
 msgid "¡TE LLEGÓ UN REGALO!"
 msgstr "YOU GOT A GIFT!"
 
 msgid "¡TE METISTE CON LA DORADA! PIERDES"
 msgstr "YOU MESSED WITH THE GOLD! YOU LOSE"
+
+msgid "¡TE TOCA!"
+msgstr "YOUR TURN!"
 
 msgid "¡TEMBLOR!"
 msgstr "EARTHQUAKE!"
@@ -2453,6 +2795,9 @@ msgstr "BONK!"
 msgid "¡ZAS!"
 msgstr "WHAM!"
 
+msgid "¡ÚLTIMA FASE!"
+msgstr "FINAL PHASE!"
+
 msgid "¿DE QUÉ ES TU IDEA?"
 msgstr "WHAT'S YOUR IDEA FOR?"
 
@@ -2461,6 +2806,9 @@ msgstr "YOU SURE?"
 
 msgid "¿Y ese tiro de NPC?"
 msgstr "What was that NPC shot?"
+
+msgid "¿sigues ahí?"
+msgstr "still there?"
 
 msgid "ÉPICO"
 msgstr "EPIC"

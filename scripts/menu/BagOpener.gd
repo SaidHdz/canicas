@@ -21,6 +21,18 @@ var _shake_t := 0.0
 const SCRATCH_PX := 1300.0      # cuánto hay que rascar (en px de dedo)
 
 
+## Abre en fila las bolsas compradas (GameConfig.bag_stash): al cerrar una sale la siguiente enfrente.
+## Si cierran el juego a media fila, las que faltan se quedan guardadas en la tienda.
+static func open_chain(parent: Control) -> void:
+	if not is_instance_valid(parent) or not parent.is_inside_tree():
+		return
+	var r := GameConfig.open_stash_bag()
+	if r.is_empty():
+		return
+	var o := open(parent, r)
+	o.closed.connect(func() -> void: open_chain(parent))
+
+
 static func open(parent: Control, result: Dictionary) -> BagOpener:
 	var o := BagOpener.new()
 	o._result = result

@@ -14,6 +14,7 @@ uniform int look = 0;
 uniform vec4 primary_color : source_color = vec4(0.90, 0.25, 0.25, 1.0);
 uniform vec4 secondary_color : source_color = vec4(1.0, 0.85, 0.40, 1.0);
 uniform float flash_amount : hint_range(0.0, 1.0) = 0.0;
+uniform bool eyes_3d = false;   // OJOTES con ojos de bulto (MarbleDeco): aquí solo se pinta la cuenca
 
 varying vec3 v_obj;
 
@@ -725,6 +726,11 @@ void fragment() {
 		albedo = mix(albedo, sA, lip);
 		albedo = mix(albedo, ink, ring(p, er + 0.08, 0.012));
 		float eye = 1.0 - smoothstep(er - 0.008, er + 0.008, de);
+		if (eyes_3d) {
+			// el ojo de bulto tapa la cuenca: solo una sombra oscura por si se asoma una orillita
+			albedo = mix(albedo, ink * 1.4, eye);
+			eye = 0.0;
+		}
 		// mira a un lado y luego a otro (saltitos, cada ojo a su ritmo)
 		float ph = TIME * 0.55 + fi * 0.37;
 		float k0 = floor(ph);
@@ -775,6 +781,58 @@ void fragment() {
 		albedo = mix(albedo, cream, dots * pup);
 		logo = vec4(albedo, pup);
 		logo_shade = 0.25;
+	} else if (look == 31) {
+		// Cactus: costillas verticales (las espinas son piezas 3D aparte, ver MarbleDeco.gd)
+		float ang = atan(o.x, o.z);
+		float rib = abs(sin(ang * 4.0));
+		albedo = mix(base * 0.62, mix(base, vec3(1.0), 0.08), smoothstep(0.05, 0.75, rib));
+		float groove = 1.0 - smoothstep(0.035, 0.09, rib);
+		albedo = mix(albedo, base * 0.35, groove * smoothstep(0.98, 0.7, abs(o.y)));
+		float b = lam > 0.55 ? 1.0 : (lam > 0.1 ? 0.86 : 0.7);
+		albedo *= b;
+		glossy = false;
+	} else if (look == 32) {
+		// Erizo de mar: oscuro, con bolitas (donde nacen las púas) y un brillo húmedo
+		vec3 q = o * 6.0;
+		vec3 cell = floor(q);
+		vec3 f = fract(q) - 0.5;
+		float h = hash3(cell);
+		float tub = (1.0 - smoothstep(0.16, 0.22, length(f))) * step(0.35, h);
+		albedo = mix(base * 0.7, base * 1.1, smoothstep(-0.6, 0.8, sp.y));
+		albedo = mix(albedo, mix(sec, vec3(1.0), 0.2), tub * 0.8);
+		rimlight = 0.7;
+	} else if (look == 33) {
+		// Diablo BotoanaZ (la mascota de las bolsas): rojo, ojotes negros y sonrisa de dientes
+		albedo = mix(base * 0.82, mix(base, vec3(1.0), 0.12), smoothstep(-0.7, 0.7, sp.y));
+		if (o.z > 0.0) {
+			vec2 fp = o.xy;
+			float ink_w = 0.022;
+			// ojos
+			for (int k = 0; k < 2; k++) {
+				vec2 ec = vec2(k == 0 ? -0.24 : 0.24, 0.16);
+				float d = length((fp - ec) * vec2(1.0, 0.92));
+				albedo = mix(albedo, ink, 1.0 - smoothstep(0.205, 0.205 + 0.01, d));
+				albedo = mix(albedo, cream, 1.0 - smoothstep(0.185, 0.195, d));
+				albedo = mix(albedo, ink, 1.0 - smoothstep(0.15, 0.16, d));
+				float hl = length(fp - ec - vec2(-0.05, 0.05));
+				albedo = mix(albedo, cream, 1.0 - smoothstep(0.035, 0.045, hl));
+			}
+			// boca: media luna con dientes en zigzag
+			vec2 mc = vec2(0.0, -0.12);
+			vec2 mq = (fp - mc) / vec2(0.46, 0.34);
+			float inside = step(fp.y, mc.y) * (1.0 - smoothstep(0.97, 1.0, length(mq)));
+			float edge = step(fp.y, mc.y + ink_w) * (1.0 - smoothstep(1.0, 1.0 + ink_w / 0.34 * 1.4, length(mq))) - inside;
+			albedo = mix(albedo, cream, inside);
+			float tri = abs(fract(fp.x / 0.15 + 0.5) - 0.5) * 2.0;
+			float top_teeth = mc.y - 0.13 * (1.0 - tri);
+			float bot_teeth = mc.y - 0.30 + 0.12 * (1.0 - abs(fract(fp.x / 0.15) - 0.5) * 2.0);
+			float zig = (1.0 - smoothstep(ink_w * 0.5, ink_w, abs(fp.y - top_teeth))) + (1.0 - smoothstep(ink_w * 0.5, ink_w, abs(fp.y - bot_teeth)));
+			albedo = mix(albedo, ink, clamp(zig, 0.0, 1.0) * inside);
+			albedo = mix(albedo, ink, clamp(edge, 0.0, 1.0));
+			float lid = (1.0 - smoothstep(ink_w * 0.5, ink_w, abs(fp.y - mc.y))) * step(abs(fp.x), 0.46);
+			albedo = mix(albedo, ink, lid);
+		}
+		rimlight = 0.6;
 	} else if (look == 20 || look == 21) {
 		// Skins de artista: vidrio con el fondo pegado a la pared de atrás (rueda con la canica)
 		// y el logo flotando en medio, siempre de frente a la cámara.

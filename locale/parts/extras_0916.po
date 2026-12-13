@@ -38,3 +38,25 @@ msgstr "TOMATO IN %d s"
 
 msgid "GATO APLAUSOS"
 msgstr "CLAPPING CAT"
+
+# Envases (calcetín)
+msgid "DONDE SE JUNTAN TUS CANICAS"
+msgstr "WHERE YOUR MARBLES PILE UP"
+
+msgid "AHÍ SE JUNTAN TUS CANICAS EN LA PARTIDA"
+msgstr "YOUR MARBLES PILE UP IN HERE DURING THE MATCH"
+
+msgid "TU RIVAL TAMBIÉN LO VE"
+msgstr "YOUR RIVAL SEES IT TOO"
+
+msgid "CALCETÍN"
+msgstr "SOCK"
+
+msgid "PUESTO"
+msgstr "EQUIPPED"
+
+msgid "BOTE DE PAPAS"
+msgstr "CHIP CAN"
+
+msgid "BOLSA ZIPLOC"
+msgstr "ZIP BAG"

@@ -167,6 +167,8 @@ func start_round() -> void:
 
 	# Cuántas canicas por jugador cambia cada partida (3 a 7), colores revueltos
 	balls_per_player = randi_range(3, 7)
+	if table_shape == "sarten":
+		balls_per_player = randi_range(3, 5)   # solo 2 hoyos: menos canicas para que no se haga eterna
 	var owners: Array[int] = []
 	for i in range(balls_per_player):
 		owners.append(0)
@@ -318,6 +320,8 @@ var _rival_avatar := ""
 
 ## Tu foto de perfil y una al azar (distinta) para el rival.
 func _apply_avatars() -> void:
+	if _rival_avatar == "" and not GameConfig.bot_rival.is_empty():
+		_rival_avatar = String(GameConfig.bot_rival.get("avatar", ""))
 	if _rival_avatar == "":
 		var pool: Array = GameConfig.AVATARS.duplicate()
 		pool.erase(GameConfig.avatar_id)
@@ -332,7 +336,7 @@ func _name(p: int) -> String:
 		if p == 0:
 			var dn := GameConfig.display_name()
 			return tr(dn) if dn == "TÚ" else dn   # el nombre que escribió el jugador no se traduce
-		return tr("LA IA")
+		return GameConfig.ai_rival_name()
 	return tr("J%d") % (p + 1)
 
 
@@ -347,6 +351,7 @@ func _begin_turn() -> void:
 	_maybe_smoke()
 	_new_stuff_begin_turn()
 	_stove_new_turn()
+	_sarten_new_turn()
 	_clock_tick()
 	state = State.AIMING
 	_hole_picking = false
@@ -835,6 +840,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_k4_record()
 	_shot_elapsed += delta
+	if _sarten_on:
+		_sarten_physics(delta)
 	if _bomb_timer > 0.0:
 		_bomb_timer -= delta
 		if _bomb_timer <= 0.0:
@@ -1169,6 +1176,10 @@ func _resolve_shot() -> void:
 				scores[int(e["owner"])] += 1
 			elif String(e["kind"]) == "gold":
 				gold_fell = true
+			elif String(e["kind"]) == "shooter":
+				# sin falta: la tiradora que se cayó (sacudida, terremoto) vuelve a su lugar
+				var so := int(e["owner"])
+				_respawn_shooter(so, _free_spot_near(_home[so]))
 		if gold_fell:
 			_gold_result(p, false)
 			return
@@ -1552,6 +1563,9 @@ func _finish(winner: int) -> void:
 	GameConfig.add_monedas(coins)
 	rows.append(["moneda", "+%d" % coins, "MONEDAS", UiKit.YELLOW])
 	if GameConfig.game_mode == GameConfig.GameMode.VS_AI:
+		_aura_before = GameConfig.note_aura(place == 1)
+		GameConfig.mission_add("meter", scores[0])
+		rows.append(_aura_row())
 		GameConfig.record_match(place == 1)
 		var dp := GameConfig.apply_match_points(place)
 		rows.append(["trofeo", "%+d" % dp, tr("PUNTOS · %s (%d)") % [tr(GameConfig.get_arena_name()), GameConfig.arena_points],
@@ -1573,6 +1587,32 @@ func _finish(winner: int) -> void:
 	game_over_modal.visible = true
 	_pop_result()
 	_update_hud()
+	if GameConfig.game_mode == GameConfig.GameMode.VS_AI:
+		_aura_callout.call_deferred()
+
+
+var _aura_before := 0
+
+
+## Fila del aura en el resultado: "+1 AURA · 6 SEGUIDAS" o "-6 AURA" si se te cayó la racha.
+func _aura_row() -> Array:
+	var n := GameConfig.aura
+	if n > 0:
+		var det := tr("%d DE AURA · %d SEGUIDAS") % [n, n] if n > 1 else tr("PRIMERA DE LA RACHA")
+		return ["aura", "+1", det, Color(0.75, 0.55, 1.0)]
+	if _aura_before >= 2:
+		return ["aura", "-%d" % _aura_before, tr("SE TE CAYÓ EL AURA"), UiKit.CORAL]
+	return ["aura", "0", tr("AURA · GANA SEGUIDAS PARA SUBIRLA"), UiKit.GREY]
+
+
+## Festejo de aura al terminar: número grande cuando llegas a 3, 5, 10, 15, 20...
+func _aura_callout() -> void:
+	var n := GameConfig.aura
+	var sp := get_viewport().get_visible_rect().size * Vector2(0.5, 0.2)
+	if n > _aura_before and GameConfig.aura_milestone(n):
+		juice.spawn_callout(hud, sp, tr("¡%d DE AURA!") % n, Color(0.78, 0.58, 1.0))
+	elif n == 0 and _aura_before >= 3:
+		juice.spawn_callout(hud, sp, tr("-%d DE AURA") % _aura_before, UiKit.CORAL)
 
 
 var _result_box: VBoxContainer = null
@@ -1628,6 +1668,12 @@ func _build_result(rows: Array) -> void:
 	var dash := UiKit.label("–", 40, Color(1, 1, 1, 0.5), 8)
 	var s1 := UiKit.label(str(scores[1]), 54, Color.WHITE, 10)
 	var n1 := UiKit.label(_name(1), 24, shooters[1].marble_color.lightened(0.35), 6)
+	for nl: Label in [n0, n1]:
+		# nombres largos (12 letras) se achican para que el marcador no se salga
+		var fs := 24
+		while fs > 14 and UiKit.FONT.get_string_size(nl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > 170.0:
+			fs -= 1
+		nl.add_theme_font_size_override("font_size", fs)
 	for c in [n0, s0, dash, s1, n1]:
 		(c as Label).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		sc.add_child(c)
@@ -1800,7 +1846,7 @@ func _update_hud() -> void:
 		_shown_scores = scores.duplicate()
 	floating_hud.update_hud_state(shooters[current], shooters)
 	for i in range(2):
-		floating_hud.set_card_text(i, "%s  %d" % [_name(i).left(8), _shown_scores[i]])
+		floating_hud.set_card_name_score(i, _name(i), _shown_scores[i])
 	var viewer := _tazo_viewer()
 	floating_hud.update_tazo_bar(viewer, _can_use_tazo(viewer), _used_tazo_id)
 	floating_hud.update_bank_display(GameConfig.marbles_bank)
@@ -2057,6 +2103,8 @@ func _activate_tazo(m: Marble, id: String) -> bool:
 					_ghost_exceptions.append(b)
 	_tazo_used = true
 	_used_tazo_id = id
+	if _is_local(m.player_id) and not _tuto_on and (GameConfig.game_mode == GameConfig.GameMode.VS_AI or Lan.match_on):
+		GameConfig.mission_add("tazos")
 	# El Tazo sale encima de su canica, de frente EXACTO a la cámara (se ve redondo desde arriba)
 	var col := TazoDB.get_color(id)
 	var holder := Node3D.new()
@@ -2237,7 +2285,7 @@ func _end_shot_effects(p: int) -> void:
 	if _trap_pocket_idx >= 0:
 		pockets.remove_at(_trap_pocket_idx)
 		_trap_pocket_idx = -1
-		arena.set_pockets(pockets, POCKET_R)
+		arena.set_pockets(pockets, _pocket_vis_r())
 	if _portal_turns > 0:
 		_portal_turns -= 1
 		if _portal_turns == 0:
@@ -2675,7 +2723,7 @@ func _open_trap_pocket() -> void:
 		return
 	pockets.append(c)
 	_trap_pocket_idx = pockets.size() - 1
-	arena.set_pockets(pockets, POCKET_R)
+	arena.set_pockets(pockets, _pocket_vis_r())
 	juice.spawn_impact_vfx(Vector3(c.x, 0.2, c.y), 0.9, TazoDB.get_color("traicionero"), true)
 
 
@@ -2702,11 +2750,27 @@ func _build_trays() -> void:
 		_trays.append(t)
 		var bv := BottleView.new()
 		bv.max_count = balls_per_player
-		# Envases: próximamente (por ahora todas son la botella normal)
+		var env := _envase_for(i)
+		bv.envase = GameConfig.envase_model(env)
+		bv.tint = GameConfig.envase_tint(env)
 		bv.vertical = true
 		hud.add_child(bv)
 		_bottles.append(bv)
 	_place_trays.call_deferred()
+
+
+## Envase de cada jugador: el tuyo el que traes puesto; la IA a veces saca calcetín, bote de papas o bolsa.
+func _envase_for(i: int) -> String:
+	if i == _human_slot():
+		return GameConfig.envase_valid(GameConfig.envase)
+	var r := randf()
+	if r < 0.2:
+		return "calcetin"
+	if r < 0.4:
+		return "papas"
+	if r < 0.6:
+		return "ziploc"
+	return "refresco"
 
 
 func _place_trays() -> void:
@@ -2723,6 +2787,10 @@ func _place_trays() -> void:
 			bv.vertical = true
 			var bw := 96.0
 			var bh := 290.0
+			if bv.envase == "calcetin" or bv.envase == "ziploc":
+				bw = 144.0   # el calcetín es ancho: 50% más grande (tapa un poquito la orilla de la mesa)
+			if bv.envase == "ziploc":
+				bh = 240.0   # la bolsa es más ancha que alta: así el contador queda pegado a ella
 			bv.size = Vector2(bw, bh)
 			if r.position.y < 400.0:
 				bv.mouth_down = true
@@ -2801,13 +2869,85 @@ func _try_festejo(pk: Vector2, entry: Dictionary) -> bool:
 	elif kind == "nuclear":
 		camera_rig.add_trauma(0.6, 0.0, Vector3.ZERO)
 		juice.haptic(120)
-	if kind == "ovni":
+	if kind == "tentaculos":
+		_festejo_tentacle(pk, o, col)
+		return true
+	if kind in Festejos.CARRIERS:
 		Festejos.play(hud, kind, at, _bottle_mouth(o), col, func() -> void:
 			if o < _bottles.size() and is_instance_valid(_bottles[o]):
-				_bottles[o].add_marble(col))
+				_bottles[o].add_marble(col), hole_px)
 		return true
 	Festejos.play(hud, kind, at, _bottle_mouth(o), col, Callable(), hole_px)
 	return false
+
+
+## Festejo TENTÁCULOS (paquete OMAKASE): el mismo tentáculo 3D del evento sale del hoyo con la canica en
+## la punta, se echa para atrás tomando vuelo, da el latigazo y la avienta en arco hasta tu envase.
+const TENT_TIP := Vector3(2.05, 0.82, 0.0)   # punta del modelo (donde se enrosca), en sus coordenadas
+const FEST_TENT_SCALE := 2.8                  # el del festejo sale más grande que los del evento
+func _festejo_tentacle(pk: Vector2, o: int, col: Color) -> void:
+	var holder := Node3D.new()
+	add_child(holder)
+	holder.global_position = Vector3(pk.x, 0.0, pk.y)
+	var dest := _bottle_world(o)
+	var to := Vector2(dest.x, dest.z) - pk
+	holder.rotation.y = -to.angle() if to.length() > 0.1 else 0.0
+	holder.scale = Vector3.ONE * 0.01
+	var model := _load_model(TENTACLE_PATH)
+	holder.add_child(model)
+	# la canica va pegada a la punta (en coordenadas del modelo: crece y se mueve con él)
+	var ball := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = Marble.MARBLE_RADIUS / FEST_TENT_SCALE
+	sm.height = sm.radius * 2.0
+	ball.mesh = sm
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://assets/shaders/marble_flat.gdshader")
+	mat.set_shader_parameter("look", 0)
+	mat.set_shader_parameter("primary_color", col)
+	mat.set_shader_parameter("secondary_color", col.lightened(0.4))
+	var ol := ShaderMaterial.new()
+	ol.shader = preload("res://assets/shaders/toon_outline.gdshader")
+	ol.set_shader_parameter("outline_color", Color(0.09, 0.05, 0.11))
+	ol.set_shader_parameter("outline_width", 0.03)
+	mat.next_pass = ol
+	ball.material_override = mat
+	ball.position = TENT_TIP + Vector3(0, sm.radius * 0.6, 0)
+	model.add_child(ball)
+	var tw := holder.create_tween()
+	# sale del hoyo de un jalón
+	tw.tween_property(holder, "scale", Vector3.ONE * FEST_TENT_SCALE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# toma vuelo (se echa para atrás) y da el latigazo hacia el envase
+	tw.tween_property(model, "rotation:z", 0.75, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(model, "rotation:z", -0.5, 0.08).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		if not is_instance_valid(ball):
+			return
+		var from := ball.global_position
+		var r := Marble.MARBLE_RADIUS
+		var fly := MeshInstance3D.new()
+		fly.mesh = sm.duplicate()
+		(fly.mesh as SphereMesh).radius = r
+		(fly.mesh as SphereMesh).height = r * 2.0
+		fly.material_override = mat
+		add_child(fly)
+		fly.global_position = from
+		ball.queue_free()
+		juice.play_bounce_sfx(0.9, 1.2, -4.0)
+		var dist := from.distance_to(dest)
+		var ft := clampf(dist / 26.0, 0.25, 0.45)
+		var ftw := fly.create_tween()
+		ftw.tween_method(func(k: float) -> void:
+			fly.global_position = from.lerp(dest, k) + Vector3(0, sin(k * PI) * clampf(dist * 0.35, 2.0, 6.0), 0)
+			fly.rotation.x += 0.4, 0.0, 1.0, ft)
+		ftw.tween_callback(func() -> void:
+			fly.queue_free()
+			if o < _bottles.size() and is_instance_valid(_bottles[o]):
+				_bottles[o].add_marble(col)))
+	tw.tween_property(model, "rotation:z", 0.0, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	# y se mete otra vez al hoyo
+	tw.tween_property(holder, "scale", Vector3.ONE * 0.01, 0.22).set_ease(Tween.EASE_IN)
+	tw.tween_callback(holder.queue_free)
 
 
 ## Qué festejo sale cuando el jugador o mete una propia ("" = ninguno): el que eligió en
@@ -2986,7 +3126,8 @@ class StarLayer extends Node2D:
 ## ninguna de las últimas RECENT_SHAPES: así los mapas raros salen tanto como los comunes.
 const SHAPES := ["rect", "ovalo", "estadio", "hexagono", "cacahuate", "cruz", "octagono", "redondo", "cuadrado",
 	"dona", "reloj", "pinball", "islas", "hex_plano", "muescas", "reloj_arena", "estufa",
-	"mesa_l", "mesa_t", "estrella", "ruleta", "porteria", "navidad"]
+	"mesa_l", "mesa_t", "estrella", "ruleta", "porteria", "navidad", "sarten"]
+const NET_SKIP_SHAPES := ["sarten"]   # todavía no se sincronizan en línea (el hoyo que se mueve)
 const RECENT_SHAPES := 8
 static var _recent_shapes: Array = []
 const SHAPES_IN_1V1 := true
@@ -3016,7 +3157,7 @@ func _pick_shape() -> String:
 
 ## Una mesa al azar que no haya salido en las últimas partidas (todas con la misma probabilidad).
 func _fresh_shape() -> String:
-	var pool: Array = SHAPES.filter(func(k): return not _recent_shapes.has(k))
+	var pool: Array = SHAPES.filter(func(k): return not _recent_shapes.has(k) and not (Lan.match_on and k in NET_SKIP_SHAPES))
 	if pool.is_empty():
 		pool = SHAPES.duplicate()
 	var pick := String(pool.pick_random())
@@ -3044,7 +3185,26 @@ func _build_table(kind: String) -> void:
 	_mod_blocks.clear()
 	_clear_table_extras()
 	arena.christmas = kind == "navidad"
+	_sarten_undo()
+	_skin_table_undo()
 	match kind:
+		"jefe":
+			# Arena del jefe (Racha Maldita): redonda, 4 hoyos y sin tapón (se necesita espacio para esquivar)
+			var rj := minf(W, H)
+			for i in range(44):
+				var a := TAU * float(i) / 44.0
+				poly.append(Vector2(cos(a), sin(a)) * rj)
+			for deg in [45.0, 135.0, 225.0, 315.0]:
+				pk_raw.append(Vector2.from_angle(deg_to_rad(deg)) * rj)
+		"sarten":
+			# LA SARTÉN: redonda, 2 hoyos que cambian de lugar cada 2 turnos y huevos que frenan
+			var rs := minf(W, H)
+			for i in range(44):
+				var a := TAU * float(i) / 44.0
+				poly.append(Vector2(cos(a), sin(a)) * rs)
+			_sarten_r = rs
+			var a0 := randf() * TAU
+			pk_raw = [Vector2.from_angle(a0) * (rs - 2.6), Vector2.from_angle(a0 + PI + randf_range(-0.6, 0.6)) * (rs - 2.6)]
 		"dona":
 			# Isla grande al centro: hay que rodearla con rebotes
 			for i in range(44):
@@ -4331,7 +4491,7 @@ func _table_news() -> Array:
 		out.append("portales")
 	if table_shape == "pinball":
 		out.append("pinball")
-	if table_shape in ["dona", "reloj", "estufa", "ruleta", "porteria", "navidad"]:
+	if table_shape in ["dona", "reloj", "estufa", "ruleta", "porteria", "navidad", "sarten"]:
 		out.append(table_shape)
 	if not _mod_blocks.is_empty():
 		out.append("paredes")
@@ -5011,6 +5171,8 @@ func _clear_table_extras() -> void:
 
 func _build_table_extras(_poly: Array) -> void:
 	match table_shape:
+		"sarten":
+			_build_sarten()
 		"navidad":
 			_build_navidad()
 		"islas":
@@ -5025,7 +5187,7 @@ func _build_table_extras(_poly: Array) -> void:
 			_build_porteria()
 	for bl in _mod_blocks:
 		_spawn_block(bl[0], bl[1])
-	if not _gimmicks_allowed() or table_shape in ["reloj", "estufa", "dona", "ruleta", "doble_piso", "porteria", "navidad"] \
+	if not _gimmicks_allowed() or table_shape in ["reloj", "estufa", "dona", "ruleta", "doble_piso", "porteria", "navidad", "sarten"] \
 			or not _mod_blocks.is_empty():
 		return   # las mesas con gimmick propio no llevan además zonas al azar
 	var chaos := _chaos()
@@ -5624,7 +5786,7 @@ func _place_hole_at(c: Vector2) -> void:
 		return
 	pockets.append(c)
 	_trap_pocket_idx = pockets.size() - 1
-	arena.set_pockets(pockets, POCKET_R)
+	arena.set_pockets(pockets, _pocket_vis_r())
 	juice.spawn_impact_vfx(Vector3(c.x, 0.2, c.y), 1.0, TazoDB.get_color("hoyo_portatil"), true)
 	juice.spawn_callout(hud, camera.unproject_position(Vector3(c.x, 1.0, c.y)), "¡HOYO PORTÁTIL!", TazoDB.get_color("hoyo_portatil"))
 	juice.haptic(30)
@@ -5793,8 +5955,16 @@ func _tick_new_stuff(delta: float) -> void:
 
 
 ## Qué tanto se encoge un hoyo (Hoyo Tímido).
+var pocket_assist := 1.0   # Carrera: hoyos un poquito más generosos si llevas varias perdidas (no se ve)
+
+
 func _pocket_r_mult(pi: int) -> float:
-	return 0.5 if (_timid_on and pi == _timid_pk) else 1.0
+	return (0.5 if (_timid_on and pi == _timid_pk) else 1.0) * pocket_assist * (SARTEN_POCKET if _sarten_on else 1.0)
+
+
+## Radio con que se dibujan los hoyos (en la Sartén son más grandes: son solo 2).
+func _pocket_vis_r() -> float:
+	return POCKET_R * (SARTEN_POCKET if _sarten_on else 1.0)
 
 
 ## Lo nuevo que se arma al empezar un turno (en los dos teléfonos).
@@ -6179,7 +6349,7 @@ func _set_pockets_to(arr: Array[Vector2], fx: bool) -> void:
 	pockets.clear()
 	for p in arr:
 		pockets.append(p)
-	arena.set_pockets(pockets, POCKET_R)
+	arena.set_pockets(pockets, _pocket_vis_r())
 	if _timid_on:
 		_set_timid_visual(true)
 	if fx:
@@ -6669,7 +6839,7 @@ func _build_doble_piso() -> void:
 	var up := Vector2(-W + POCKET_EDGE + 0.1, 0.0)
 	pockets.append(up)
 	_upper_pk = pockets.size() - 1
-	arena.set_pockets(pockets, POCKET_R)
+	arena.set_pockets(pockets, _pocket_vis_r())
 
 
 ## La rampa: subirla frena mucho; si no llega arriba, se regresa rodando.
@@ -7803,3 +7973,246 @@ func _k4_on_finish() -> void:
 	vb.add_child(b)
 	vb.move_child(b, modal_restart_button.get_parent().get_index())
 	_k4_over_btn = b
+
+
+# ------------------------------------------------------------------ Mesas con su propio "cuerpo"
+# (Sartén): se esconden las bandas y el fieltro cambia de shader; al cambiar de mesa
+# todo regresa como estaba.
+
+var _skin_hidden: Array = []
+var _skin_felt_prev: Shader = null
+
+
+func _skin_table(felt: Shader, hide_felt: bool = false) -> void:
+	for mm in arena._rail_mmis:
+		if mm.visible:
+			mm.visible = false
+			_skin_hidden.append(mm)
+	for n in arena.find_children("*", "MeshInstance3D", true, false):
+		var mi0 := n as MeshInstance3D
+		if mi0.visible and mi0.material_override != null and mi0.material_override == arena._skin_rail_mat:
+			mi0.visible = false
+			_skin_hidden.append(mi0)
+	if hide_felt:
+		for n in arena.find_children("*", "MeshInstance3D", true, false):
+			var mf := n as MeshInstance3D
+			if mf.visible and mf.material_override != null and mf.material_override == arena._skin_felt_mat:
+				mf.visible = false
+				_skin_hidden.append(mf)
+	if arena._skin_felt_mat and felt:
+		if _skin_felt_prev == null:
+			_skin_felt_prev = arena._skin_felt_mat.shader
+		arena._skin_felt_mat.shader = felt
+
+
+func _skin_table_undo() -> void:
+	for n in _skin_hidden:
+		if is_instance_valid(n):
+			(n as Node3D).visible = true
+	_skin_hidden.clear()
+	if _skin_felt_prev and arena._skin_felt_mat:
+		arena._skin_felt_mat.shader = _skin_felt_prev
+	_skin_felt_prev = null
+
+
+# ------------------------------------------------------------------ Mesa Sartén
+# Redonda, con la sartén 3D (assets/models/sarten.obj) en lugar de las bandas y fondo de hierro con
+# aceite. 2 hoyos que cambian de lugar cada SARTEN_EVERY turnos; el turno de antes sale el aviso (un
+# aro amarillo que late donde van a caer). Huevos estrellados: zonas blanditas que frenan.
+
+const SARTEN_MODEL := "res://assets/models/sarten.obj"
+const SARTEN_EGG_R := 2.3
+const SARTEN_POCKET := 1.25           # solo hay 2 hoyos: un poco más grandes
+const SARTEN_HOLES := 2
+const SARTEN_EVERY := 2               # cada cuántos turnos brincan los hoyos
+const SARTEN_RAMP := 1.6              # ancho de la orilla que se sube
+const SARTEN_RAMP_ACC := 34.0         # qué tan fuerte regresa la orilla
+var _sarten_on := false
+var _sarten_r := 9.0
+var _sarten_next: Array = []          # a dónde van a brincar (Vector2 por hoyo)
+var _sarten_marks: Array = []
+var _sarten_eggs: Array = []          # centros (Vector2) de los huevos
+var _sarten_turns := 0
+
+
+func _build_sarten() -> void:
+	_sarten_on = true
+	_sarten_turns = 0
+	var rr := _sarten_r
+	# fuera las bandas de la mesa (la pared es la sartén) y fondo de hierro con aceite
+	_skin_table(load("res://assets/shaders/sarten_fondo.gdshader"))
+	if arena._skin_felt_mat:
+		arena._skin_felt_mat.set_shader_parameter("radius", rr)
+	var s := (rr + 0.3) / 7.66
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://assets/shaders/sarten_pintado.gdshader")
+	mat.set_shader_parameter("cut_floor", false)
+	var ol := ShaderMaterial.new()
+	ol.shader = load("res://assets/shaders/toon_outline.gdshader")
+	ol.set_shader_parameter("outline_width", 0.12 / s)
+	ol.set_shader_parameter("outline_color", Color(0.13, 0.05, 0.08))
+	mat.next_pass = ol
+	var pan := MeshInstance3D.new()
+	pan.mesh = load(SARTEN_MODEL)
+	pan.material_override = mat
+	pan.scale = Vector3.ONE * s
+	pan.position = Vector3(0, -0.54 * s - 0.04, 0)
+	add_child(pan)
+	_table_nodes.append(pan)
+	# 1 o 2 huevos estrellados, lejos del centro (ahí arrancan las canicas) y de los hoyos
+	_sarten_eggs.clear()
+	var n_eggs := 2 if randf() < 0.5 else 1
+	var a0 := randf() * TAU
+	for i in n_eggs:
+		var c := Vector2.ZERO
+		for _t in 12:
+			var a := a0 + PI * float(i) + randf_range(-0.9, 0.9)
+			c = Vector2.from_angle(a) * randf_range(rr * 0.42, rr * 0.58)
+			var ok := true
+			for pk in pockets:
+				if c.distance_to(pk) < SARTEN_EGG_R + _pocket_vis_r() + 0.6:
+					ok = false
+			if ok:
+				break
+		_sarten_eggs.append(c)
+		var egg := MeshInstance3D.new()
+		var q := PlaneMesh.new()
+		q.size = Vector2(SARTEN_EGG_R * 2.6, SARTEN_EGG_R * 2.6)
+		egg.mesh = q
+		var em := ShaderMaterial.new()
+		em.shader = load("res://assets/shaders/huevo.gdshader")
+		em.set_shader_parameter("seed", randf() * 9.0)
+		egg.material_override = em
+		egg.position = Vector3(c.x, 0.03, c.y)
+		egg.rotation_degrees.y = randf() * 360.0
+		add_child(egg)
+		_table_nodes.append(egg)
+	_sarten_next.clear()
+	arena.set_pockets(pockets, _pocket_vis_r())
+
+
+## Deja la mesa como estaba (bandas y fieltro) al cambiar a otra forma.
+func _sarten_undo() -> void:
+	if not _sarten_on:
+		return
+	_sarten_on = false
+	_sarten_clear_marks()
+
+
+func _sarten_clear_marks() -> void:
+	for mk in _sarten_marks:
+		if is_instance_valid(mk):
+			mk.queue_free()
+	_sarten_marks.clear()
+
+
+## Lugar para un hoyo cerca de la orilla: sin canicas encima, lejos de los huevos, de los otros
+## hoyos (los de ahorita y los ya escogidos) y de donde estaba ese mismo hoyo.
+func _sarten_spot(avoid: Array) -> Vector2:
+	var best := Vector2.ZERO
+	var best_d := -1.0
+	for _t in 32:
+		var c := Vector2.from_angle(randf() * TAU) * randf_range(_sarten_r - 3.0, _sarten_r - 2.3)
+		var d := 99.0
+		for b in _all_rolling():
+			d = minf(d, c.distance_to(Vector2(b.global_position.x, b.global_position.z)))
+		for e: Vector2 in _sarten_eggs:
+			d = minf(d, c.distance_to(e) - SARTEN_EGG_R + 0.5)
+		for v: Vector2 in avoid:
+			d = minf(d, (c.distance_to(v) - _sarten_r * 0.8) + 3.0)
+		if d > best_d:
+			best_d = d
+			best = c
+		if d > _pocket_vis_r() + Marble.MARBLE_RADIUS + 1.2:
+			return c
+	return best
+
+
+func _all_rolling() -> Array:
+	var out: Array = []
+	for sh in shooters:
+		if is_instance_valid(sh) and not sh.is_eliminated:
+			out.append(sh)
+	for b in balls:
+		if is_instance_valid(b):
+			out.append(b)
+	return out
+
+
+## Aviso: aros amarillos que laten donde van a caer los hoyos el próximo turno.
+func _sarten_show_marks() -> void:
+	_sarten_clear_marks()
+	for c: Vector2 in _sarten_next:
+		var mi := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = _pocket_vis_r() * 0.86
+		tm.outer_radius = _pocket_vis_r() * 1.05
+		tm.rings = 32
+		tm.ring_segments = 6
+		mi.mesh = tm
+		mi.scale = Vector3(1, 0.12, 1)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(1.0, 0.85, 0.3, 0.85)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mi.material_override = m
+		mi.position = Vector3(c.x, 0.06, c.y)
+		add_child(mi)
+		_sarten_marks.append(mi)
+		_table_nodes.append(mi)
+		var tw := mi.create_tween().set_loops()
+		tw.tween_property(mi, "scale", Vector3(1.18, 0.12, 1.18), 0.4).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(mi, "scale", Vector3(0.9, 0.12, 0.9), 0.4).set_trans(Tween.TRANS_SINE)
+
+
+## Turno nuevo: cada SARTEN_EVERY turnos los hoyos brincan a donde estaba el aviso; el turno de antes
+## se escogen los lugares nuevos y se marcan.
+func _sarten_new_turn() -> void:
+	if not _sarten_on or pockets.size() < SARTEN_HOLES:
+		return
+	_sarten_turns += 1
+	var phase := _sarten_turns % SARTEN_EVERY
+	if phase == 0 and not _sarten_next.is_empty():
+		# brincan (si una canica quedó justo en el aviso, ese hoyo busca otro lugar libre)
+		for i in SARTEN_HOLES:
+			var c: Vector2 = _sarten_next[i]
+			for b in _all_rolling():
+				if c.distance_to(Vector2(b.global_position.x, b.global_position.z)) < _pocket_vis_r() + Marble.MARBLE_RADIUS:
+					c = _sarten_spot([pockets[1 - i] if i == 0 else _sarten_next[0]])
+					break
+			pockets[i] = c
+		arena.set_pockets(pockets, _pocket_vis_r())
+		_sarten_next.clear()
+		_sarten_clear_marks()
+		var mid := (pockets[0] + pockets[1]) * 0.5
+		var sp := camera.unproject_position(Vector3(mid.x, 0.5, mid.y))
+		juice.spawn_callout(hud, sp, tr("¡LOS HOYOS SE MOVIERON!"), UiKit.YELLOW)
+	elif phase == SARTEN_EVERY - 1:
+		# aviso: el siguiente turno brincan aquí
+		_sarten_next.clear()
+		var a := _sarten_spot([pockets[0], pockets[1]])
+		_sarten_next.append(a)
+		_sarten_next.append(_sarten_spot([pockets[0], pockets[1], a]))
+		_sarten_show_marks()
+
+
+## Huevos: lo que rueda encima se frena como si pisara slime.
+## Orillas: la sartén es honda, así que cerca de la pared la canica "sube", se frena y regresa
+## rodando (empuje hacia el centro que crece mientras más trepa).
+func _sarten_physics(delta: float) -> void:
+	var k := exp(-3.2 * delta)
+	var r0 := _sarten_r - SARTEN_RAMP
+	for b in _all_rolling():
+		var p := Vector2(b.global_position.x, b.global_position.z)
+		var rb0 := b as RigidBody3D
+		var dist := p.length()
+		if rb0 and dist > r0 and dist > 0.01:
+			var t := clampf((dist - r0) / SARTEN_RAMP, 0.0, 1.0)
+			var acc := -p / dist * (SARTEN_RAMP_ACC * t * (0.4 + t))
+			rb0.linear_velocity += Vector3(acc.x, 0.0, acc.y) * delta
+		for e: Vector2 in _sarten_eggs:
+			if p.distance_to(e) < SARTEN_EGG_R:
+				var rb := b as RigidBody3D
+				if rb:
+					rb.linear_velocity = Vector3(rb.linear_velocity.x * k, rb.linear_velocity.y, rb.linear_velocity.z * k)
+				break

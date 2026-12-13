@@ -50,6 +50,16 @@ static func fx(fx_id: String, px: float) -> Thumb3D:
 	return t
 
 
+## Un modelo .glb (p. ej. el tentáculo del paquete OMAKASE), quieto y en caché.
+static func model(path: String, px: float) -> Thumb3D:
+	var t := Thumb3D.new()
+	t._kind = "model"
+	t._arg = path
+	t._key = "model:" + path
+	t._init_rect(px)
+	return t
+
+
 ## Igual que marble() (ya todas van en vivo); se queda por los que la llaman.
 static func marble_live(style_id: String, col: Color, px: float) -> Thumb3D:
 	return marble(style_id, col, px)
@@ -92,6 +102,23 @@ func _render() -> void:
 		cam.position = Vector3(0, 0.05, 3.0)
 	elif _kind == "fx":
 		_build_fx(vp, cam)
+	elif _kind == "model":
+		var ps := load(_arg) as PackedScene
+		if ps:
+			var n: Node3D = ps.instantiate()
+			vp.add_child(n)
+			var box := AABB()
+			var first := true
+			for mi in n.find_children("*", "MeshInstance3D", true, false):
+				var bb: AABB = (mi as MeshInstance3D).get_aabb()
+				box = bb if first else box.merge(bb)
+				first = false
+			n.rotation_degrees = Vector3(0, -25, 0)
+			n.position = -box.get_center()
+			cam.position = Vector3(0, 0, box.get_longest_axis_size() * 2.2)
+		var sun := DirectionalLight3D.new()
+		sun.rotation_degrees = Vector3(-40, 30, 0)
+		vp.add_child(sun)
 	else:
 		var mi := MeshInstance3D.new()
 		var sm := SphereMesh.new()
@@ -110,6 +137,12 @@ func _render() -> void:
 		mat.next_pass = ol
 		mi.material_override = mat
 		mi.rotation_degrees = Vector3(20, -30, 0)
+		var deco := GameConfig.style_deco(_arg)
+		mat.set_shader_parameter("eyes_3d", deco == "ojotes")
+		if deco != "":
+			mi.add_child(MarbleDeco.build(deco, 1.0, _color, _color2 if _color2.a > 0.0 else _color.lightened(0.45)))
+			mi.rotation_degrees = Vector3(12, -18, 0)
+			mi.scale = Vector3.ONE * 0.78   # con las púas no se sale del cuadrito
 		vp.add_child(mi)
 		cam.position = Vector3(0, 0, 4.6)
 		if _live:

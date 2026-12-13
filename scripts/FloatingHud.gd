@@ -24,6 +24,8 @@ class CornerPlayerCard extends Control:
 	var _photo: AvatarPic = null
 	var _shield_rect: TextureRect = null
 	var _name_label: Label = null
+	var _score_label: Label = null   # billar: el nombre va arriba (se achica para caber) y los puntos abajo
+	var _name_max := 26
 	var _pop_tween: Tween = null
 
 	func _init(p_align_right: bool) -> void:
@@ -69,7 +71,12 @@ class CornerPlayerCard extends Control:
 		_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_name_label.position = Vector2(10.0, 4.0)
+		_name_label.clip_text = true
 		add_child(_name_label)
+
+		_score_label = _name_label.duplicate() as Label
+		_score_label.visible = false
+		add_child(_score_label)
 
 		_photo = AvatarPic.new()
 		_photo.size = Vector2(70.0, 70.0)
@@ -85,9 +92,48 @@ class CornerPlayerCard extends Control:
 		_photo.visible = t != null
 		_photo.queue_redraw()
 		if t != null:
+			_name_max = 22
 			_name_label.add_theme_font_size_override("font_size", 22)
 			_name_label.size = Vector2(108.0, 60.0)
 			_name_label.position = Vector2(6.0, 8.0) if align_right else Vector2(62.0, 8.0)
+			_layout_text()
+
+	## Nombre + puntos en dos renglones (nombres largos se achican en vez de cortarse).
+	func set_name_score(n: String, score: int) -> void:
+		if _name_label.text == n and _score_label.visible and _score_label.text == str(score):
+			return
+		_name_label.text = n
+		_score_label.text = str(score)
+		_score_label.visible = true
+		_layout_text()
+
+	## Un solo texto (modos de un jugador: TIROS 5, NIVEL 3...).
+	func set_single(t: String) -> void:
+		_name_label.text = t
+		_score_label.visible = false
+		_layout_text()
+
+	func _layout_text() -> void:
+		var x := _name_label.position.x
+		var w := _name_label.size.x
+		if _score_label.visible:
+			_name_label.position.y = 7.0
+			_name_label.size = Vector2(w, 32.0)
+			_score_label.position = Vector2(x, 36.0)
+			_score_label.size = Vector2(w, 34.0)
+			_score_label.add_theme_font_size_override("font_size", 28 if _name_max >= 26 else 26)
+			_fit(_name_label, 22 if _name_max < 26 else 24, 12)
+		else:
+			_name_label.position.y = 8.0 if _name_max < 26 else 4.0
+			_name_label.size = Vector2(w, 60.0)
+			_fit(_name_label, _name_max, 14)
+
+	## Achica la letra hasta que el texto quepa a lo ancho.
+	static func _fit(l: Label, max_s: int, min_s: int) -> void:
+		var s := max_s
+		while s > min_s and UiKit.FONT.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x + 10.0 > l.size.x:
+			s -= 1
+		l.add_theme_font_size_override("font_size", s)
 
 	func _draw() -> void:
 		# Placa con el mismo trazo de plumón que los botones del menú (textura teñida)
@@ -103,7 +149,7 @@ class CornerPlayerCard extends Control:
 	func mark_ko(tag_text: String) -> void:
 		is_turn = false
 		is_ko = true
-		_name_label.text = tag_text
+		set_single(tag_text)
 		modulate.a = 0.54
 		_avatar_rect.texture = TEX_AVATAR_KO
 		_shield_rect.texture = TEX_SHIELD_BROKEN
@@ -115,7 +161,8 @@ class CornerPlayerCard extends Control:
 		is_turn = active_turn
 		is_ko = m.is_eliminated
 		badge_color = m.marble_color
-		_name_label.text = tag_text
+		if not _score_label.visible:
+			set_single(tag_text)
 		modulate.a = 0.54 if is_ko else 1.0
 
 		if is_ko:
@@ -388,7 +435,7 @@ func update_hud_state(active_marble: Marble, all_marbles: Array[Marble]) -> void
 			card.visible = true
 			var tag := tr("J%d") % (i + 1)
 			if GameConfig.game_mode == GameConfig.GameMode.VS_AI:
-				tag = tr("TU") if i == 0 else tr("IA %d") % i
+				tag = tr("TU") if i == 0 else (GameConfig.ai_rival_name().left(8) if all_marbles.size() == 2 else tr("IA %d") % i)
 			if is_instance_valid(all_marbles[i]):
 				var m := all_marbles[i]
 				card.update_from_marble(m, tag, m == active_marble)
@@ -415,7 +462,12 @@ func move_bank_to_top() -> void:
 ## Texto libre en la tarjeta de un jugador (p. ej. "TÚ  3" en el billar).
 func set_card_text(i: int, text: String) -> void:
 	if i >= 0 and i < _cards.size():
-		_cards[i]._name_label.text = text
+		_cards[i].set_single(text)
+
+
+func set_card_name_score(i: int, n: String, score: int) -> void:
+	if i >= 0 and i < _cards.size():
+		_cards[i].set_name_score(n, score)
 
 
 func get_bag_screen_center() -> Vector2:

@@ -7,7 +7,9 @@ class_name AdIds
 ##      general/android/enabled = true (mientras esté en false el SDK de AdMob ni se mete al exportar).
 ##   3. Proyecto > Configuración > Plugins: activa "AdMob" y "GodotGooglePlayBilling" (están apagados
 ##      para que el APK normal, que no usa Gradle, exporte sin errores).
-##   4. Play Console > Monetizar > Productos > Productos únicos: crea "sin_anuncios" (NO_ADS_PRODUCT).
+##   4. Play Console > Monetizar > Productos > Productos únicos: crea "sin_anuncios" (NO_ADS_PRODUCT) y
+##      los de GameConfig.PRODUCTS con el mismo ID y precio: "paquete_omakase" ($29), "bolsas_5" ($29) y
+##      "bolsas_12" ($69). Los de bolsas se compran muchas veces (el juego los "consume" al entregarlos).
 ##   5. Exporta con el preset "Google Play" (usa Gradle y lleva la etiqueta "produccion", que es la
 ##      que usa las unidades reales). El APK "Android" no lleva los plugins: ahí no salen anuncios.
 ## Mientras ACTIVOS = false el juego se comporta como si no hubiera anuncios: ni botones de "ver
