@@ -86,7 +86,8 @@ func punch(s: Vector3) -> void:
 
 
 func _process(delta: float) -> void:
-	if target and is_instance_valid(target):
+	# (la canica del jefe puede salir del árbol un cuadro antes que la cabeza al cambiar de mesa)
+	if target and is_instance_valid(target) and target.is_inside_tree():
 		global_position = target.global_position
 		visible = target.visible
 	if cam == null:

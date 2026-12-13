@@ -814,9 +814,12 @@ func new_bot_rival() -> Dictionary:
 	return bot_rival
 
 
-## Nombre del rival de la IA: el del bot si hay, si no "LA IA" (modos de práctica).
+## Nombre del rival de la IA. Nunca sale "LA IA": si la partida se armó sin pasar por la búsqueda
+## (volver a la partida, revancha, pruebas) se inventa un rival bot con nombre ahí mismo.
 func ai_rival_name() -> String:
-	return String(bot_rival.get("name", "")) if not bot_rival.is_empty() else tr("LA IA")
+	if bot_rival.is_empty() or String(bot_rival.get("name", "")) == "":
+		new_bot_rival()
+	return String(bot_rival["name"])
 
 
 var _shot_ads := [0, 0]   # [día, cuántos "+2 TIROS" con anuncio viste hoy] (no se guarda: es un tope suave)

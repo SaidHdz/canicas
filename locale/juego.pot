@@ -254,6 +254,15 @@ msgstr ""
 msgid "ARRASTRA EL DEDO PARA MOVER TU CANICA"
 msgstr ""
 
+msgid "ARRASTRA EN CUALQUIER LUGAR"
+msgstr ""
+
+msgid "ARRASTRA EN CUALQUIER LUGAR PARA MOVERTE"
+msgstr ""
+
+msgid "ATACA EN"
+msgstr ""
+
 msgid "AURA · GANA SEGUIDAS PARA SUBIRLA"
 msgstr ""
 
@@ -2318,6 +2327,9 @@ msgstr ""
 msgid "¡ADIÓS CONO!"
 msgstr ""
 
+msgid "¡AGUANTA!"
+msgstr ""
+
 msgid "¡AL HOYO!"
 msgstr ""
 
@@ -2451,6 +2463,12 @@ msgid "¡ESQUIVA!"
 msgstr ""
 
 msgid "¡ESTÁ EN EL TABLERO!"
+msgstr ""
+
+msgid "¡FALLASTE! TE QUEDA 1 TIRO ANTES DE QUE ATAQUE"
+msgstr ""
+
+msgid "¡FALLASTE! TE QUEDAN %d TIROS ANTES DE QUE ATAQUE"
 msgstr ""
 
 msgid "¡FASE %d!"
@@ -2796,6 +2814,9 @@ msgid "¡ZAS!"
 msgstr ""
 
 msgid "¡ÚLTIMA FASE!"
+msgstr ""
+
+msgid "¡ÚLTIMO TIRO! LUEGO ATACA"
 msgstr ""
 
 msgid "¿DE QUÉ ES TU IDEA?"

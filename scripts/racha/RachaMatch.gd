@@ -17,6 +17,8 @@ const LIVES := 3
 const BOSS_SIZE := 1.9
 const BOSS_COLOR := Color(0.93, 0.93, 0.97)
 const DODGE_SPEED := 12.0
+## Tiros que tienes antes de que Pelonchas ataque, por fase (meter canica no gasta tiro)
+const SHOTS_BEFORE_ATTACK := [3, 2, 2]
 const DODGE_TIME := [5.0, 6.0, 7.0]
 const INVULN := 1.2
 
@@ -30,6 +32,9 @@ var _bar: BossBar = null
 var _hearts: _Hearts = null
 var _head: PelonchasHead = null
 var _boss_skip := false        # se cayó al hoyo: se salta su siguiente ataque
+var _shots_left := 3           # tiros fallados que te quedan antes de su ataque
+var _meter: _AttackMeter = null
+var _last_warned := false      # ya avisó "ÚLTIMO TIRO" en esta vuelta
 
 # esquivar
 var _dodge_on := false
@@ -39,14 +44,22 @@ var _script: Array = []        # [{t, kind}] ataques que faltan en esta ronda
 var _haz: Array = []           # peligros vivos (dicts)
 var _inv_t := 0.0
 var _touch_id := -1
-var _drag_prev := Vector2.ZERO
-var _steer := Vector2.ZERO     # a dónde quiere ir tu canica (mundo xz)
+var _steer := Vector2.ZERO     # a dónde quiere ir tu canica (solo el bot de pruebas)
+var _joy: _DodgeOverlay = null # joystick flotante + pistas (aro "TÚ", barra de AGUANTA)
+var _prep := 0.0               # segundos de preparación antes del primer ataque
+var _dodges_seen := 0          # en la primera esquivada la preparación es más larga
+var _knock := Vector2.ZERO     # empujón al recibir un golpe (le gana al joystick un ratito)
+var _knock_t := 0.0
+var _hud_filters := {}         # cómo recibían toques los nodos de abajo antes de esconderlos
 var dodge_bot := false         # pruebas: esquiva sola
 var _quip := ""
 
 
 func _ready() -> void:
-	GameConfig.game_mode = GameConfig.GameMode.VS_AI
+	# set_game_mode (y no solo game_mode) para que el jugador 2 quede como IA: si antes jugaste en
+	# MISMO CEL, su canica seguía siendo humana y tú tirabas con las dos
+	if GameConfig.game_mode != GameConfig.GameMode.VS_AI or not GameConfig.is_slot_ai(1):
+		GameConfig.set_game_mode(GameConfig.GameMode.VS_AI)
 	super._ready()
 
 
@@ -80,6 +93,7 @@ func start_round() -> void:
 	_lives = LIVES
 	_phase = 0
 	_boss_skip = false
+	_reset_attack_count()
 	_arena_r = (_table_poly[0] as Vector2).length() if not _table_poly.is_empty() else minf(arena.half_width, arena.half_length)
 	for b in balls:
 		if is_instance_valid(b):
@@ -121,6 +135,10 @@ func start_round() -> void:
 	_hearts = _Hearts.new()
 	hud.add_child(_hearts)
 	_hearts.lives = _lives
+	_meter = _AttackMeter.new()
+	hud.add_child(_meter)
+	_meter.total = int(SHOTS_BEFORE_ATTACK[0])
+	_meter.left = _shots_left
 	_place_boss_hud.call_deferred()
 	_toss_in(balls.duplicate(), tr("¡PELONCHAS! METE SUS CANICAS PARA BAJARLE VIDA"))
 	# el primer _toss_in (el de la partida normal) escondió la mesa para dejarla caer y se canceló
@@ -135,6 +153,8 @@ func _place_boss_hud() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	_bar.position = Vector2((vp.x - BossBar.W) * 0.5, 118.0)
 	_hearts.position = Vector2((vp.x - BossBar.W) * 0.5, 118.0 + 82.0)
+	if _meter:
+		_meter.position = Vector2((vp.x + BossBar.W) * 0.5 - _meter.size.x, 118.0 + 82.0)
 
 
 func _stage_banner(t: String) -> void:
@@ -165,6 +185,9 @@ func _clear_boss() -> void:
 	if _hearts and is_instance_valid(_hearts):
 		_hearts.queue_free()
 	_hearts = null
+	if _meter and is_instance_valid(_meter):
+		_meter.queue_free()
+	_meter = null
 	_dodge_on = false
 	if floating_hud and floating_hud._cards.size() > 1:
 		floating_hud._cards[1].visible = true
@@ -208,6 +231,24 @@ func _begin_turn() -> void:
 	if _boss:
 		current = 0
 	super._begin_turn()
+	if _boss and _shots_left == 1 and not _last_warned and state != State.GAME_OVER:
+		_last_warned = true
+		if _head:
+			_head.angry = clampf(_head.angry + 0.5, 0.0, 1.0)
+			_head.punch(Vector3(1.3, 0.8, 1.3))
+		var sp := get_viewport().get_visible_rect().size * Vector2(0.5, 0.34)
+		juice.spawn_callout(hud, sp, tr("¡ÚLTIMO TIRO! LUEGO ATACA"), UiKit.CORAL)
+
+
+## Vuelve a llenar el contador de tiros antes del ataque (al empezar, tras su ataque y al cambiar de fase).
+func _reset_attack_count() -> void:
+	_shots_left = int(SHOTS_BEFORE_ATTACK[mini(_phase, SHOTS_BEFORE_ATTACK.size() - 1)])
+	_last_warned = false
+	if _head:
+		_head.angry = clampf(float(_phase) * 0.6, 0.0, 1.0)
+	if _meter and is_instance_valid(_meter):
+		_meter.total = _shots_left
+		_meter.left = _shots_left
 
 
 func _name(p: int) -> String:
@@ -278,6 +319,18 @@ func _resolve_shot() -> void:
 		return
 	if _boss_skip:
 		_boss_skip = false
+		_reset_attack_count()
+		_begin_turn()
+		return
+	_shots_left -= 1
+	if _meter:
+		_meter.left = _shots_left
+		_meter.pop()
+	if _shots_left > 0:
+		if _shots_left == 1:
+			_flash_status("¡FALLASTE! TE QUEDA 1 TIRO ANTES DE QUE ATAQUE", UiKit.CORAL)
+		else:
+			_flash_fmt("¡FALLASTE! TE QUEDAN %d TIROS ANTES DE QUE ATAQUE", [_shots_left], UiKit.CREAM)
 		_begin_turn()
 		return
 	_start_dodge()
@@ -307,6 +360,7 @@ func _next_phase() -> void:
 	if not is_inside_tree() or state == State.GAME_OVER:
 		return
 	_spawn_phase_balls()
+	_reset_attack_count()
 	_toss_in(balls.duplicate(), tr("¡SE ENOJÓ! AHORA PEGA MÁS FUERTE") if _phase == 1 else tr("¡ÚLTIMA FASE!"))
 
 
@@ -331,10 +385,22 @@ func _start_dodge() -> void:
 	bs.freeze = true
 	bs.collision_layer = 0
 	bs.collision_mask = 0
+	# un rato para entender antes de que empiecen los ataques (más largo la primera vez)
+	_prep = 2.2 if _dodges_seen == 0 else 1.0
+	_dodges_seen += 1
 	_script = _attack_script(_phase)
+	for e in _script:
+		e["t"] = float(e["t"]) + _prep
+	_dodge_end += _prep
 	var sp := get_viewport().get_visible_rect().size * Vector2(0.5, 0.36)
 	juice.spawn_callout(hud, sp, tr("¡ESQUIVA!"), UiKit.CORAL)
-	_flash_status("ARRASTRA EL DEDO PARA MOVER TU CANICA", UiKit.CREAM)
+	_flash_status("ARRASTRA EN CUALQUIER LUGAR PARA MOVERTE", UiKit.CREAM)
+	if _joy == null or not is_instance_valid(_joy):
+		_joy = _DodgeOverlay.new()
+		_joy.match_ref = self
+		hud.add_child(_joy)
+	_joy.reset(_dodges_seen == 1)
+	_fade_bottom_hud(0.0)
 
 
 ## Los ataques de cada fase (segundo en que salen). Un poquito al azar para que no sea igual siempre.
@@ -373,15 +439,30 @@ func _physics_process(delta: float) -> void:
 	if not _dodge_on:
 		return
 	var s0 := shooters[0]
-	if dodge_bot:
-		_steer = _bot_steer()
 	var p := Vector2(s0.global_position.x, s0.global_position.z)
 	var lim := _arena_r - Marble.MARBLE_RADIUS - 0.25
-	if _steer.length() > lim:
-		_steer = _steer.normalized() * lim
-	var dv := (_steer - p) * 9.0
-	if dv.length() > DODGE_SPEED:
-		dv = dv.normalized() * DODGE_SPEED
+	var dv := Vector2.ZERO
+	if dodge_bot:
+		_steer = _bot_steer()
+		if _steer.length() > lim:
+			_steer = _steer.normalized() * lim
+		dv = (_steer - p) * 9.0
+		if dv.length() > DODGE_SPEED:
+			dv = dv.normalized() * DODGE_SPEED
+	elif _joy:
+		# joystick: la dirección se pasa de la pantalla a la mesa con la cámara (arriba en la pantalla
+		# = arriba en la mesa); la fuerza según qué tanto jalas
+		var v: Vector2 = _joy.vec()
+		if v != Vector2.ZERO:
+			var w := _screen_to_xz(_joy._base + v * 40.0) - _screen_to_xz(_joy._base)
+			dv = w.normalized() * v.length() * DODGE_SPEED
+	if _knock_t > 0.0:
+		_knock_t -= delta
+		dv = _knock
+	# que no se salga de la arena: se quita lo que empuja hacia fuera
+	if p.length() > lim - 0.05 and dv.dot(p) > 0.0:
+		var n := p.normalized()
+		dv -= n * dv.dot(n)
 	s0.linear_velocity = Vector3(dv.x, 0.0, dv.y)
 
 
@@ -389,23 +470,21 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not _dodge_on:
 		super._unhandled_input(event)
 		return
-	# arrastre relativo: el dedo puede ir en cualquier lado (no tapas tu canica)
+	# joystick flotante: donde pongas el dedo sale el aro, y la canica va hacia donde jalas
 	if event is InputEventScreenTouch:
 		var t := event as InputEventScreenTouch
 		if t.pressed and _touch_id == -1:
 			_touch_id = t.index
-			_drag_prev = t.position
-			var s0 := shooters[0]
-			_steer = Vector2(s0.global_position.x, s0.global_position.z)
+			if _joy:
+				_joy.press(t.position)
 		elif not t.pressed and t.index == _touch_id:
 			_touch_id = -1
+			if _joy:
+				_joy.release()
 	elif event is InputEventScreenDrag:
 		var d := event as InputEventScreenDrag
-		if d.index == _touch_id:
-			var a := _screen_to_xz(_drag_prev)
-			var b := _screen_to_xz(d.position)
-			_steer += (b - a) * 1.25
-			_drag_prev = d.position
+		if d.index == _touch_id and _joy:
+			_joy.drag(d.position)
 	get_viewport().set_input_as_handled()
 
 
@@ -624,6 +703,8 @@ func _hit(pp: Vector2, dir: Vector2) -> void:
 		return
 	_inv_t = INVULN
 	_steer = pp + dir * 2.2
+	_knock = dir.normalized() * 14.0 if dir.length() > 0.01 else Vector2.ZERO
+	_knock_t = 0.18
 	_lose_life(Vector3(pp.x, R, pp.y), "¡AUCH!")
 	if _lives <= 0:
 		_end_dodge(false)
@@ -671,12 +752,40 @@ func _end_dodge(go_on: bool = true) -> void:
 			break
 	if _head:
 		_head.stretch_dir = Vector2.ZERO
+	_reset_attack_count()
 	if go_on and state != State.GAME_OVER:
 		_flash_status("¡TE TOCA!", UiKit.YELLOW)
 		_begin_turn()
 
 
+## Mientras esquivas no sirven los Tazos, la adrenalina, el JAJA ni tu tarjeta: se esconden para que
+## abajo quede libre el joystick.
+func _fade_bottom_hud(a: float) -> void:
+	var nodes: Array = [floating_hud._tazo_bar, _emote_btn]
+	if floating_hud._cards.size() > 0:
+		nodes.append(floating_hud._cards[0])
+	for n in nodes:
+		if n != null and is_instance_valid(n):
+			var c := n as CanvasItem
+			c.create_tween().tween_property(c, "modulate:a", a, 0.2)
+			if c is Control:
+				var ctl := c as Control
+				if a < 0.5:
+					if not _hud_filters.has(ctl):
+						_hud_filters[ctl] = ctl.mouse_filter
+					ctl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				elif _hud_filters.has(ctl):
+					ctl.mouse_filter = _hud_filters[ctl]
+	if a >= 0.5:
+		_hud_filters.clear()
+
+
 func _end_dodge_nodes() -> void:
+	_fade_bottom_hud(1.0)
+	_touch_id = -1
+	if _joy and is_instance_valid(_joy):
+		_joy.queue_free()
+	_joy = null
 	for h in _haz:
 		_haz_free(h)
 	_haz.clear()
@@ -886,3 +995,175 @@ class _Hearts extends Control:
 		draw_circle(c + Vector2(-r * 0.48, -r * 0.2), r * 0.55, col)
 		draw_circle(c + Vector2(r * 0.48, -r * 0.2), r * 0.55, col)
 		draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 1.0, -r * 0.05), c + Vector2(r * 1.0, -r * 0.05), c + Vector2(0, r * 0.95)]), col)
+
+
+## Lo que se dibuja encima mientras esquivas: el joystick flotante (o su fantasma enseñando cómo
+## se usa, mientras no toques), un aro con "TÚ" sobre tu canica y la barra de ¡AGUANTA!.
+class _DodgeOverlay extends Control:
+	const RADIUS := 78.0        # cuánto se puede jalar la perilla (px)
+	const DEAD := 0.12
+	var match_ref = null
+	var _active := false
+	var _base := Vector2.ZERO
+	var _knob := Vector2.ZERO
+	var _t := 0.0
+	var _touched := false       # ya lo usó: se quita la pista
+	var _first := true
+
+	func _init() -> void:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func reset(first: bool) -> void:
+		_first = first
+		_active = false
+		_touched = false
+		_t = 0.0
+
+	func press(p: Vector2) -> void:
+		_active = true
+		_touched = true
+		_base = p
+		_knob = p
+
+	func drag(p: Vector2) -> void:
+		var d := p - _base
+		if d.length() > RADIUS:
+			# si te pasas, el aro te sigue (no hay que regresar el dedo)
+			_base = p - d.normalized() * RADIUS
+			d = d.normalized() * RADIUS
+		_knob = _base + d
+
+	func release() -> void:
+		_active = false
+
+	## Dirección y fuerza (0..1) en el plano de la mesa: x = derecha, y = abajo de la pantalla (+Z).
+	func vec() -> Vector2:
+		if not _active:
+			return Vector2.ZERO
+		var v := (_knob - _base) / RADIUS
+		var l := v.length()
+		if l < DEAD:
+			return Vector2.ZERO
+		return v.normalized() * clampf((l - DEAD) / (1.0 - DEAD), 0.0, 1.0)
+
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var m = match_ref
+		if m == null or not is_instance_valid(m):
+			return
+		var vs := size
+		var f := UiKit.FONT
+		# --- aro "TÚ" sobre tu canica
+		var s0 = m.shooters[0]
+		if is_instance_valid(s0):
+			var sp: Vector2 = m.camera.unproject_position(s0.global_position)
+			var pr := 34.0 + sin(_t * 6.0) * 3.0
+			draw_arc(sp, pr, 0.0, TAU, 40, UiKit.NAVY, 9.0)
+			draw_arc(sp, pr, 0.0, TAU, 40, UiKit.YELLOW, 5.0)
+			_text(f, sp + Vector2(0, -pr - 12.0), tr("TÚ"), 24, UiKit.YELLOW)
+		# --- barra de AGUANTA (cuánto falta para que te toque tirar)
+		var total: float = maxf(float(m._dodge_end), 0.01)
+		var left := clampf(1.0 - float(m._dodge_t) / total, 0.0, 1.0)
+		var bw := 320.0
+		var br := Rect2(Vector2((vs.x - bw) * 0.5, vs.y - 330.0), Vector2(bw, 22.0))
+		draw_style_box(UiKit.box(UiKit.NAVY, 11, 0), br.grow(4))
+		draw_style_box(UiKit.box(Color(0.25, 0.18, 0.3), 9, 0), br)
+		if left > 0.0:
+			draw_style_box(UiKit.box(UiKit.CORAL, 9, 0), Rect2(br.position, Vector2(maxf(br.size.x * left, 18.0), br.size.y)))
+		_text(f, br.position + Vector2(bw * 0.5, -10.0), tr("¡AGUANTA!"), 22, Color.WHITE)
+		# --- joystick de verdad
+		if _active:
+			_ring(_base, RADIUS, 1.0)
+			_knob_at(_knob, 1.0)
+			return
+		# --- fantasma enseñando cómo: aro abajo al centro y la perilla que se mueve sola
+		if _touched and not _first:
+			return
+		var a := 0.85 if not _touched else 0.0
+		if a <= 0.0:
+			return
+		var c := Vector2(vs.x * 0.5, vs.y - 200.0)
+		var ang := _t * 2.2
+		var off := Vector2(cos(ang), sin(ang * 2.0) * 0.6) * RADIUS * 0.7
+		_ring(c, RADIUS, a * 0.8)
+		_knob_at(c + off, a)
+		for k in 4:
+			var dir := Vector2.RIGHT.rotated(TAU * float(k) / 4.0)
+			var tip := c + dir * (RADIUS + 26.0 + sin(_t * 5.0) * 4.0)
+			var side := dir.orthogonal() * 10.0
+			draw_colored_polygon(PackedVector2Array([tip, tip - dir * 16.0 + side, tip - dir * 16.0 - side]), Color(UiKit.YELLOW, a))
+		_text(f, c + Vector2(0, RADIUS + 66.0), tr("ARRASTRA EN CUALQUIER LUGAR"), 22, Color(1, 1, 1, a))
+
+	func _ring(c: Vector2, r: float, a: float) -> void:
+		draw_circle(c, r, Color(0.05, 0.03, 0.08, 0.35 * a))
+		draw_arc(c, r, 0.0, TAU, 48, Color(UiKit.NAVY, a), 9.0)
+		draw_arc(c, r, 0.0, TAU, 48, Color(1, 1, 1, 0.75 * a), 4.0)
+
+	func _knob_at(c: Vector2, a: float) -> void:
+		draw_circle(c, 34.0, Color(UiKit.NAVY, a))
+		draw_circle(c, 29.0, Color(UiKit.YELLOW, a))
+		draw_circle(c + Vector2(-8, -9), 9.0, Color(1, 1, 1, 0.55 * a))
+
+	func _text(f: Font, center: Vector2, t: String, fs: int, col: Color) -> void:
+		var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var base := center + Vector2(-w * 0.5, fs * 0.36)
+		draw_string_outline(f, base, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color(UiKit.NAVY, col.a))
+		draw_string(f, base, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+
+## "ATACA EN" + bolitas: cuántos tiros fallados te quedan antes de que Pelonchas ataque. En el último
+## se pone roja y late.
+class _AttackMeter extends Control:
+	var total := 3:
+		set(v):
+			total = v
+			queue_redraw()
+	var left := 3:
+		set(v):
+			left = v
+			queue_redraw()
+	var _pop := 0.0
+	var _t := 0.0
+
+	func _ready() -> void:
+		size = Vector2(300, 52)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func pop() -> void:
+		_pop = 1.0
+
+	func _process(delta: float) -> void:
+		_t += delta
+		_pop = maxf(0.0, _pop - delta * 2.5)
+		if left <= 1 or _pop > 0.0:
+			queue_redraw()
+
+	func _draw() -> void:
+		var ink := Color(0.07, 0.05, 0.11)
+		var danger := left <= 1
+		var f := UiKit.FONT
+		var fs := 22
+		var txt := tr("ATACA EN")
+		var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var dot_w := 38.0
+		var x0 := size.x - float(total) * dot_w - tw - 14.0
+		var col := UiKit.CORAL if danger else Color.WHITE
+		var base := Vector2(x0, 26.0 + fs * 0.36)
+		draw_string_outline(f, base, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, ink)
+		draw_string(f, base, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+		for i in total:
+			var c := Vector2(x0 + tw + 14.0 + dot_w * (float(i) + 0.5), 26.0)
+			var on := i < left
+			var r := 14.0
+			if on and danger:
+				r += sin(_t * 9.0) * 2.5
+			if i == left and _pop > 0.0:
+				r += _pop * 6.0
+			draw_circle(c, r + 4.0, ink)
+			draw_circle(c, r, (UiKit.CORAL if danger else UiKit.YELLOW) if on else Color(0.3, 0.24, 0.34))
+			if on:
+				draw_circle(c + Vector2(-r * 0.3, -r * 0.35), r * 0.3, Color(1, 1, 1, 0.5))

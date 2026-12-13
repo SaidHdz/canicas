@@ -2,7 +2,7 @@
 
 Nombre oficial del juego: **Super Cursed Pool** (en tienda: "Super Cursed Pool: Billiards"). El repo, la carpeta, el servidor y el paquete Android (`com.canicas.juego`) siguen con "canicas"; la moneda común del juego sigue llamándose CANICAS.
 
-Estado al 10 de diciembre de 2026 (última versión publicada: **v0.9.17**, code 45, paquete `com.devdiavlo.supercursedpool`).
+Estado al 13 de diciembre de 2026 (última versión publicada: **v0.9.18**, code 46, paquete `com.devdiavlo.supercursedpool`).
 
 ## Qué es
 Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias", con estilo cel-shading (contornos de tinta, halftone).
@@ -360,7 +360,7 @@ Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias
   menú, Carrera y en línea.
 - Billar: al empezar la ronda la mesa cae desde arriba (`_drop_table`, espera a `Transition.revealed`),
   rebota con polvo y temblor, y luego aparecen las tiradoras y se reparten las canicas como antes.
-- Inicio: solo BILLAR 1V1 y CARRERA (`GameConfig.MODES_ON`). Caos, Contrarreloj y Reto diario siguen en el
+- Inicio: BILLAR 1V1, CARRERA y RACHA MALDITA (`GameConfig.MODES_ON`, desde 0.9.18). Caos, Contrarreloj y Reto diario siguen en el
   código pero no se ven. Ojo: la foto "EL ASUSTADO" se gana en Contrarreloj y ahora no se puede conseguir.
 - Hoyos bordeados: `pocket_disc.gdshader` dibuja aro con tinta por dentro y por fuera. Donde la banda tapa
   un hoyo, Arena pone copias encima (`_build_pocket_caps`, `SKIN_CAPS`: una a la altura del cojín y otra
@@ -375,7 +375,7 @@ Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias
   en `light()` va solo el factor de sombra (`mix(sombra/color, 1, lit) * LIGHT_COLOR / PI`).
 
 ## Ideas de mesas (pendientes; los modelos 3D los hace un amigo del usuario)
-- **Sartén:** el mapa es una sartén.
+- **Sartén:** YA ESTÁ (0.9.18, ver "Novedades 0.9.18"). De esta lista falta: verduras, cuchara y sartén que brinca.
   - Un hoyo que cambia de lugar cada 2 tiros, con aviso antes de moverse.
   - Huevos estrellados: zonas esponjosas que rebotan blandito y frenan, como slime; 1 o 2 a la vez.
   - Pedazos de verdura sueltos que estorban.
@@ -440,3 +440,54 @@ Juego móvil vertical (720×1280) de **billar de canicas 1v1** en "mesas rancias
   tiempo REAL (antes usaba el del juego y el hit-stop se congelaba doble) y el host manda fotos cada <=24 ms aunque
   esté en hit-stop. Quedan: congelones de hit-stop que vienen del host (a propósito, 0 por falta de datos) y
   frenaditos leves (x0.8-0.9) cuando la red llega tarde.
+
+## Novedades 0.9.18 (13 dic 2026)
+- **RACHA MALDITA** (`scenes/Racha.tscn`, `scripts/racha/RachaMatch.gd`, extiende BilliardMatch): 2 mesas contra la IA y
+  luego el jefe PELONCHAS (OC blanco y pelón del usuario; su cara SÍ se dibuja). Perder una mesa regresa a la 1
+  (`GameConfig.racha_stage`, `racha_wins`). Premios: 25+15·mesa canicas; al jefe 150 canicas, 5 monedas y bolsa familiar
+  la primera vez.
+  - Jefe: arena redonda "jefe" (4 hoyos), su tiradora es grande (BOSS_SIZE 1.9, masa 9) con `PelonchasHead`
+    (`scripts/racha/PelonchasHead.gd`, cara recortada de la referencia del usuario: `assets/racha/pelonchas_cara.png`,
+    shader `pelonchas.gdshader` con ojos de X al pegarle y enojo). 150 de vida, 3 fases de 5 bolas (10 de daño cada una).
+  - Barra de vida `scripts/ui/BossBar.gd`: copia de la BarraSalud del juego de ajedrez del usuario
+    (`Documents/ajedrez/scripts/BarraSalud.gd`) con sus mismas reglas de juice (pedazo que espera 0.4 s, temblor, flash,
+    golpe en Y con resorte, "-N").
+  - Si no metes nada viene la fase de ESQUIVAR (estilo Undertale): mueves tu canica arrastrando y el jefe ataca
+    (embestida con línea roja de aviso, minis en abanico, lluvia con círculos de aviso, anillo con hueco). 3 vidas.
+  - La mesa del jefe es teal fija (en fieltro rojo no se veía la línea roja de aviso).
+- **Mesa LA SARTÉN** (shape "sarten", sección "Mesa Sartén" al final de BilliardMatch): sin bandas (la pared es la
+  sartén, `sarten.obj` low poly + `sarten_pintado`/`sarten_fondo`), 2 hoyos 1.25x que cada 2 turnos brincan a otro
+  lado (aros amarillos avisan un turno antes), rampa en la orilla (1.6) que regresa la canica y 1-2 huevos que la
+  frenan. 3-5 canicas por jugador. En línea todavía NO sale (`NET_SKIP_SHAPES`). `_skin_table()` / `_skin_table_undo()`
+  esconden bandas y cambian el fieltro para mesas así.
+- Terremoto: si se cae una tiradora regresa a su lugar (antes se quedaba fuera).
+- **DIARIO** (`scripts/menu/DailyPanel.gd`): racha de 7 días (el 7 trae bolsa) y 3 misiones del día; las 3 dan bolsa.
+- **AURA**: victorias de billar seguidas sin perder (`GameConfig.aura`, `aura_best`).
+- **Oferta del día** (`OfferPopup.gd`, dinero real): máximo 1 al día, nunca a jugadores con menos de 3 partidas.
+- Rivales bot con nombre y foto (`new_bot_rival`, solo en el teléfono, no van al servidor). Carrera: anuncio de +2 TIROS
+  solo cuando te falta poquito.
+- Skins con relieve 3D (`scripts/MarbleDeco.gd`): CACTUS, ERIZO DE MAR y OJOTES (8 ojos 3D con `deco_eye.gdshader`;
+  `eyes_3d` esconde los ojos pintados). La skin DIABLO está en pausa (no le gustó al usuario).
+- **Pase de temporada**: solo VISTA PREVIA hecha y guardada (`scripts/menu/SeasonPassPanel.gd`, "TEMPORADA 1 · LA
+  RANCIA", 12 niveles GRATIS / PASE MALDITO, último premio skin exclusiva "?"). Escondido: `HomeScreen.SHOW_PASS = false`.
+  No guarda puntos ni cobra.
+- Descartado por el usuario (no volver a hacer): mesa "Perro salchicha" (jugar en el lomo del perro de Wiener Crossing).
+
+## Después de 0.9.18 (sin publicar todavía)
+- Jefe: control nuevo = joystick flotante (`_DodgeOverlay` en RachaMatch): tocas donde sea, sale aro + perilla y la
+  canica va hacia donde jalas (dirección pasada a la mesa con la cámara). Antes de los ataques hay preparación (2.2 s la
+  primera vez, 1 s después) con un joystick fantasma que se mueve solo y "ARRASTRA EN CUALQUIER LUGAR" (SIN mano: el
+  usuario rechazó la mano de tutorial). Aro "TÚ" sobre tu canica, barra "¡AGUANTA!" y la barra de abajo (Tazos,
+  JAJA, tu tarjeta) se esconde mientras esquivas. Al recibir golpe hay empujón (`_knock`).
+- Jefe: ya no ataca tras cada fallo. "ATACA EN" + bolitas (`_AttackMeter`): `SHOTS_BEFORE_ATTACK = [3, 2, 2]` tiros
+  fallados por fase; meter canica no gasta tiro; en el último se pone rojo y sale "¡ÚLTIMO TIRO! LUEGO ATACA".
+- Arreglo: en la racha la IA no tiraba si antes jugaste MISMO CEL (RachaMatch ponía `game_mode` sin
+  `_sync_control_types`); ahora usa `set_game_mode`.
+- Arreglo: nunca sale "LA IA" de nombre: `ai_rival_name()` inventa un rival bot si no hay. Tarjetas del HUD crecen
+  con nombres largos (`CornerPlayerCard.extra_max`, letra mínima 19): la del rival a la derecha y la tuya a la
+  izquierda (la barra de Tazos se recorre; el JAJA sigue a la tarjeta por `resized`).
+- Arreglo: mesa ESTRELLA: el rayo para las casas de las tiradoras pasaba justo por la esquina de la muesca y daba 80;
+  las tiradoras salían fuera de la mesa y nadie podía meter (estaba así en las versiones publicadas).
+  `_reach_along()` tira 3 rayos y se queda con el más corto.
+- Pruebas: `tent/shape_run.gd` + `all_shapes.sh` (las 24 mesas IA vs IA sin ventana, ~8 s c/u). Sin ventana salen
+  errores "material is null"/"mesh m is null" del renderizador falso: no son del juego.

@@ -86,6 +86,13 @@ class CornerPlayerCard extends Control:
 		_photo.visible = false
 		add_child(_photo)
 
+	## Cuánto puede crecer la tarjeta a lo ancho cuando el nombre no cabe a una letra que se lea
+	## (la de arriba crece hacia la derecha; la de abajo hacia la izquierda). on_grow avisa cuánto creció.
+	var extra_max := 0.0
+	var on_grow: Callable
+	var _grown := 0.0
+	const READ_SIZE := 19       # letra mínima cómoda para el nombre; abajo de eso, la tarjeta crece
+
 	## Pone la foto de perfil y recorre el nombre para que no la tape.
 	func set_photo(t: Texture2D) -> void:
 		_photo.tex = t
@@ -94,7 +101,7 @@ class CornerPlayerCard extends Control:
 		if t != null:
 			_name_max = 22
 			_name_label.add_theme_font_size_override("font_size", 22)
-			_name_label.size = Vector2(108.0, 60.0)
+			_name_label.size = Vector2(108.0 + _grown, 60.0)
 			_name_label.position = Vector2(6.0, 8.0) if align_right else Vector2(62.0, 8.0)
 			_layout_text()
 
@@ -113,7 +120,27 @@ class CornerPlayerCard extends Control:
 		_score_label.visible = false
 		_layout_text()
 
+	func _grow_to(g: float) -> void:
+		g = clampf(g, 0.0, extra_max)
+		if is_equal_approx(g, _grown):
+			return
+		var dg := g - _grown
+		_grown = g
+		if align_right:
+			offset_left -= dg
+			_photo.position.x += dg     # la foto va pegada a la orilla derecha
+		else:
+			offset_right += dg
+		_name_label.size.x += dg
+		_score_label.size.x += dg
+		queue_redraw()
+		if on_grow.is_valid():
+			on_grow.call(g)
+
 	func _layout_text() -> void:
+		if extra_max > 0.0 and _score_label.visible:
+			var need := UiKit.FONT.get_string_size(_name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, READ_SIZE).x + 10.0
+			_grow_to(need - (_name_label.size.x - _grown))
 		var x := _name_label.position.x
 		var w := _name_label.size.x
 		if _score_label.visible:
@@ -381,6 +408,14 @@ func _ready() -> void:
 	_tazo_bar.offset_bottom = 0.0
 	_tazo_bar.visible = false
 	_tazo_bar.tazo_pressed.connect(func(idx: int) -> void: tazo_pressed.emit(idx))
+	# nombres largos: la tarjeta del rival (arriba) crece a la derecha; la tuya (abajo) a la izquierda y
+	# la barra de Tazos se recorre lo necesario para no encimarse
+	_cards[1].extra_max = 84.0
+	_cards[0].extra_max = 72.0
+	_cards[0].on_grow = func(g: float) -> void:
+		var shift := maxf(0.0, g - 12.0)
+		_tazo_bar.offset_left = -TazoBar.BAR_W * 0.5 - shift
+		_tazo_bar.offset_right = TazoBar.BAR_W * 0.5 - shift
 	_tazo_bar.tazo_denied.connect(_on_tazo_denied)
 
 	# Aviso corto encima de la barra (por qué no se puede usar un Tazo)

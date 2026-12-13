@@ -320,6 +320,9 @@ var _rival_avatar := ""
 
 ## Tu foto de perfil y una al azar (distinta) para el rival.
 func _apply_avatars() -> void:
+	# contra la IA siempre hay un rival con nombre y foto (aunque no se haya pasado por la búsqueda)
+	if GameConfig.game_mode == GameConfig.GameMode.VS_AI and _wants_coin_flip() and GameConfig.bot_rival.is_empty():
+		GameConfig.new_bot_rival()
 	if _rival_avatar == "" and not GameConfig.bot_rival.is_empty():
 		_rival_avatar = String(GameConfig.bot_rival.get("avatar", ""))
 	if _rival_avatar == "":
@@ -3405,9 +3408,21 @@ func _build_table(kind: String) -> void:
 	_frame_camera(poly if table_shape != "islas" else [])
 	# Casas de las tiradoras: sobre el eje largo, a 3.5 de la banda
 	var from_y := 1.0 if table_shape == "islas" else 0.0
-	var up: float = float(_cast(Vector2(0, from_y), Vector2(0, 1), null)["t"]) + from_y
-	var dn: float = float(_cast(Vector2(0, -from_y), Vector2(0, -1), null)["t"]) + from_y
+	var up := _reach_along(from_y, 1.0)
+	var dn := _reach_along(from_y, -1.0)
 	_home = [Vector2(0.0, up - 3.5), Vector2(0.0, -(dn - 3.5))]
+
+
+## Qué tan lejos llega la mesa por el eje largo (hacia arriba sgn=1 o abajo sgn=-1) desde el centro.
+## Si el rayo pasa justo por una esquina (la muesca de arriba de la ESTRELLA) se cuela entre las dos
+## bandas y no pega con nada: daba 80 y las tiradoras salían fuera de la mesa. Por eso se tiran tres
+## rayos un poquito separados y se queda el más corto, sin pasar del largo de la mesa.
+func _reach_along(from_y: float, sgn: float) -> float:
+	var best := INF
+	for dx in [0.0, 0.08, -0.08]:
+		var t := float(_cast(Vector2(dx, from_y * sgn), Vector2(0, sgn), null)["t"])
+		best = minf(best, t)
+	return minf(best + from_y, arena.half_length)
 
 
 ## Empuja el hoyo hacia dentro hasta que quede a POCKET_EDGE de TODAS las bandas
@@ -4969,6 +4984,9 @@ func _build_emote_button() -> void:
 	hud.add_child(_emote_btn)
 	floating_hud.move_bank_to_top()
 	_place_emote_btn.call_deferred()
+	# si tu tarjeta crece por un nombre largo, el JAJA la sigue
+	if not floating_hud._cards.is_empty():
+		(floating_hud._cards[0] as Control).resized.connect(_place_emote_btn)
 	_emote_btn.pressed.connect(_toggle_emote_menu)
 	Tomatazo.prewarm(hud)   # el tomate 3D se arma desde ya (que el primero no dé tirón)
 
